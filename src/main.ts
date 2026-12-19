@@ -1,6 +1,7 @@
 import './style.css'
 import { Hud,W,H } from './hud.ts'
 import { Session } from './session.ts'
+import { requestHandsSession } from './xr-startup.ts'
 import type { Signal } from './session.ts'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -134,9 +135,9 @@ entry.onclick=async()=>{
   let session:XRSession|undefined
   try{
     // Request during the trusted click, before a dynamic import can consume user activation.
-    session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['hand-tracking']})
+    session=await requestHandsSession(navigator.xr)
     const {beginXR}=await import('./xr.ts')
-    await beginXR(session,state,restore)
+    await beginXR(session,state,restore,detail=>problem(detail,'TwinT9 could not display VR'))
   }catch(e){
     if(session)await session.end().catch(()=>{})
     if(state.xr)state.setXR(false)

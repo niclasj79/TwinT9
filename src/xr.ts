@@ -5,6 +5,7 @@ import { HandGate, isQuestHand, measure, readButtons } from './hand.ts'
 import type { Joints } from './hand.ts'
 import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
+import { firstFrameGuard } from './xr-startup.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -153,7 +154,7 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
   if(presses.length)s.route(presses)
 }
 
-export async function beginXR(session:XRSession,s:Session,onEnd:()=>void) {
+export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void) {
   const renderer=new T.WebGLRenderer({antialias:true,alpha:false})
   renderer.xr.enabled=true
   renderer.xr.setReferenceSpaceType('local')
@@ -173,7 +174,17 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void) {
   scene.add(sky,panel)
   const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
   const eye=new T.Vector3()
-  let painted=-1, ended=false
+  let painted=-1, ended=false, failed=false, firstPaint=false
+  const startup=firstFrameGuard(fail)
+  function fail(detail:string){
+    if(ended||failed)return
+    failed=true
+    // Leave the headset compositor before showing the actionable flat-page error.
+    void session.end().catch(()=>{}).finally(()=>{
+      finish()
+      onFailure(detail)
+    })
+  }
   function redraw(){
     if(painted===s.changes)return
     hud.draw()
@@ -190,6 +201,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void) {
   function finish(){
     if(ended) return
     ended=true
+    startup.stop()
     session.removeEventListener('visibilitychange',suspend)
     session.removeEventListener('end',finish)
     renderer.setAnimationLoop(null)
@@ -208,16 +220,37 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void) {
   }
   s.setXR(true)
   s.exit=()=>{void session.end().catch(finish)}
+  session.addEventListener('visibilitychange',suspend)
   try{
     await renderer.xr.setSession(session)
-    session.addEventListener('visibilitychange',suspend)
+    if(ended||failed)return
     session.addEventListener('end',finish)
+    startup.waitingAt('waiting for an immersive frame')
     renderer.setAnimationLoop((now:number,frame:XRFrame)=>{
-      if(ended||!frame)return
+      if(ended||failed||!frame)return
+      try{
+        drawFrame(now,frame)
+      }catch(e){
+        if(!firstPaint) startup.failedAt('drawing the first immersive frame',e)
+        else fail('Drawing the immersive scene failed: '+(e instanceof Error?e.message:String(e)))
+      }
+    })
+  }catch(e){
+    startup.stop()
+    if(failed)return
+    await session.end().catch(()=>{})
+    finish()
+    throw e
+  }
+  function drawFrame(now:number,frame:XRFrame){
       const ref=renderer.xr.getReferenceSpace()
-      if(!ref)return
+      if(!ref){startup.waitingAt('waiting for a reference space');return}
       const viewer=frame.getViewerPose(ref)
-      if(!viewer || session.visibilityState!=='visible'){suspend();return}
+      if(!viewer || session.visibilityState==='hidden'){
+        startup.waitingAt('waiting for a visible viewer pose')
+        suspend()
+        return
+      }
       const {position:p, orientation:q}=viewer.transform
       eye.set(p.x,p.y,p.z)
       sky.position.copy(eye)
@@ -226,13 +259,13 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void) {
       panel.translateZ(-bindings.hudDistanceMetres)
       panel.updateMatrixWorld(true)
       s.tick(performance.now())
-      readHands(frame,session.inputSources,ref,eye,now,hands,hud,panel,redraw)
+      // Submit a visible keyboard before optional hand sampling can delay startup.
+      if(firstPaint && session.visibilityState==='visible'){
+        readHands(frame,session.inputSources,ref,eye,now,hands,hud,panel,redraw)
+      }else suspend()
       if(ended)return
       redraw()
       renderer.render(scene,camera)
-    })
-  }catch(e){
-    finish()
-    throw e
+      if(!firstPaint){firstPaint=true;startup.painted()}
   }
 }
