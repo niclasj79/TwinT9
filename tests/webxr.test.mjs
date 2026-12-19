@@ -8,6 +8,7 @@ import {MicrogesturePlayer} from 'iwer/lib/remote/microgesture.js'
 import {Session} from '../src/session.ts'
 import {Hud, W, H} from '../src/hud.ts'
 import {panelWidth, readHands, TrackedHand} from '../src/xr.ts'
+import {wristPose} from '../src/wrist.ts'
 
 globalThis.DOMPointReadOnly??=class {constructor(x,y,z,w){Object.assign(this,{x,y,z,w})}}
 globalThis.Path2D??=Path2D
@@ -16,7 +17,7 @@ globalThis.Path2D??=Path2D
 // animates the thumb, updates real hand spaces, and drives the gamepad edges.
 // The production panel, hit map, hand classification and raycaster are used.
 // This test makes no claims about GPU rendering or real user motion.
-function setup(hz=90){
+function setup(hz=90,wrist=false){
   const scene=new T.Scene(),eye=new T.Vector3(),space=new GlobalSpace()
   const session=new EventTarget()
   session[P_SESSION]={frameTrackedAnchors:new Set()}
@@ -24,12 +25,13 @@ function setup(hz=90){
   state.setXR(true)
   const hud=new Hud(createCanvas(1,1),state)
   hud.resize(.65)
+  hud.wristExperiment=wrist
   const panel=new T.Mesh(new T.PlaneGeometry(panelWidth,panelWidth*H/W))
   panel.position.z=-.9
   panel.updateMatrixWorld()
   const tracked={},hands={}
   for(const side of ['left','right']){
-    tracked[side]=new TrackedHand(scene,side)
+    tracked[side]=new TrackedHand(scene,side,wrist)
     hands[side]=new XRHandInput(oculusHandConfig,side,space)
   }
   let frameId=0,painted=-1
@@ -91,7 +93,7 @@ function setup(hz=90){
     frame(3)
   }
   type('left');type('right')
-  return {state,frame,hud,hands,point,pinch,type,gesture}
+  return {state,frame,hud,hands,tracked,point,pinch,type,gesture}
 }
 
 for(const [side,hz] of [['left',72],['right',90]]){
@@ -195,3 +197,36 @@ test('IWER • moving a held pinch from comma to Å cannot type a second charact
   assert.deepEqual(s.c.tokens,['å','ä','ö'])
   assert.equal(s.c.display,', åäö')
 })
+
+for(const [side,hz] of [['left',72],['right',90]]){
+  test('IWER '+hz+' Hz • wrist selects comma and Å without a ray until arm translation • '+side,()=>{
+    const {state:s,tracked,hands,frame,gesture,point,pinch}=setup(hz,true)
+    gesture('left','swipe-left')
+    gesture('right','swipe-forward')
+    gesture('left','swipe-right')
+    point(side)
+    assert.equal(s.hover[side],'char:,')
+    assert.equal(tracked[side].ray.visible,false)
+    pinch(side)
+    assert.equal(s.c.text,'Hej, ')
+    const {axis,position}=wristPose(tracked[side].joints)
+    const rotation=new T.Quaternion().setFromAxisAngle(new T.Vector3(axis.x,axis.y,axis.z),(side==='left'?-1:1)*14*Math.PI/180)
+    const hand=hands[side]
+    const q=new T.Quaternion(hand.quaternion.x,hand.quaternion.y,hand.quaternion.z,hand.quaternion.w).premultiply(rotation)
+    hand.quaternion.set(...q.toArray())
+    frame()
+    const {position:p}=wristPose(tracked[side].joints)
+    hand.position.set(hand.position.x+position.x-p.x,hand.position.y+position.y-p.y,hand.position.z+position.z-p.z)
+    frame(12)
+    assert.equal(s.hover[side],'char:å')
+    assert.equal(tracked[side].ray.visible,false)
+    assert.deepEqual(s.c.tokens,[])
+    pinch(side)
+    assert.deepEqual(s.c.tokens,['å'])
+    hand.position.set(hand.position.x+.1,hand.position.y,hand.position.z)
+    frame(14)
+    assert.equal(tracked[side].wrist.choice.kind,'ray')
+    assert.equal(tracked[side].ray.visible,true)
+    assert.equal(s.mode[side==='left'?'right':'left'],'typing')
+  })
+}

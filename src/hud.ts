@@ -31,6 +31,16 @@ export class Hud {
   panel:HTMLCanvasElement
   g:CanvasRenderingContext2D
   hits:Hit[]=[]
+  wristExperiment=false
+  wristModes:Partial<Record<Side,'wrist'|'ray'>>={}
+  setWristMode(side:Side,mode:'wrist'|'ray'|undefined){
+    if(this.wristModes[side]===mode)return
+    this.wristModes[side]=mode
+    this.s.dirty()
+  }
+  wristTarget(slot:number){
+    return this.hits.filter(t=>t.y===786 && t.ray)[slot]?.id??''
+  }
   s:Session
   small=false
   mouseOver=''
@@ -185,7 +195,7 @@ export class Hud {
     this.txt(title,x-65,407,this.small?31:26,paper,610,137)
     this.rect(x+19,381,172,49,24,color+'18',pointing?color:color+'40')
     this.dot(x+40,405,6,typing||pointing?color:soft)
-    this.txt(modes[mode],x+(s.xr?111:100),407,this.small?26:21,color,660,s.xr?126:92)
+    this.txt(pointing&&this.wristModes[hand]?(this.wristModes[hand]==='ray'?'Ray':'Wrist'):modes[mode],x+(s.xr?111:100),407,this.small?26:21,color,660,s.xr?126:92)
     if(!s.xr)this.icon('switch',x+165,405,21,color)
     const padColor=isLeft?'#115052':'#41356a'
     for(const item of bindings.typing){
@@ -242,6 +252,7 @@ export class Hud {
       if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
       if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
     }
+    if(s.xr&&this.wristExperiment&&s.pointer)return 'Roll and pinch the bottom row. Move your arm forward to aim.'
     if(step===8)return 'Keep typing to try your own words.'
     if(!s.focus)return 'Point at the text field and pinch to reopen.'
     if(s.c.spelling)return s.pointer?'Choose a letter to lock it in place.':'Start pointing to choose an exact letter.'

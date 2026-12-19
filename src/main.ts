@@ -7,6 +7,7 @@ import type { Signal } from './session.ts'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const state=new Session()
+const wrist=new URLSearchParams(location.search).get('wrist')==='1'
 const hud=new Hud(el<HTMLCanvasElement>('hud'),state)
 const targets=el('targets'), surface=el('surface'), entry=el<HTMLButtonElement>('enter')
 const guide=el<HTMLDialogElement>('guide'), issue=el<HTMLDialogElement>('issue')
@@ -108,7 +109,11 @@ for(const dlg of [guide,issue])dlg.addEventListener('click',e=>{
   const rect=dlg.getBoundingClientRect()
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dlg.close()
 })
-const url=window.location.origin+window.location.pathname
+if(wrist){
+  const note=el('wrist-note')
+  note.hidden=false
+}
+const url=window.location.origin+window.location.pathname+(wrist?'?wrist=1':'')
 el('address').textContent=url
 el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);el('copy').textContent='Copied'}
@@ -137,7 +142,7 @@ entry.onclick=async()=>{
   try{
     // Request directly during the trusted click.
     session=await requestHandsSession(navigator.xr)
-    await beginXR(session,state,restore,detail=>problem(detail,'TwinT9 could not display VR'))
+    await beginXR(session,state,restore,detail=>problem(detail,'TwinT9 could not display VR'),wrist)
   }catch(e){
     if(session)await session.end().catch(()=>{})
     if(state.xr)state.setXR(false)

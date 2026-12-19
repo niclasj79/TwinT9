@@ -7,6 +7,7 @@ import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
 import { firstFrameGuard } from './xr-startup.ts'
 import { makeBaseLayerPresenter } from './xr-layer.ts'
+import { WristNavigator, wristPose } from './wrist.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -22,7 +23,7 @@ function skyDome(){
     shade.push(dim,dim,dim)
   }
   geometry.setAttribute('color',new T.Float32BufferAttribute(shade,3))
-  const texture=new T.TextureLoader().load('/lake.webp')
+  const texture=new T.TextureLoader().load(import.meta.env.BASE_URL+'lake.webp')
   texture.colorSpace=T.SRGBColorSpace
   return new T.Mesh(geometry,new T.MeshBasicMaterial({map:texture,vertexColors:true,side:T.BackSide,depthWrite:false}))
 }
@@ -44,8 +45,13 @@ export class TrackedHand {
   cursor:T.Mesh
   joints:Joints={}
   samplePoints=Array.from({length:25},()=>new T.Vector3())
-  constructor(scene:T.Scene, side:Side){
+  wrist?:WristNavigator
+  private pinchHeld=false
+  private priorTarget=''
+  private rayReady=false
+  constructor(scene:T.Scene, side:Side, wrist=false){
     this.side=side
+    if(wrist)this.wrist=new WristNavigator(side)
     const color=colors[side]
     const mk=(opacity:number)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,depthTest:false})
     this.dots=new T.InstancedMesh(new T.SphereGeometry(1,8,6),mk(.62),25)
@@ -93,6 +99,7 @@ export class TrackedHand {
     this.hide()
     const hand=this.side
     if(!src || !this.capture(frame,src,space)){
+      this.resetWrist()
       this.gate.reset()
       s.setHand(hand,'lost')
       s.info[hand]=src?'No joint tracking':'No source'
@@ -106,15 +113,38 @@ export class TrackedHand {
     const details=(src.profiles[0]||'unknown')+' · '+(src.gamepad?.buttons.length??0)+' buttons'
     if(s.info[hand]!==details){s.info[hand]=details;s.dirty()}
     if(button!==null){s.last[hand]=numberKeys[button]+' ('+button+')';s.dirty()}
-    if(rayPose && this.gate.mode==='pointing'){
+    if(this.wrist){
+      this.pinchHeld=!!(pressed&1)
+      if(this.gate.mode!=='pointing')this.resetWrist()
+      else this.wrist.sample(wristPose(this.joints),src,this.pinchHeld,now)
+    }
+    const useRay=!this.wrist || this.wrist.choice?.kind==='ray'
+    if(this.wrist && this.pinchHeld && this.rayReady && useRay){
+      this.ray.visible=true
+    }else if(rayPose && this.gate.mode==='pointing' && useRay){
       const {position:p,orientation:q}=rayPose.transform
       this.caster.ray.origin.set(p.x,p.y,p.z)
       this.caster.ray.direction.set(0,0,-1).applyQuaternion(transform.quaternion.set(q.x,q.y,q.z,q.w)).normalize()
       this.ray.visible=true
-    }
+      this.rayReady=true
+    }else this.rayReady=false
     return button
   }
+  resetWrist(){
+    this.wrist?.reset()
+    this.pinchHeld=false
+    this.priorTarget=''
+    this.rayReady=false
+  }
   aim(panel:T.Mesh,hud:Hud){
+    if(!this.wrist)return this.rayAim(panel,hud)
+    const choice=this.wrist.choice
+    const actual=choice?.kind==='wrist'?hud.wristTarget(choice.slot):this.rayAim(panel,hud)
+    if(this.pinchHeld)return this.priorTarget
+    this.priorTarget=actual
+    return actual
+  }
+  private rayAim(panel:T.Mesh,hud:Hud){
     if(!this.ray.visible)return ''
     const {origin,direction}=this.caster.ray
     const hit=this.caster.intersectObject(panel,false)[0]
@@ -147,7 +177,9 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
   }
   redraw()
   for(const side of sides){
-    const target=hands[side].aim(panel,hud)
+    const hand=hands[side]
+    if(hand.wrist)hud.setWristMode(side,hand.wrist.choice?.kind)
+    const target=hand.aim(panel,hud)
     s.setHover(side,target)
     const click=presses.find(p=>p.side===side&&p.button===0)
     if(click)click.target=target
@@ -155,7 +187,7 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
   if(presses.length)s.route(presses)
 }
 
-export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void) {
+export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void,wrist=false) {
   const canvas=document.createElement('canvas')
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,xrCompatible:true})
   if(!gl)throw new Error('WebGL 2 context creation failed.')
@@ -164,6 +196,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   const scene=new T.Scene()
   const hud=new Hud(document.createElement('canvas'),s)
   hud.resize(1.45)
+  hud.wristExperiment=wrist
   const texture=new T.CanvasTexture(hud.panel)
   texture.colorSpace=T.SRGBColorSpace
   texture.generateMipmaps=false
@@ -174,7 +207,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   const sky=skyDome()
   panel.renderOrder=1
   scene.add(sky,panel)
-  const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
+  const hands={left:new TrackedHand(scene,'left',wrist),right:new TrackedHand(scene,'right',wrist)}
   const eye=new T.Vector3()
   let painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false
   let requestID:number|undefined
@@ -212,6 +245,8 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   function suspend(){
     for(const h of sides){
       hands[h].gate.reset()
+      hands[h].resetWrist()
+      if(wrist)hud.setWristMode(h,undefined)
       hands[h].hide()
       s.setHand(h,'lost')
     }
