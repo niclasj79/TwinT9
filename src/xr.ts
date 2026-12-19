@@ -1,0 +1,238 @@
+import * as T from 'three'
+import { bindings, sides } from './composer.ts'
+import type { Side } from './composer.ts'
+import { HandGate, isQuestHand, measure, readButtons } from './hand.ts'
+import type { Joints } from './hand.ts'
+import { Hud, W, H } from './hud.ts'
+import { colors } from './session.ts'
+import type { Session, Press } from './session.ts'
+
+// The lake stays level and turns out of view when the wearer turns.
+// Mirror the landscape beyond the side meridians, fade at the poles.
+function skyDome(){
+  const geometry=new T.SphereGeometry(28,128,64)
+  const {position,uv}=geometry.attributes
+  const shade=[]
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i), y=position.getY(i)/28, z=position.getZ(i)
+    uv.setXY(i,.5+.49*x/Math.max(.0001,Math.hypot(x,z)),.42+.565*y)
+    const dim=.48*Math.min(1,Math.max(0,(.72-Math.abs(y))*6))+.025
+    shade.push(dim,dim,dim)
+  }
+  geometry.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+  const texture=new T.TextureLoader().load('/lake.webp')
+  texture.colorSpace=T.SRGBColorSpace
+  return new T.Mesh(geometry,new T.MeshBasicMaterial({map:texture,vertexColors:true,side:T.BackSide,depthWrite:false}))
+}
+
+const axis=new T.Vector3(0,1,0)
+const vec=new T.Vector3()
+const transform=new T.Object3D()
+const links=[0,0,1,2,3,0,5,6,7,8,0,10,11,12,13,0,15,16,17,18,0,20,21,22,23]
+const numberKeys=['pinch','','','','menu','left','right','up','down','tap']
+export function poseToPixel(uv:T.Vector2){return {x:uv.x*W,y:(1-uv.y)*H}}
+
+export class TrackedHand {
+  side:Side
+  gate=new HandGate()
+  caster=new T.Raycaster()
+  dots:T.InstancedMesh
+  bones:T.InstancedMesh
+  ray:T.Mesh
+  cursor:T.Mesh
+  joints:Joints={}
+  samplePoints=Array.from({length:25},()=>new T.Vector3())
+  constructor(scene:T.Scene, side:Side){
+    this.side=side
+    const color=colors[side]
+    const mk=(opacity:number)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,depthTest:false})
+    this.dots=new T.InstancedMesh(new T.SphereGeometry(1,8,6),mk(.62),25)
+    this.bones=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,7),mk(.28),24)
+    this.ray=new T.Mesh(new T.CylinderGeometry(.0009,.0016,1,6),mk(.72))
+    this.cursor=new T.Mesh(new T.RingGeometry(.005,.0075,32),mk(1))
+    for(const obj of [this.dots,this.bones,this.ray,this.cursor]){
+      obj.renderOrder=3;obj.frustumCulled=false;obj.visible=false;scene.add(obj)
+    }
+  }
+  hide(){
+    this.ray.visible=this.cursor.visible=this.dots.visible=this.bones.visible=false
+  }
+  capture(frame:XRFrame,src:XRInputSource,space:XRReferenceSpace){
+    if(!src.hand || !frame.getJointPose) return false
+    let i=0
+    for(const [name,joint] of src.hand){
+      const pose=frame.getJointPose(joint,space)
+      if(!pose || i>=25) return false
+      const {x,y,z}=pose.transform.position
+      const cur=this.samplePoints[i].set(x,y,z)
+      this.joints[name]=cur
+      transform.position.copy(cur)
+      transform.quaternion.identity()
+      transform.scale.setScalar(name.endsWith('tip')?.006:.0038)
+      transform.updateMatrix()
+      this.dots.setMatrixAt(i,transform.matrix)
+      if(i){
+        const prev=this.samplePoints[links[i]]
+        vec.subVectors(cur,prev)
+        transform.position.lerp(prev,.5)
+        transform.scale.set(.0029,vec.length(),.0029)
+        transform.quaternion.setFromUnitVectors(axis,vec.normalize())
+        transform.updateMatrix()
+        this.bones.setMatrixAt(i-1,transform.matrix)
+      }
+      i++
+    }
+    if(i!==25)return false
+    this.dots.instanceMatrix.needsUpdate=this.bones.instanceMatrix.needsUpdate=true
+    this.dots.visible=this.bones.visible=true
+    return true
+  }
+  frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session){
+    this.hide()
+    const hand=this.side
+    if(!src || !this.capture(frame,src,space)){
+      this.gate.reset()
+      s.setHand(hand,'lost')
+      s.info[hand]=src?'No joint tracking':'No source'
+      return null
+    }
+    const rayPose=frame.getPose(src.targetRaySpace,space)
+    const pressed=readButtons(src.gamepad)
+    const pose=measure(this.joints,hand,eye,!!rayPose)
+    const button=this.gate.sample({source:src,pose,pressed,supported:isQuestHand(src)},now)
+    s.setHand(hand,this.gate.mode)
+    const details=(src.profiles[0]||'unknown')+' · '+(src.gamepad?.buttons.length??0)+' buttons'
+    if(s.info[hand]!==details){s.info[hand]=details;s.dirty()}
+    if(button!==null){s.last[hand]=numberKeys[button]+' ('+button+')';s.dirty()}
+    if(rayPose && this.gate.mode==='pointing'){
+      const {position:p,orientation:q}=rayPose.transform
+      this.caster.ray.origin.set(p.x,p.y,p.z)
+      this.caster.ray.direction.set(0,0,-1).applyQuaternion(transform.quaternion.set(q.x,q.y,q.z,q.w)).normalize()
+      this.ray.visible=true
+    }
+    return button
+  }
+  aim(panel:T.Mesh,hud:Hud){
+    if(!this.ray.visible)return ''
+    const {origin,direction}=this.caster.ray
+    const hit=this.caster.intersectObject(panel,false)[0]
+    const distance=hit?.distance??1.3
+    this.ray.position.copy(origin).addScaledVector(direction,distance/2)
+    this.ray.scale.y=distance
+    this.ray.quaternion.setFromUnitVectors(axis,direction)
+    if(!hit?.uv)return ''
+    const pixel=poseToPixel(hit.uv)
+    const id=hud.target(pixel.x,pixel.y)
+    this.cursor.visible=true
+    this.cursor.position.copy(hit.point).addScaledVector(direction,-.003)
+    this.cursor.quaternion.copy(panel.quaternion)
+    this.cursor.scale.setScalar(id?1.24:.84)
+    return id
+  }
+}
+
+export const panelWidth=.675
+export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRReferenceSpace,eye:T.Vector3,now:number,
+  hands:Record<Side,TrackedHand>,hud:Hud,panel:T.Mesh,redraw:()=>void){
+  const s=hud.s
+  const sources=Array.from(inputs).filter(i=>i.hand)
+  const blocked=sources.some(i=>(readButtons(i.gamepad)&16)!==0)
+  const presses:Press[]=[]
+  for(const side of sides){
+    const src=blocked?undefined:sources.find(i=>i.handedness===side)
+    const button=hands[side].frame(frame,src,ref,eye,now,s)
+    if(button!==null)presses.push({side,button,revision:s.c.revision})
+  }
+  redraw()
+  for(const side of sides){
+    const target=hands[side].aim(panel,hud)
+    s.setHover(side,target)
+    const click=presses.find(p=>p.side===side&&p.button===0)
+    if(click)click.target=target
+  }
+  if(presses.length)s.route(presses)
+}
+
+export async function beginXR(session:XRSession,s:Session,onEnd:()=>void) {
+  const renderer=new T.WebGLRenderer({antialias:true,alpha:false})
+  renderer.xr.enabled=true
+  renderer.xr.setReferenceSpaceType('local')
+  renderer.setClearColor(0x07142a)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.025,60)
+  const hud=new Hud(document.createElement('canvas'),s)
+  hud.resize(1.45)
+  const texture=new T.CanvasTexture(hud.panel)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.generateMipmaps=false
+  texture.minFilter=T.LinearFilter
+  const width=panelWidth
+  const panel=new T.Mesh(new T.PlaneGeometry(width,width*H/W),
+    new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.FrontSide}))
+  const sky=skyDome()
+  panel.renderOrder=1
+  scene.add(sky,panel)
+  const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
+  const eye=new T.Vector3()
+  let painted=-1, ended=false
+  function redraw(){
+    if(painted===s.changes)return
+    hud.draw()
+    texture.needsUpdate=true
+    painted=s.changes
+  }
+  function suspend(){
+    for(const h of sides){
+      hands[h].gate.reset()
+      hands[h].hide()
+      s.setHand(h,'lost')
+    }
+  }
+  function finish(){
+    if(ended) return
+    ended=true
+    session.removeEventListener('visibilitychange',suspend)
+    session.removeEventListener('end',finish)
+    renderer.setAnimationLoop(null)
+    scene.traverse(obj=>{
+      if(obj instanceof T.Mesh){
+        obj.geometry.dispose()
+        obj.material.map?.dispose()
+        obj.material.dispose()
+        if(obj instanceof T.InstancedMesh)obj.dispose()
+      }
+    })
+    renderer.dispose()
+    s.exit=()=>{}
+    s.setXR(false)
+    onEnd()
+  }
+  s.setXR(true)
+  s.exit=()=>{void session.end().catch(finish)}
+  try{
+    await renderer.xr.setSession(session)
+    session.addEventListener('visibilitychange',suspend)
+    session.addEventListener('end',finish)
+    renderer.setAnimationLoop((now:number,frame:XRFrame)=>{
+      if(ended||!frame)return
+      const ref=renderer.xr.getReferenceSpace()
+      if(!ref)return
+      const viewer=frame.getViewerPose(ref)
+      if(!viewer || session.visibilityState!=='visible'){suspend();return}
+      const {position:p, orientation:q}=viewer.transform
+      eye.set(p.x,p.y,p.z)
+      sky.position.copy(eye)
+      panel.position.copy(eye)
+      panel.quaternion.set(q.x,q.y,q.z,q.w)
+      panel.translateZ(-bindings.hudDistanceMetres)
+      panel.updateMatrixWorld(true)
+      s.tick(performance.now())
+      readHands(frame,session.inputSources,ref,eye,now,hands,hud,panel,redraw)
+      if(ended)return
+      redraw()
+      renderer.render(scene,camera)
+    })
+  }catch(e){
+    finish()
+    throw e
+  }
+}

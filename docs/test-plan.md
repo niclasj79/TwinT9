@@ -6,13 +6,13 @@ The device tests below are planned. Record hardware, OS, browser version, build,
 
 ## 1. Before wearing the headset
 
-- Run `node --test` from the repository root. This checks the data files, gesture separation, alphabet coverage and sample sequences.
-- After the input adapter exists, replay button edges and pose transitions against the real reducer. Use Meta's [IWER](https://meta-quest.github.io/immersive-web-emulation-runtime/scripting-hands.html) in full hand emulation for browser integration tests. A desktop click simulation cannot verify sensing, tracking or comfort.
+- With Node 22.18+ or 24, run `npm ci`, `npm test` and `npm run build` from the repository root. The tests cover the bindings, alphabet, composer, pose gate and XR input.
+- [WebXR tests](../tests/webxr.test.mjs) use Meta’s [IWER](https://meta-quest.github.io/immersive-web-emulation-runtime/scripting-hands.html) to exercise tracked joints, gamepad edges, ray hits and text entry. The left hand points at 72 Hz and the right at 90 Hz. These are simulated rates. The tests run on the CPU and do not measure headset performance or recognition accuracy.
 - Replay a held signal for three frames, a release, then a second press. Expect two inputs. Replay both hand sources in reversed array order. Expect identical results.
 
 ## 2. Establish that this browser can run the demo
 
-On a Quest 3 or 3S, enable hand tracking and open the HTTPS build. Check the diagnostic page before testing the keyboard. For each hand, perform left, right, forward, backward, side tap and fingertip pinch ten times each. Record the observed button and any extra signals. Expect 5, 6, 7, 8, 9 and 0 respectively. Verify that menu input never edits text.
+On a Quest 3 or 3S, enable hand tracking, open [TwinT9](https://twint9.niclasj.chatgpt.site/) and choose **Enter VR**. Allow hand access. Point at ⓘ and pinch to display each profile, button count and last accepted button. Hide diagnostics again to see suggestions. For each hand, perform left, right, forward, backward, side tap and fingertip pinch ten times each. Record the observed button and any extra signals. Expect 5, 6, 7, 8, 9 and 0 respectively. Verify that menu input never edits text.
 
 If a hand lacks required buttons or they do not follow the expected mapping, stop the typing trial on that configuration. Report the profile and raw observations. Never count an emulation pass as device support.
 
@@ -22,11 +22,11 @@ Repeat each asymmetric case with left and right exchanged where applicable.
 
 | ID | Action | Expected observation |
 | --- | --- | --- |
-| H01 | Pinch the field to focus, then curl both hands. Turn and translate the head. | HUD appears once and follows at about 90 cm. No carried-over click. Both pads read Typing. No × or enabled pointer targets. |
-| H02 | Enter `43556`, including two separate L→ swipes. Tap left, then right. | *hello* gains exactly one space then loses only that space. No cursor navigation. |
+| H01 | The demo starts focused. Close it with ×, pinch the field to refocus, then curl both hands. Turn and translate the head. | HUD appears once and follows at about 90 cm. No carried-over click. Both pads read Typing. No × or enabled pointer targets. |
+| H02 | Switch to EN. Enter `43556`, including two separate L→ swipes. Tap left, then right. | *hello* gains exactly one space then loses only that space. No cursor navigation. |
 | H03 | Point with the right while swiping L←. Hold the ray over × without clicking. | Left still enters 4. Only the right status changes. Ray, controls and × appear before pinch. No close or repeat input. |
 | H04 | Type `4663` with *good* ranked first. Point at *home*, pinch and hold, then release and curl. | Exactly *home* and one space. No deletion, second choice or lost first returning gesture. |
-| H05 | Compose *Hej*. Point, pinch comma once, then curl and type *Åsa*. Repeat after accepting *Hej* with a left tap. | Both paths produce *Hej, Åsa* with one space after the comma. No input-mode detour. |
+| H05 | Switch to SV. Compose *Hej*. Point, pinch comma once, then curl and type *Åsa*. Repeat after accepting *Hej* with a left tap. | Both paths produce *Hej, Åsa* with one space after the comma. No input-mode detour. |
 | H06 | Enter *räksmörgås* using [the Swedish example](../contracts/examples.json). Then type *smör* with an explicit ö shortcut. | First path needs ten swipes, no mode switch. Second keeps literal ö in position three with no internal space. |
 | H07 | Open 123, ?!# and ÅÄÖ in turn. Use the opposite hand to type. Withdraw the pointer. | Tray opens only by pinch. Typing hand keeps its mapping. Last pointer leaving hides × and disables hit areas. No unsolicited edit. |
 | H08 | Enter pointing with a pinch already held, wave across ×, release, deliberately pinch ×. Refocus. | First action does nothing. Deliberate close preserves the draft. Refocus restores it. Session stays active. |

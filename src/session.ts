@@ -1,0 +1,163 @@
+import { bindings, Composer, progress, sides } from './composer.ts'
+import type {Side} from './composer.ts'
+import type {HandMode} from './hand.ts'
+
+export const colors={left:'#72f7d8',right:'#c1acff'}
+export type Board = 'ABC'|'123'|'?!#'|'ÅÄÖ'
+export type Press = {side:Side, button:number, target?:string, revision?:number}
+export type Signal = 'key'|'click'|'erase'|'finish'
+export class Session {
+  c = new Composer()
+  mode: Record<Side,HandMode>={left:'typing',right:'typing'}
+  hover:Record<Side,string>={left:'',right:''}
+  last:Record<Side,string>={left:'',right:''}
+  flash:Record<Side,string>={left:'',right:''}
+  strength:Record<Side,number>={left:1,right:1}
+  private transition:Record<Side,number>={left:0,right:0}
+  until:Record<Side,number>={left:0,right:0}
+  board: Board='ABC'
+  focus=true
+  xr=false
+  guide=false
+  diagnostics=false
+  sound=true
+  message=''
+  messageEnd=0
+  changes=0
+  info: Record<Side,string>={left:'',right:''}
+  onSignal: (event:Signal)=>void=()=>{}
+  exit: ()=>void=()=>{}
+  dirty(){this.changes++}
+  get pointer():Side|undefined {return sides.find(h=>this.mode[h]==='pointing')}
+  get step(){return progress(this.c)}
+  setHand(side:Side, mode:HandMode) {
+    if(mode===this.mode[side]) return
+    this.mode[side]=mode
+    // Hit testing follows actual state immediately. Only the pad ink fades.
+    this.transition[side]=this.xr ? performance.now()+90 : 0
+    if(!this.xr)this.strength[side]=mode==='typing'?1:.38
+    this.hover[side]=''
+    if(!this.pointer) this.board='ABC'
+    this.message=''
+    this.dirty()
+  }
+  setHover(side:Side,id:string) {
+    if(this.hover[side]===id) return
+    this.hover[side]=id
+    this.dirty()
+  }
+  setXR(xr:boolean){
+    this.xr=xr
+    this.focus=true
+    this.board='ABC'
+    this.diagnostics=this.guide=false
+    for(const side of sides){
+      this.setHand(side,xr?'lost':'typing')
+      this.last[side]=this.info[side]=this.hover[side]=''
+    }
+    this.message=''
+    this.dirty()
+  }
+  notify(message:string){
+    this.message=message
+    this.messageEnd=performance.now()+2400
+    this.dirty()
+  }
+  tick(time:number){
+    for(const h of sides){
+      const end=this.transition[h]
+      if(!end)continue
+      const goal=this.mode[h]==='typing'?1:this.mode[h]==='pointing'?.38:.56
+      const blend=Math.max(0,Math.min(1,1-(end-time)/90))
+      this.strength[h]+=(goal-this.strength[h])*blend
+      if(time>=end)this.transition[h]=0
+      this.dirty()
+    }
+    for(const h of sides) if(this.flash[h] && time>=this.until[h]) {
+      this.flash[h]=''
+      this.dirty()
+    }
+    if(this.message && time>=this.messageEnd) {this.message=''; this.dirty()}
+  }
+  private entered(side:Side,key:string,event:Signal){
+    this.flash[side]=key
+    this.until[side]=performance.now()+155
+    this.onSignal(event)
+    this.dirty()
+  }
+  private routeDirect({side,button}:Press){
+    if(!this.focus || this.guide || this.mode[side]!=='typing') return
+    const action=bindings.typing.find(t=>t.button===button)?.[side]
+    if(!action) return
+    this.message=''
+    const before=this.step
+    if(action==='backspace') this.c.erase()
+    else if(action==='confirmSpace') {
+      if(!this.c.commit(true)) this.board='ABC'
+    } else this.c.add(action)
+    this.entered(side,side+button,before!==8&&this.step===8?'finish':action==='backspace'?'erase':'key')
+  }
+  // Pointer targets belong to the last presented frame. Attach the text revision
+  // so another hand cannot accidentally select a new candidate at the same spot.
+  route(presses:Press[]){
+    const ordered=sides.flatMap(h=>presses.filter(p=>p.side===h))
+    for(const p of ordered) if(p.button!==0) this.routeDirect(p)
+    const used=new Set<string>()
+    for(const {side,button,target:id,revision} of ordered) {
+      if(button!==0 || !id || this.mode[side]!=='pointing' || used.has(id)) continue
+      if((id.startsWith('word:')||id.startsWith('spell:'))&&revision!==this.c.revision) continue
+      used.add(id)
+      if(!this.focus && !['open','exit'].includes(id)) continue
+      const old=this.step
+      if(!this.action(id)) continue
+      this.entered(side,id,old!==8&&this.step===8?'finish':'click')
+      if(['close','open','exit','reset','guide'].includes(id)) break
+    }
+  }
+  private action(id:string):boolean{
+    const c=this.c
+    this.message=''
+    if(id==='exit'){this.exit();return true}
+    if(id==='guide'){this.guide=!this.guide;this.board='ABC';return true}
+    if(this.guide) return false
+    if(id==='open'||id==='close') {this.focus=id==='open';this.board='ABC';return true}
+    if(id==='debug'){this.diagnostics=!this.diagnostics;return true}
+    if(id==='reset'){c.clear();this.board='ABC';return true}
+    if(id==='language') {c.setLanguage(c.language==='sv'?'en':'sv');this.board='ABC';return true}
+    if(id.startsWith('mode:')) {
+      this.board=id.slice(5) as Board
+      c.spelling=false
+      return true
+    }
+    if(id==='spell'&&c.spellIndex!==-1){c.spelling=!c.spelling;this.board='ABC';return true}
+    if(id.startsWith('spell:')) {c.resolve(id.slice(6));return true}
+    if(id.startsWith('word:')) return c.commit(true,id.slice(5))
+    if(id.startsWith('char:')){
+      const char=id.slice(5)
+      if(/[åäö]/i.test(char)) c.add(char)
+      else if(!c.mark(char)) {this.board='ABC';return true}
+      if(this.board!=='123') this.board='ABC'
+      return true
+    }
+    return false
+  }
+  // Screen controls simulate a change of posture explicitly. Pointing must
+  // still be selected before any ray-only keyboard actions.
+  desktop(id:string) {
+    if(this.xr) return
+    if(id.startsWith('hand:')){
+      const h=id.slice(5) as Side
+      this.setHand(h,this.mode[h]==='typing'?'pointing':'typing')
+      this.onSignal('click')
+    }else if(/^(left|right)[5-9]$/.test(id)){
+      const side=id.slice(0,-1) as Side
+      if(this.mode[side]!=='typing') return this.notify('Switch this hand back to Typing first.')
+      this.route([{side,button:Number(id.slice(-1))}])
+    }else if(['reset','language','open','guide'].includes(id)){
+      this.action(id)
+      this.dirty()
+    }else if(this.pointer){
+      this.route([{side:this.pointer,button:0,target:id,revision:this.c.revision}])
+    }else this.notify('Select either hand above the keys to start pointing.')
+  }
+}

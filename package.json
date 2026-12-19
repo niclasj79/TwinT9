@@ -1,0 +1,27 @@
+{
+  "name": "twint9",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "@types/webxr": "0.5.24",
+    "iwer": "2.9.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.1",
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

@@ -1,0 +1,159 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {createCanvas,Path2D} from '@napi-rs/canvas'
+import {XRHandInput,oculusHandConfig} from 'iwer/lib/device/XRHandInput.js'
+import {GlobalSpace, XRFrame, P_SESSION} from 'iwer/lib/host.js'
+import {MicrogesturePlayer} from 'iwer/lib/remote/microgesture.js'
+import {Session} from '../src/session.ts'
+import {Hud, W, H} from '../src/hud.ts'
+import {panelWidth, readHands, TrackedHand} from '../src/xr.ts'
+
+globalThis.DOMPointReadOnly??=class {constructor(x,y,z,w){Object.assign(this,{x,y,z,w})}}
+globalThis.Path2D??=Path2D
+
+// Supply the two browser primitives and session timing missing in Node. IWER
+// animates the thumb, updates real hand spaces, and drives the gamepad edges.
+// The production panel, hit map, hand classification and raycaster are used.
+// This test makes no claims about GPU rendering or real user motion.
+function setup(hz=90){
+  const scene=new T.Scene(),eye=new T.Vector3(),space=new GlobalSpace()
+  const session=new EventTarget()
+  session[P_SESSION]={frameTrackedAnchors:new Set()}
+  const state=new Session()
+  state.setXR(true)
+  const hud=new Hud(createCanvas(1,1),state)
+  hud.resize(.65)
+  const panel=new T.Mesh(new T.PlaneGeometry(panelWidth,panelWidth*H/W))
+  panel.position.z=-.9
+  panel.updateMatrixWorld()
+  const tracked={},hands={}
+  for(const side of ['left','right']){
+    tracked[side]=new TrackedHand(scene,side)
+    hands[side]=new XRHandInput(oculusHandConfig,side,space)
+  }
+  let frameId=0,painted=-1
+  function redraw(){
+    if(painted!==state.changes){
+      hud.draw()
+      painted=state.changes
+    }
+  }
+  function frame(n=1){
+    for(let i=0;i<n;i++){
+      const now=++frameId*1000/hz
+      const f=new XRFrame(session,frameId,true,true,now)
+      const inputs=[]
+      for(const hand of Object.values(hands)){
+        hand.onFrameStart(f)
+        if(hand.connected)inputs.push(hand.inputSource)
+      }
+      if(frameId%2===0)inputs.reverse()
+      readHands(f,inputs,space,eye,now,tracked,hud,panel,redraw)
+      redraw()
+    }
+  }
+  function point(side,x=597,y=821){
+    hands[side].poseId='open'
+    // Aim upward from below eye level as a wearer would. Do not lift
+    // an unrotated wrist above the viewer to reach the top of the HUD.
+    const dest=new T.Vector3((x-W/2)*panelWidth/W,(H/2-y)*panelWidth/W,-.9)
+    const source=new T.Vector3(side==='left'?-.155:.155,-.255,-.38)
+    const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,-1),dest.sub(source).normalize())
+    hands[side].position.set(...source.toArray())
+    hands[side].quaternion.set(...q.toArray())
+    frame(12)
+    assert.equal(state.mode[side],'pointing')
+  }
+  function pinch(side){
+    for(const level of [.2,.5,.75,.93,1]){
+      hands[side].updatePinchValue(level)
+      frame(2)
+    }
+    frame(12)
+    hands[side].updatePinchValue(0)
+    frame(5)
+  }
+  function type(side){
+    hands[side].position.set(side==='left'?-.22:.22,-.184,-.42)
+    hands[side].quaternion.set(0,0,0,1)
+    hands[side].poseId='microgesture'
+    frame(10)
+    assert.equal(state.mode[side],'typing')
+  }
+  function gesture(side,action){
+    const player=new MicrogesturePlayer(hands[side],action)
+    for(let i=0;i/hz<player.duration;i++){
+      player.apply(i/hz)
+      frame()
+    }
+    player.finish()
+    frame(3)
+  }
+  type('left');type('right')
+  return {state,frame,hud,hands,point,pinch,type,gesture}
+}
+
+for(const [side,hz] of [['left',72],['right',90]]){
+  test('IWER '+hz+' Hz • Hej, Åsa • '+side+' hand points, pinches, releases and returns',()=>{
+    const {state:s,hud,gesture,point,type,pinch}=setup(hz)
+    assert.equal(hud.target(597,821),'')
+    assert.ok(!hud.hits.some(t=>t.id==='close'))
+    gesture('left','swipe-left')
+    gesture('right','swipe-forward')
+    gesture('left','swipe-right')
+    assert.equal(s.c.draft,'Hej')
+    point(side)
+    assert.equal(s.mode[side==='left'?'right':'left'],'typing')
+    assert.ok(hud.hits.some(t=>t.id==='close'))
+    assert.equal(s.hover[side],'char:,')
+    pinch(side)
+    assert.equal(s.c.text,'Hej, ')
+    type(side)
+    assert.ok(!hud.hits.some(t=>t.id==='close'))
+    for(const action of ['swipe-forward','swipe-backward','swipe-forward'])gesture('left',action)
+    assert.equal(s.c.draft,'Åsa')
+    gesture('left','tap')
+    assert.equal(s.c.text,'Hej, Åsa ')
+    assert.equal(s.step,8)
+    gesture('right','tap')
+    assert.equal(s.c.text,'Hej, Åsa')
+  })
+}
+
+test('IWER • mixed hands, one-shot shortcut and close/reopen preserve a draft',()=>{
+  const {state:s,gesture,point,type,pinch,hud}=setup()
+  gesture('left','swipe-backward')
+  gesture('right','swipe-right')
+  point('right',909,821)
+  assert.equal(s.hover.right,'char:ö')
+  pinch('right')
+  gesture('left','swipe-backward')
+  assert.equal(s.c.draft,'Smör')
+  point('left')
+  type('right')
+  assert.ok(hud.hits.find(t=>t.id==='close'))
+  point('left',914,237)
+  assert.equal(s.hover.left,'close')
+  pinch('left')
+  assert.equal(s.focus,false)
+  point('left',500,456)
+  pinch('left')
+  assert.equal(s.focus,true)
+  assert.equal(s.c.draft,'Smör')
+})
+
+test('IWER • a lost hand, held pinch and menu cannot send extra clicks',()=>{
+  const {state:s,hands,frame,point}=setup()
+  point('right')
+  hands.right.updatePinchValue(1);frame(10)
+  assert.equal(s.c.text,', ')
+  hands.right.connected=false;frame()
+  assert.equal(s.mode.right,'lost')
+  hands.right.connected=true;frame(12)
+  assert.equal(s.c.text,', ')
+  hands.left.updateGestureButton('menu',1);frame()
+  assert.deepEqual(s.mode,{left:'lost',right:'lost'})
+  hands.left.updateGestureButton('menu',0);frame(10)
+  assert.equal(s.c.text,', ')
+})

@@ -1,25 +1,49 @@
 # TwinT9
 
-**Two thumbs, one gesture per letter group.** A hand-tracked keyboard concept for Quest Browser, designed as a standalone WebXR demo using Three.js. This repository contains the design, input bindings and tests for the bindings. The app and headset trials are still ahead.
+[Open the public practice page](https://twint9.niclasj.chatgpt.site/) in **Quest Browser**, enable hand tracking and choose **Enter VR**. Allow hand access and set the controllers down. TwinT9 is a standalone WebXR keyboard built with Three.js. It runs inside this page and keeps the text and hand data local.
 
-![The same Swedish keyboard in two states. On the left both hands type. On the right the left hand can keep typing while the right points at the comma. Only the second state shows the close control.](docs/hand-states.svg)
+## Try “Hej, Åsa”
 
-## Try the movement
+Leave **SV** selected. Loosely curl both hands until each pad reads **Typing**. Swipe along the side of your index finger and lift your thumb after each movement. ↑ means forward and ↓ means backward. The preview can change until the whole word is entered.
 
-1. Curl your fingers loosely. Swipe a thumb along the side of your index finger. Each swipe enters one group immediately.
-2. **Tap the side of the bent index finger** with your left thumb to accept the word and add a space. The same tap on the right deletes one step.
-3. **Turn either palm outward** to point. That pad changes to *Pointing*. Touch thumb tip to index fingertip to choose a suggestion, character, input mode or ×. The other hand can keep typing.
-4. Release and curl the pointing hand again. Resume without a confirmation gesture.
+| Step | Gesture | What to look for |
+| --- | --- | --- |
+| Hej | Left ←, right ↑, left → | The preview settles on **Hej**. |
+| Comma | Open either hand, palm out. Point at **,** and touch thumb tip to index fingertip once. | That pad shows **Pointing**. The other hand can keep typing. Comma adds one space. |
+| Åsa | Release, curl back, then swipe left thumb ↑ ↓ ↑ | The pad returns to **Typing**. The Swedish predictor supplies **Åsa**. |
+| Finish | Tap the side of your curled left index finger with your thumb. | A check mark appears and a space is added. A right side tap deletes one step. |
 
-## Start here
+Point at **↺** to reset and repeat with the opposite pointing hand. Try leaving the right hand pointing while you type Åsa with the left. The **×** appears only while pointing and preserves the draft. Point at the field to reopen it.
 
-| For | Reference |
+![Concept drawing of the two states, with the right hand pointing at the comma while the left can still type.](docs/hand-states.svg)
+
+## What works in this prototype
+
+- Four swipes and a side tap on each hand give ten direct inputs. A fingertip pinch selects a word, a symbol or a control while pointing.
+- The head-relative panel sits 90 cm from the viewer. Hand labels, rays and selection feedback are independent.
+- Small Swedish and English word lists demonstrate local prediction. Use **Spell** for unknown words or the **å ä ö** shortcuts for exact letters.
+- Without a headset, click the pads and hand labels. The keyboard equivalents are WASD and Space on the left, arrows and Backspace on the right. Q and E change the left and right hand pose independently.
+
+**Device check.** The automated suite drives the production hand reader with Meta IWER at 72 and 90 Hz. Physical gesture recognition, stereo rendering and comfort still need a Quest trial. If a pad says **Check XR**, note its reported profile and button count. The ⓘ control in VR shows the latest accepted gesture on each hand. The app requires Quest hand gamepads with microgesture buttons and never uses a fingertip pinch as a side tap.
+
+## Develop
+
+Use Node.js 22.18+ or 24 and npm.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+Serve the contents of `dist/` at the root of an HTTPS origin for device testing. Localhost is suitable for desktop practice. For a development-only browser simulation on a WebGL 2 machine, append `?trial` to the Vite development URL and select **Start simulation**. The production bundle excludes the emulator.
+
+| Reference | Contents |
 | --- | --- |
-| Design | [HUD, hand transitions and typing rules](docs/interaction.md) |
-| Engineering | [WebXR and Three.js integration plan](docs/webxr.md) |
-| Bindings | [Ten direct inputs and a separate pinch](contracts/gestures.json) · [English and Swedish sequences](contracts/examples.json) |
-| Verification | [Quest test plan and success criteria](docs/test-plan.md) · [Executable checks](tests/contract.test.mjs) |
-
-**First build target** — type *Hej*, point at the comma, pinch once, curl back and finish *Åsa* without a gesture being dropped or counted twice. The composer should show **Hej, Åsa**. Then swap pointing hands.
-
-Run `node --test` with Node.js 22 or later to verify the specification data. No packages or headset are needed for these checks. They do not measure hand recognition or prediction quality.
+| [Interaction design](docs/interaction.md) | Hand transitions, text rules and HUD behavior |
+| [Gesture map](contracts/gestures.json) · [Examples](contracts/examples.json) | Direct inputs, button IDs and letter groups |
+| [WebXR implementation](docs/webxr.md) | Device assumptions and event order |
+| [Quest test plan](docs/test-plan.md) | Hardware trial and acceptance criteria |
+| [Contract](tests/contract.test.mjs) · [Input](tests/input.test.mjs) · [Emulation](tests/webxr.test.mjs) | Automated checks |
+| [Third-party notices](public/THIRD-PARTY.txt) | Bundled software and font licenses |

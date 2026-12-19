@@ -1,0 +1,304 @@
+import { bindings, lesson, sides } from './composer.ts'
+import type {Side} from './composer.ts'
+import { colors, Session } from './session.ts'
+
+export const W=1000, H=930
+export type Hit={id:string,label:string,x:number,y:number,w:number,h:number,ray:boolean}
+const paper='#f6fbff', soft='#b8c8dd', mint=colors.left, lilac=colors.right
+const ic:Record<string,string>={
+  reset:'M4 10A8.5 8.5 0 1 1 6 18 M4 4v6h6',
+  close:'M5 5l14 14M19 5L5 19',
+  globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-5.8 5-5.8 15 0 20 5.8-5 5.8-15 0-20',
+  up:'M12 21V3M4.5 10.5L12 3l7.5 7.5',
+  arrow:'M12 21V3M4.5 10.5L12 3l7.5 7.5',
+  del:'M8 4h12q2 0 2 2v12q0 2-2 2H8L1 12z M11 9l6 6M17 9l-6 6',
+  pointer:'M3 2l18 9-8 2-3 8z M14.5 14.5L21 21',
+  check:'M3 13l6 6L21 5',
+  space:'M3 9v8h18V9',
+  switch:'M4 8h16l-4-4M20 16H4l4 4',
+  hand:'M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 1 1 3.2 0v7-4a1.6 1.6 0 1 1 3.2 0v7c0 5-3 8-7 8-3 0-5-1-6.5-3L2 12.5c-1.1-1.9 1.1-3.5 2.6-2.1L7 13z',
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.2',
+  tap:'M4 12a8 8 0 1 1 16 0 8 8 0 1 1-16 0',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.3C12 12 12 13 12 14M12 17v.2',
+  eye:'M2 12q10-16 20 0-10 16-20 0M9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0'
+}
+const rotate:Record<number,number>={5:-90,6:90,7:0,8:180}
+const names:Record<number,string>={5:'left',6:'right',7:'forward',8:'backward',9:'tap'}
+const modes={typing:'Typing',pointing:'Pointing',lost:'No hand',changing:'Ready?',unsupported:'Check XR'}
+const trays={'123':[...'1234567890'],'?!#':[...',.?!:;\'-/@'],'ÅÄÖ':[...'åäöÅÄÖ']}
+const typeface='"DM Sans",Arial,sans-serif'
+
+export class Hud {
+  panel:HTMLCanvasElement
+  g:CanvasRenderingContext2D
+  hits:Hit[]=[]
+  s:Session
+  small=false
+  mouseOver=''
+  constructor(canvas:HTMLCanvasElement, state:Session){
+    this.panel=canvas
+    this.g=canvas.getContext('2d',{alpha:true})!
+    this.s=state
+    this.resize(1.7)
+  }
+  resize(ratio:number){
+    this.panel.width=Math.round(W*ratio)
+    this.panel.height=Math.round(H*ratio)
+    this.g.setTransform(this.panel.width/W,0,0,this.panel.height/H,0,0)
+    this.s.dirty()
+  }
+  target(x:number,y:number):string {
+    return this.hits.find(t=>t.ray && x>=t.x && x<=t.x+t.w && y>=t.y && y<=t.y+t.h)?.id??''
+  }
+  hit(id:string,label:string,x:number,y:number,w:number,h:number,ray=true){
+    this.hits.push({id,label,x,y,w,h,ray})
+  }
+  rect(x:number,y:number,w:number,h:number,r:number,fill:string|CanvasGradient,stroke:string|CanvasGradient='',line=1.5){
+    const g=this.g
+    g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill()
+    if(stroke){g.lineWidth=line;g.strokeStyle=stroke;g.stroke()}
+  }
+  dot(x:number,y:number,r:number,fill:string){
+    this.g.beginPath();this.g.arc(x,y,r,0,2*Math.PI);this.g.fillStyle=fill;this.g.fill()
+  }
+  txt(str:string,x:number,y:number,size:number,color=paper,weight=550,max=990,align:CanvasTextAlign='center'){
+    const g=this.g
+    g.font=weight+' '+size+'px '+typeface
+    g.fillStyle=color;g.textAlign=align;g.textBaseline='middle'
+    g.fillText(str,x,y,max)
+  }
+  icon(name:string,x:number,y:number,size:number,color=paper,angle=0,mirror=false){
+    const g=this.g
+    g.save();g.translate(x,y);g.rotate(angle*Math.PI/180);g.scale((mirror?-1:1)*size/24,size/24);g.translate(-12,-12)
+    g.lineWidth=1.95;g.lineCap='round';g.lineJoin='round';g.strokeStyle=color
+    g.stroke(new Path2D(ic[name]));g.restore()
+  }
+  highlight(id:string){
+    const s=this.s
+    for(const h of sides) if(id===s.flash[h] || id===s.hover[h]) return colors[h]
+    return id===this.mouseOver?paper:''
+  }
+  glass(x:number,y:number,w:number,h:number) {
+    const g=this.g
+    const grad=g.createLinearGradient(x,y,x+w,y+h)
+    grad.addColorStop(0,'rgba(11,38,55,.93)')
+    grad.addColorStop(.46,'rgba(12,24,46,.94)')
+    grad.addColorStop(1,'rgba(31,28,63,.93)')
+    const line=g.createLinearGradient(x,y,x+w,y+120)
+    line.addColorStop(0,'#83decd88');line.addColorStop(.49,'#bcd5ef4d');line.addColorStop(1,'#b9a6ff99')
+    this.rect(x,y,w,h,42,grad,line,2)
+  }
+  pill(id:string,label:string,x:number,y:number,w:number,h:number,active=false,accessible=label,icon?:string){
+    const high=this.highlight(id)
+    this.hit(id,accessible,x,y,w,h)
+    this.rect(x,y,w,h,Math.min(18,h/3),high?high+'38':active?'#74ffe521':'#b8cdff12',
+      high||(active?'#82ffe4a0':'#c3d6fc35'),high?2.8:1.5)
+    if(icon) this.icon(icon,x+(label?29:w/2),y+h/2,27,high||paper)
+    if(label) this.txt(label,x+w/2+(icon?14:0),y+h/2+1,this.small?31:24,active?mint:paper,620,w-(icon?48:12))
+  }
+  heading(){
+    const s=this.s,step=s.step,g=this.g
+    g.save()
+    g.shadowColor='#030c22';g.shadowBlur=15
+    this.txt(step===8?'Hej, Åsa  ✓':step<0?'Free typing':'Type “Hej, Åsa”',500,42,this.small?58:47,paper,660,700)
+    g.restore()
+    if(step>=0 && step<8) {
+      lesson.forEach(([hand,button,char],i)=>{
+        const x=500+(i-3.5)*93, color=hand==='pointer'?paper:colors[hand]
+        const current=step===i
+        this.rect(x-40,86,80,48,14,current?color:step>i?'#133c47e8':'#0a142cc9',current?color:'#e4faff44',1.5)
+        const fg=current?'#07182c':step>i?mint:color
+        if(step>i) this.icon('check',x,110,24,fg)
+        else if(hand==='pointer'){
+          this.icon('pointer',x-11,110,22,fg)
+          this.txt(char,x+13,105,34,fg,750)
+        }else{
+          this.txt(hand[0].toUpperCase(),x-14,111,23,fg,700)
+          if(button===9){this.icon('tap',x+13,110,24,fg);this.dot(x+13,110,4,fg)}
+          else this.icon('arrow',x+13,110,22,fg,rotate[button])
+        }
+      })
+    }else{
+      this.rect(169,82,662,54,24,'#0b172bd9')
+      this.txt(step===8?'Phrase complete. Try the other hand next.':'Type a word or reset to practise again.',500,110,24,step===8?mint:soft,560,630)
+    }
+  }
+  field(){
+    const s=this.s,c=s.c,open=!!s.pointer, g=this.g
+    this.rect(43,193,914,88,21,'#03102297','#b0d7ef45')
+    g.save()
+    g.beginPath();g.rect(62,202,625,72);g.clip()
+    const size=this.small?46:38
+    g.font='550 '+size+'px '+typeface
+    const word=c.draft
+    const textWidth=g.measureText(c.text).width, wordWidth=g.measureText(word).width
+    const x=Math.min(74,676-textWidth-wordWidth), caret=x+wordWidth+textWidth
+    this.txt(c.text,x,238,size,paper,550,100000,'left')
+    this.txt(word,x+textWidth,238,size,paper,550,100000,'left')
+    if(word)this.rect(x+textWidth,264,wordWidth,2.4,1,mint)
+    this.rect(caret+2,215,3.8,43,2,mint)
+    if(!c.display)this.txt('Start typing…',90,239,this.small?42:34,'#95a8c0',460,550,'left')
+    g.restore()
+    this.pill('language',c.language.toUpperCase(),697,205,107,64,false,
+      c.language==='sv'?'Swedish. Switch to English':'English. Switch to Swedish','globe')
+    this.pill('reset','',814,205,60,64,false,'Reset practice','reset')
+    if(open)this.pill('close','',884,205,60,64,false,'Close keyboard','close')
+    if(!open){
+      // Maintain the reset and language positions without leaving a stray target.
+      this.icon('hand',914,237,32,'#88a4be')
+    }
+  }
+  strip(){
+    const s=this.s, c=s.c
+    if(s.message) {this.txt(s.message,500,329,this.small?32:24,mint,520,890);return}
+    if(c.spelling && s.board==='ABC'){
+      const opts=c.spellingOptions
+      this.txt('Letter '+(c.spellIndex+1),108,329,24,soft,600,126)
+      const width=630/opts.length
+      opts.forEach((v,i)=>this.pill('spell:'+v,v,182+width*i,296,width-10,63,true,'Use '+v))
+      this.pill('spell','Back',817,296,140,63)
+    }else if(s.board!=='ABC'){
+      const chars=trays[s.board], w=924/chars.length
+      chars.forEach((v,i)=>this.pill('char:'+v,v,43+w*i,296,w-10,63,false,'Insert '+v))
+    }else if(c.tokens.length){
+      const matches=c.matches
+      if(!matches.length)this.txt('Choose Spell to enter each letter.',400,329,25,soft,520,650)
+      const w=753/Math.max(1,matches.length)
+      matches.forEach((word,i)=>this.pill('word:'+word,word,43+w*i,296,w-10,63,i===0&&!!c.exact,'Accept '+word))
+      if(c.spellIndex!==-1)this.pill('spell','Spell',796,296,161,63,!matches.length)
+    }else{
+      const text=s.step===8?'Use Reset to start again.':s.step===4?'Swipe up with the left thumb for Å.':
+        s.step===3?'Point and pinch the comma.':s.xr?'Curl your fingers to type. Open your palm to point.':
+        'Select a key to practise, or enter VR to use your hands.'
+      this.txt(text,500,329,this.small?33:24,soft,500,892)
+    }
+  }
+  pad(hand:Side) {
+    const s=this.s,isLeft=hand==='left',x=isLeft?266:734, color=colors[hand],mode=s.mode[hand]
+    const typing=mode==='typing', pointing=mode==='pointing', title=isLeft?'Left hand':'Right hand'
+    const c=s.c
+    const step=lesson[s.step]
+    const hotHand=step && (step[0]==='pointer' ? !s.pointer : step[0]===hand && !typing)
+    if(!s.xr)this.hit('hand:'+hand,title+' · '+modes[mode]+'. Switch to '+(pointing?'typing':'pointing'),x-199,374,398,62,false)
+    const high=this.highlight('hand:'+hand)
+    if(high || hotHand)this.rect(x-198,374,396,62,20,color+'13',high||color+'80')
+    this.icon(pointing?'pointer':'hand',x-156,405,33,color,0,isLeft&&!pointing)
+    this.txt(title,x-65,407,this.small?31:26,paper,610,137)
+    this.rect(x+19,381,172,49,24,color+'18',pointing?color:color+'40')
+    this.dot(x+40,405,6,typing||pointing?color:soft)
+    this.txt(modes[mode],x+(s.xr?111:100),407,this.small?26:21,color,660,s.xr?126:92)
+    if(!s.xr)this.icon('switch',x+165,405,21,color)
+    const padColor=isLeft?'#115052':'#41356a'
+    for(const item of bindings.typing){
+      const b=item.button, key=hand+b
+      const mx=x+(b===5?-146:b===6?146:0), my=593+(b===7?-99:b===8?99:0)
+      const label=b===9?(isLeft?'Space':'Delete'):(bindings.alphabets[c.language] as Record<string,string>)[item[hand]]
+      const next=typing&&step?.[0]===hand && step?.[1]===b
+      const hot=typing&&!!this.highlight(key), pressed=s.flash[hand]===key
+      const g=this.g
+      g.save()
+      g.globalAlpha=s.strength[hand]
+      if(typing&&(hot||next)) { g.shadowBlur=hot?23:16;g.shadowColor=color+'79' }
+      const fill=g.createLinearGradient(mx,my-44,mx,my+44)
+      fill.addColorStop(0, color+(b===9?'3a':'20')); fill.addColorStop(1,color+'08')
+      this.rect(mx-68,my-44,136,88,18,pressed?color:hot||next?padColor:fill,color+(next||hot?'ff':b===9?'be':'72'),next||hot?3.5:1.75)
+      g.shadowBlur=0
+      const ink=pressed?'#081526':color
+      if(b!==9)this.icon('arrow',mx,my-18,27,ink,rotate[b])
+      else if(isLeft) {this.icon('tap',mx,my-18,28,ink);this.dot(mx,my-18,5,ink)}
+      else this.icon('del',mx,my-18,29,ink)
+      this.txt(label,mx,my+17,this.small?33:27,pressed?'#081526':paper,660,121)
+      g.restore()
+      if(!s.xr)this.hit(key,title+' '+names[b]+' '+label,mx-68,my-44,136,88,false)
+    }
+  }
+  controlRow(){
+    const s=this.s, g=this.g, on=!!s.pointer
+    this.rect(43,760,914,1,0,'#95b1cc4d')
+    for(const [i,t] of [...bindings.pointing.modes,...bindings.pointing.quickCharacters].entries()){
+      const x=i<4?43+i*123:550+(i-4)*104
+      const w=i<4?112:94
+      const key=(i<4?'mode:':'char:')+t
+      const highlight=this.highlight(key)
+      const next=s.step===3 && i===4 && on, active=s.board===t
+      g.save();g.globalAlpha=on?1:.63
+      this.hit(key,(i<4?'Input mode ':'Insert ')+t,x,786,w,70,on)
+      this.rect(x,786,w,70,17,highlight&&on?highlight+'35':next?'#6cfed841':active?'#4c718960':'#c0d3fd12',
+        highlight|| (next?mint:active?'#acdbffb0':'#c0d3fd55'),next||highlight?3:1.5)
+      this.txt(t,x+w/2,821+(i===4?-7:1),i===4?50:i>3?35:this.small?33:26,paper,630,w-10)
+      g.restore()
+    }
+    this.rect(529,794,1.5,53,0,'#c0d3fd49')
+  }
+  hint(){
+    const s=this.s, step=s.step, key=lesson[step]
+    if(s.message) return ''
+    if(s.xr){
+      const a=s.mode.left,b=s.mode.right
+      if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
+      if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
+    }
+    if(step===8)return 'Keep typing to try your own words.'
+    if(!s.focus)return 'Point at the text field and pinch to reopen.'
+    if(s.c.spelling)return s.pointer?'Choose a letter to lock it in place.':'Start pointing to choose an exact letter.'
+    if(key && key[0]==='pointer') return s.pointer?(s.xr?'Aim at the comma and pinch your fingertips.':'Click the comma once.'):
+      (s.xr?'Open either hand, palm out, to point at the comma.':'Click either hand label to switch to Pointing.')
+    if(key){
+      const [hand,b,char]=key
+      if(s.mode[hand]!=='typing')return s.xr?'Curl your '+hand+' hand to resume typing.':'Click the '+hand+' hand label to resume typing.'
+      if(b===9)return s.xr?'Tap the side of your left index finger to confirm.':'Choose Space on the left pad to confirm.'
+      const arrow=b===7?'up':b===8?'down':names[b]
+      return s.xr?'Swipe '+arrow+' with your '+hand+' thumb for “'+char+'”.':
+        'Use the '+hand+' pad’s '+arrow+' key for “'+char+'”.'
+    }
+    if(s.xr)return 'Tap the left index side for Space. Tap the right for Delete.'
+    return s.pointer?'Select a suggestion or a symbol. Switch back to resume typing.':'Switch either hand to Pointing for suggestions and symbols.'
+  }
+  draw(){
+    const g=this.g,s=this.s
+    g.clearRect(0,0,W,H)
+    this.hits=[]
+    if(s.guide){
+      this.glass(30,90,940,730)
+      this.txt('How to type',500,164,50,paper,700)
+      const help=[
+        ['Type with your thumbs','Curl your fingers loosely. Slide your thumb along','the side of the index finger, then lift. One swipe per letter.'],
+        ['Tap the side of your index finger','Left tap accepts a word and adds a space.','Right tap deletes one step.'],
+        ['Open either palm to point','Face your palm outward. Aim the ray and touch thumb tip','to index fingertip. Curl again to resume typing.']
+      ]
+      help.forEach(([a,b,c],i)=>{
+        this.txt(a,500,251+i*144,32,i===1?lilac:mint,650)
+        this.txt(b,500,296+i*144,26,paper,500,868)
+        this.txt(c,500,333+i*144,26,paper,500,868)
+      })
+      this.pill('guide','Back to typing',320,691,360,78,true)
+      return
+    }
+    if(!s.focus) {
+      this.glass(43,295,914,329)
+      this.txt('TwinT9',500,362,43,paper,700)
+      this.pill('open',s.c.display||'Select to type',101,416,798,100,true,'Reopen keyboard')
+      this.txt(s.xr?this.hint():'Select the field to continue typing.',500,570,25,soft)
+      if(s.xr)this.pill('exit','Exit VR',405,678,190,67)
+      return
+    }
+    this.heading()
+    this.glass(10,161,980,720)
+    this.field()
+    this.strip()
+    this.pad('left');this.pad('right')
+    this.rect(499.5,394,1,335,0,'#aac1e444')
+    this.controlRow()
+    this.txt(this.hint(),500,912,this.small?33:23,paper,560,948)
+    if(s.xr){
+      this.pill('guide','',12,16,68,65,false,'How to type','help')
+      this.pill('debug','',93,16,68,65,s.diagnostics,'Diagnostics','info')
+      this.pill('exit','Exit VR',851,16,137,65)
+      if(s.diagnostics || s.mode.left==='unsupported'||s.mode.right==='unsupported'){
+        this.hits=this.hits.filter(t=>t.y<286 || t.y>=366)
+        this.rect(29,286,942,80,14,'#071323')
+        sides.forEach((h,i)=>this.txt(h+'   '+s.info[h]+'   '+s.last[h],500,307+36*i,23,colors[h],550,916))
+      }
+    }
+  }
+}
