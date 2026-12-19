@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="712" viewBox="0 0 1360 712" role="img" aria-labelledby="name description">
+<title id="name">TwinT9 · One hand can type while the other points</title>
+<desc id="description">Both Swedish pads are active on the left. On the right, the right pad is dimmed, a ray aims at the comma, suggestions and modes are enabled, and a close button appears. The left pad stays available.</desc>
+<rect width="1360" height="712" rx="26" fill="#091322"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<g transform="translate(25 81)">
+<text x="1" y="-29" text-anchor="start" fill="#60EFCA" font-size="23" font-weight="700">01</text>
+<text x="50" y="-28" text-anchor="start" fill="#F4F7FF" font-size="31" font-weight="700">Both hands type</text>
+<rect x="0" y="0" width="642" height="556" rx="24" fill="#14223A" stroke="#405571" stroke-width="2"/>
+<rect x="21" y="19" width="600" height="67" rx="13" fill="#0A172B" stroke="#415674" stroke-width="1.5"/>
+<text x="41" y="63" text-anchor="start" fill="#F4F7FF" font-size="35" font-weight="500">Hej</text>
+<path d="M42 71h50" stroke="#879EBE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M98 33v37" stroke="#6AE8FA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="21" y="98" width="194" height="45" rx="11" fill="#1E304B" stroke="#293F59" stroke-width="1.5"/>
+<text x="118" y="128" text-anchor="middle" fill="#AEBFD4" font-size="22" font-weight="700">Hej</text>
+<rect x="224" y="98" width="194" height="45" rx="11" fill="#1E304B" stroke="#293F59" stroke-width="1.5"/>
+<text x="321" y="128" text-anchor="middle" fill="#AEBFD4" font-size="22" font-weight="500">Hel</text>
+<rect x="427" y="98" width="194" height="45" rx="11" fill="#1E304B" stroke="#293F59" stroke-width="1.5"/>
+<text x="524" y="128" text-anchor="middle" fill="#AEBFD4" font-size="22" font-weight="500">Helt</text>
+<path d="M321 164v259" stroke="#364C6B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="89" cy="172" r="6" fill="#60EFCA" stroke="#60EFCA" stroke-width="0"/>
+<text x="105" y="179" text-anchor="start" fill="#60EFCA" font-size="22" font-weight="700">Left · Typing</text>
+<g opacity="1">
+<rect x="23" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(68 298)">
+<path d="M9 0L-9 0M-1.98 -6.84L-9 0L-1.98 6.84" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="68" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">GHI</text>
+<rect x="219" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(264 298)">
+<path d="M-9 0L9 0M1.98 6.84L9 0L1.98 -6.84" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="264" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">JKL</text>
+<rect x="121" y="197" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(166 220)">
+<path d="M0 9L0 -9M6.84 -1.98L0 -9L-6.84 -1.98" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="166" y="253" text-anchor="middle" fill="#F4F7FF" font-size="19" font-weight="700">ABCÅÄ</text>
+<rect x="121" y="353" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(166 376)">
+<path d="M0 -9L0 9M-6.84 1.98L0 9L6.84 1.98" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="166" y="409" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">PQRS</text>
+<rect x="121" y="275" width="90" height="70" rx="12" fill="#124649" stroke="#60EFCA" stroke-width="1.8"/>
+<circle cx="166" cy="297" r="6" fill="#60EFCA" stroke="#60EFCA" stroke-width="0"/>
+<text x="166" y="331" text-anchor="middle" fill="#F4F7FF" font-size="19" font-weight="700">Space</text>
+</g>
+<circle cx="399" cy="172" r="6" fill="#BFA8FF" stroke="#BFA8FF" stroke-width="0"/>
+<text x="415" y="179" text-anchor="start" fill="#BFA8FF" font-size="22" font-weight="700">Right · Typing</text>
+<g opacity="1">
+<rect x="333" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(378 298)">
+<path d="M9 0L-9 0M-1.98 -6.84L-9 0L-1.98 6.84" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="378" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">TUV</text>
+<rect x="529" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(574 298)">
+<path d="M-9 0L9 0M1.98 6.84L9 0L1.98 -6.84" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="574" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">MNOÖ</text>
+<rect x="431" y="197" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(476 220)">
+<path d="M0 9L0 -9M6.84 -1.98L0 -9L-6.84 -1.98" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="476" y="253" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">DEF</text>
+<rect x="431" y="353" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(476 376)">
+<path d="M0 -9L0 9M-6.84 1.98L0 9L6.84 1.98" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="476" y="409" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">WXYZ</text>
+<rect x="431" y="275" width="90" height="70" rx="12" fill="#3C3561" stroke="#BFA8FF" stroke-width="1.8"/>
+<circle cx="476" cy="297" r="6" fill="#BFA8FF" stroke="#BFA8FF" stroke-width="0"/>
+<text x="476" y="331" text-anchor="middle" fill="#F4F7FF" font-size="19" font-weight="700">Delete</text>
+</g>
+<path d="M22 443h598" stroke="#3E5370" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="21" y="465" width="79" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="60.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="21" font-weight="700">ABC</text>
+<rect x="107" y="465" width="79" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="146.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="21" font-weight="700">123</text>
+<rect x="193" y="465" width="79" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="232.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="21" font-weight="700">?!#</text>
+<rect x="279" y="465" width="79" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="318.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="21" font-weight="700">ÅÄÖ</text>
+<rect x="380" y="465" width="55" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="407.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="34" font-weight="700">,</text>
+<rect x="442" y="465" width="55" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="469.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="26" font-weight="700">å</text>
+<rect x="504" y="465" width="55" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="531.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="26" font-weight="700">ä</text>
+<rect x="566" y="465" width="55" height="59" rx="12" fill="#1C2D45" stroke="#324561" stroke-width="1.5"/>
+<text x="593.5" y="502" text-anchor="middle" fill="#9AADC6" font-size="26" font-weight="700">ö</text>
+<text x="1" y="604" text-anchor="start" fill="#C7D6E8" font-size="22" font-weight="500">Tap the side of your index finger for Space or Delete.</text>
+</g>
+<g transform="translate(693 81)">
+<text x="1" y="-29" text-anchor="start" fill="#BFA8FF" font-size="23" font-weight="700">02</text>
+<text x="50" y="-28" text-anchor="start" fill="#F4F7FF" font-size="31" font-weight="700">Right hand points</text>
+<rect x="0" y="0" width="642" height="556" rx="24" fill="#14223A" stroke="#405571" stroke-width="2"/>
+<rect x="21" y="19" width="600" height="67" rx="13" fill="#0A172B" stroke="#415674" stroke-width="1.5"/>
+<text x="41" y="63" text-anchor="start" fill="#F4F7FF" font-size="35" font-weight="500">Hej</text>
+<path d="M42 71h50" stroke="#879EBE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M98 33v37" stroke="#6AE8FA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="564" y="27" width="48" height="50" rx="12" fill="#273B56" stroke="#7991B2" stroke-width="1.5"/>
+<path d="M579 43l18 18 M597 43l-18 18" stroke="#F4F7FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="21" y="98" width="194" height="45" rx="11" fill="#1A5060" stroke="#60EFCA" stroke-width="1.5"/>
+<text x="118" y="128" text-anchor="middle" fill="#F4F7FF" font-size="22" font-weight="700">Hej</text>
+<rect x="224" y="98" width="194" height="45" rx="11" fill="#293C59" stroke="#829CBF" stroke-width="1.5"/>
+<text x="321" y="128" text-anchor="middle" fill="#F4F7FF" font-size="22" font-weight="500">Hel</text>
+<rect x="427" y="98" width="194" height="45" rx="11" fill="#293C59" stroke="#829CBF" stroke-width="1.5"/>
+<text x="524" y="128" text-anchor="middle" fill="#F4F7FF" font-size="22" font-weight="500">Helt</text>
+<path d="M321 164v259" stroke="#364C6B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="89" cy="172" r="6" fill="#60EFCA" stroke="#60EFCA" stroke-width="0"/>
+<text x="105" y="179" text-anchor="start" fill="#60EFCA" font-size="22" font-weight="700">Left · Typing</text>
+<g opacity="1">
+<rect x="23" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(68 298)">
+<path d="M9 0L-9 0M-1.98 -6.84L-9 0L-1.98 6.84" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="68" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">GHI</text>
+<rect x="219" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(264 298)">
+<path d="M-9 0L9 0M1.98 6.84L9 0L1.98 -6.84" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="264" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">JKL</text>
+<rect x="121" y="197" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(166 220)">
+<path d="M0 9L0 -9M6.84 -1.98L0 -9L-6.84 -1.98" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="166" y="253" text-anchor="middle" fill="#F4F7FF" font-size="19" font-weight="700">ABCÅÄ</text>
+<rect x="121" y="353" width="90" height="70" rx="12" fill="#1B2F47" stroke="#3BAA9F" stroke-width="1.8"/>
+<g transform="translate(166 376)">
+<path d="M0 -9L0 9M-6.84 1.98L0 9L6.84 1.98" stroke="#60EFCA" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="166" y="409" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">PQRS</text>
+<rect x="121" y="275" width="90" height="70" rx="12" fill="#124649" stroke="#60EFCA" stroke-width="1.8"/>
+<circle cx="166" cy="297" r="6" fill="#60EFCA" stroke="#60EFCA" stroke-width="0"/>
+<text x="166" y="331" text-anchor="middle" fill="#F4F7FF" font-size="19" font-weight="700">Space</text>
+</g>
+<path d="M385 161l7 21 5-7 9-2z" stroke="#BFA8FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#BFA8FF"/>
+<text x="415" y="179" text-anchor="start" fill="#BFA8FF" font-size="22" font-weight="700">Right · Pointing</text>
+<g opacity="0.39">
+<rect x="333" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(378 298)">
+<path d="M9 0L-9 0M-1.98 -6.84L-9 0L-1.98 6.84" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="378" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">TUV</text>
+<rect x="529" y="275" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(574 298)">
+<path d="M-9 0L9 0M1.98 6.84L9 0L1.98 -6.84" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="574" y="331" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">MNOÖ</text>
+<rect x="431" y="197" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(476 220)">
+<path d="M0 9L0 -9M6.84 -1.98L0 -9L-6.84 -1.98" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="476" y="253" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">DEF</text>
+<rect x="431" y="353" width="90" height="70" rx="12" fill="#1B2F47" stroke="#8379B8" stroke-width="1.8"/>
+<g transform="translate(476 376)">
+<path d="M0 -9L0 9M-6.84 1.98L0 9L6.84 1.98" stroke="#BFA8FF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="476" y="409" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">WXYZ</text>
+<rect x="431" y="275" width="90" height="70" rx="12" fill="#3C3561" stroke="#BFA8FF" stroke-width="1.8"/>
+<circle cx="476" cy="297" r="6" fill="#BFA8FF" stroke="#BFA8FF" stroke-width="0"/>
+<text x="476" y="331" text-anchor="middle" fill="#F4F7FF" font-size="19" font-weight="700">Delete</text>
+</g>
+<path d="M22 443h598" stroke="#3E5370" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="21" y="465" width="79" height="59" rx="12" fill="#175159" stroke="#60EFCA" stroke-width="1.5"/>
+<text x="60.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">ABC</text>
+<rect x="107" y="465" width="79" height="59" rx="12" fill="#293D5B" stroke="#8DA4C3" stroke-width="1.5"/>
+<text x="146.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">123</text>
+<rect x="193" y="465" width="79" height="59" rx="12" fill="#293D5B" stroke="#8DA4C3" stroke-width="1.5"/>
+<text x="232.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">?!#</text>
+<rect x="279" y="465" width="79" height="59" rx="12" fill="#293D5B" stroke="#8DA4C3" stroke-width="1.5"/>
+<text x="318.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="21" font-weight="700">ÅÄÖ</text>
+<rect x="380" y="465" width="55" height="59" rx="12" fill="#594885" stroke="#F4F7FF" stroke-width="2.8"/>
+<text x="407.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="34" font-weight="700">,</text>
+<rect x="442" y="465" width="55" height="59" rx="12" fill="#293D5B" stroke="#8DA4C3" stroke-width="1.5"/>
+<text x="469.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="26" font-weight="700">å</text>
+<rect x="504" y="465" width="55" height="59" rx="12" fill="#293D5B" stroke="#8DA4C3" stroke-width="1.5"/>
+<text x="531.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="26" font-weight="700">ä</text>
+<rect x="566" y="465" width="55" height="59" rx="12" fill="#293D5B" stroke="#8DA4C3" stroke-width="1.5"/>
+<text x="593.5" y="502" text-anchor="middle" fill="#F4F7FF" font-size="26" font-weight="700">ö</text>
+<path d="M593 582L420 513" stroke="#BFA8FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="420" cy="513" r="10" fill="#534981" stroke="#F4F7FF" stroke-width="2"/>
+<circle cx="420" cy="513" r="4" fill="#F4F7FF" stroke="#F4F7FF" stroke-width="0"/>
+<text x="1" y="604" text-anchor="start" fill="#C7D6E8" font-size="22" font-weight="500">Pinch the comma once. Keep typing with the left hand.</text>
+</g>
+</g></svg>

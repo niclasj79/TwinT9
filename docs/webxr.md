@@ -1,0 +1,47 @@
+# WebXR build plan
+
+**Target** — a standalone, hands-only page in Meta Quest Browser on Quest 3 or 3S. The demo owns its text field. System-wide text entry is a separate future integration.
+
+## First milestone
+
+Prove the two hand transitions on real hardware before investing in a large dictionary. Use TypeScript, Vite, Three.js and WebXR types. Bundle locally for the device trial, serve over HTTPS and request an `immersive-vr` session from a user action with `hand-tracking` required. Handle denied access, unavailable immersive sessions and missing hand support with an explanatory screen and a retry. Keep the desktop test harness visibly separate.
+
+Use `WebGLRenderer.xr` and `setAnimationLoop`. Each frame, place the HUD at the midpoint viewer transform multiplied by a local translation of (0, 0, −0.90) metres. Start at about 0.58 m wide, then check legibility in the headset. Use a single panel mesh with a CanvasTexture or equivalent, and the same rectangle data for drawing and hit testing. Transform a ray from `targetRaySpace` along local −Z into the same reference space. Use `THREE.Raycaster` against the panel and map the hit UV into the UI, accounting for the texture's vertical axis. Ignore hidden and disabled controls.
+
+## Read the two hands
+
+Work from `XRSession.inputSources` and match each `source.hand` by `handedness`, regardless of enumeration order. Ignore controllers and unassigned sources. Keep history per source, clearing it on removal or replacement. The hand's own `source.gamepad` is the input, even on a hands-only device.
+
+| Quest hand button | Role in TwinT9 |
+| --- | --- |
+| 0 | Index fingertip pinch, pointer only |
+| 1–3 | Unused |
+| 4 | Reserved for menu, never a keyboard action |
+| 5 / 6 | Left / right swipe |
+| 7 / 8 | Forward / backward swipe, drawn ↑ / ↓ |
+| 9 | Thumb tap on the side of the index |
+
+Confirm the [binding data](../contracts/gestures.json) using a diagnostic view of profiles, mapping, button count and edges per hand. Start with `oculus-hand` and `xr-standard` on Quest. Validate both actual hand sources. With unknown profiles, absent buttons or unverified ordering, report unsupported input and offer diagnostics. Do not silently substitute pinch for tap. These indices are specific to the Quest hand layout.
+
+Sample `buttons[i].pressed` every XR frame and consume the rising edge once. Keep sampling suppressed buttons to avoid replays. Seed the previous state from the first frame and rearm after release. Use **one** pinch path, button 0, with no second action from WebXR select events or Three.js pinch events. A recognized swipe direction already uses wearer coordinates. Do not mirror the left hand again.
+
+## Make the mode visible before the click
+
+1. Read wrist, index and little-finger metacarpophalangeal joints plus index, middle and thumb joints using `XRFrame.getJointPose`. Compute a handedness-correct palm normal from the wrist and the two knuckles. Check it against the viewer-to-hand direction. Verify normal signs with both palms. Normalize finger distances by palm width.
+2. **Typing evidence** is a loose curl with thumb near the side of the index. Allow the thumb to move throughout a swipe. **Pointing evidence** is a palm facing away from the wearer with fingers relaxed out of the typing curl and a valid target ray. Latch pointing during the actual pinch while palm orientation and tracking stay valid. A valid emulated ray can also exist while typing.
+3. Use separate entry and exit thresholds, with short time-based stabilization. Start by trying 50 ms to enter a new pose and a 90 ms cosmetic crossfade. Tune from traces. The fade must never delay an enabled input. A tracking gap is not a transition gesture. Cancel that hand's pending input immediately and require a clean release before rearming.
+4. An ambiguous pose routes neither action. Ignore pinch in typing, ignore side tap and swipes in pointing. Suppress conflicting simultaneous events on a single hand and require release. On pointing entry show the ray and controls immediately, then require an open sample before the first pinch. On return, preserve the first new swipe. Releasing a pinch is never a tap.
+5. Freeze input on session blur, system menu or session end. Clear all pressed states and targets, preserve text and rearm after valid tracking. Never turn a system gesture into a click.
+
+## Share one composer
+
+Use separate input adapters and a pure text reducer. Keep one state per hand, one draft per field and one immutable list of visible targets per frame. Process events in observed time order. For an exact frame tie, take direct entries first, left then right, followed by pointer actions, left then right. Record ties because their physical order is unknowable. Deduplicate identical pointer hits on the same target in the same frame. Keep both independent direct entries.
+
+Bind suggestion IDs to the draft revision. Reject stale or hidden targets instead of picking a different word under a moving ray. If a click on × wins, stop routing to that field. In the first demo, use the [example words](../contracts/examples.json) as fixtures supplemented by *hel* and *helt*. Later, load a licensed local frequency list per language, index words by T9 signature and support literal constraints at individual positions. Do not send hand data or entered text to a service.
+
+## References
+
+- [Meta Quest Browser hand input](https://developers.meta.com/vr/documentation/web/webxr-hands/) covers the hand ray, joint poses and system gestures.
+- [Meta IWER hand scripting](https://meta-quest.github.io/immersive-web-emulation-runtime/scripting-hands.html#microgestures) identifies the Quest button indices and describes how to simulate them. Use emulated hand sources with gamepads for this test.
+- [WebXR Hand Input](https://www.w3.org/TR/webxr-hand-input-1/) defines the joint interface. The standard alone does not guarantee Quest microgesture buttons.
+- [Three.js WebXRManager](https://threejs.org/docs/pages/WebXRManager.html) and the [hand input example](https://threejs.org/examples/webxr_vr_handinput.html) cover rendering and session integration.

@@ -1,0 +1,10 @@
+[
+  {"lang":"en","word":"hello","digits":"43556","steps":["L←","R↑","L→","L→","R→"]},
+  {"lang":"en","word":"good","digits":"4663","steps":["L←","R→","R→","R↑"]},
+  {"lang":"en","word":"home","digits":"4663","steps":["L←","R→","R→","R↑"]},
+  {"lang":"sv","word":"Hej","digits":"435","steps":["L←","R↑","L→"]},
+  {"lang":"sv","word":"Åsa","digits":"272","steps":["L↑","L↓","L↑"]},
+  {"lang":"sv","word":"blåbär","digits":"252227","steps":["L↑","L→","L↑","L↑","L↑","L↓"]},
+  {"lang":"sv","word":"smör","digits":"7667","steps":["L↓","R→","R→","L↓"]},
+  {"lang":"sv","word":"räksmörgås","digits":"7257667427","steps":["L↓","L↑","L→","L↓","R→","R→","L↓","L←","L↑","L↓"]}
+]
