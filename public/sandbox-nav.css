@@ -1,0 +1,7 @@
+.sandbox-nav{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.35rem .5rem;margin:0 auto;padding:0 12px;color:#e5e9f4;font-size:.875rem;line-height:1.2}
+.sandbox-nav span{font-weight:550;margin-right:.15rem}
+.sandbox-nav a{display:inline-flex;align-items:center;min-height:36px;padding:0 .7rem;border:1px solid #d6e7ff59;border-radius:20px;background:#0b1c35dc;color:#f5fbff;text-decoration:none}
+.sandbox-nav a:hover,.sandbox-nav a:focus-visible{border-color:#f5fbff;text-decoration:underline}
+.sandbox-nav a:focus-visible{outline:2px solid #f5fbff;outline-offset:2px}
+.sandbox-nav a[aria-current=page]{border-color:#76f6d8;color:#76f6d8}
+@media(max-width:360px){.sandbox-nav span{display:none}}

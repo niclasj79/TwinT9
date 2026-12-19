@@ -57,3 +57,9 @@ Serve the contents of `dist/` at the root of an HTTPS origin for device testing.
 ## License
 
 TwinT9’s original source code is [MIT licensed](LICENSE). Third-party software, fonts, and dictionary data retain their own licenses; see [third-party notices](public/THIRD-PARTY.txt).
+
+## Big Lists experiment
+
+[Try Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). This experiment indexes 20,000 Swedish word forms by the first two T9 keys and ranks by web-forum frequency, with a small override for the existing practice example. English and gestures are unchanged. No input leaves the page.
+
+To regenerate the data, get the [official Flex CSV archive](https://sprakbanken.se/en/resources/flex) and run `python scripts/make-flex.py /path/to/flex.csv.zip`. Build with `npx tsc --noEmit && npx vite build --base=/big-lists/`. The experiment links assume Default and Wrists are hosted alongside it.

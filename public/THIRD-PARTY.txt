@@ -114,3 +114,8 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+=== Flex Swedish frequency data ===
+Niklas Zechner (2025), Flex – frequency lexicon (updated 2025-12-06), enriched and distributed by Språkbanken. https://doi.org/10.23695/7kq9-6n10
+Licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+TwinT9 generated a list of the highest forum-frequency entries after normalizing case and Unicode and filtering to supported Swedish letters. The keyboard uses separately authored demo words as well. This data is not licensed under the MIT license for the TwinT9 source code.

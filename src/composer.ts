@@ -1,3 +1,4 @@
+import flex from './swedish-flex.json' with { type: 'json' }
 import map from '../contracts/gestures.json' with { type: 'json' }
 
 export type Language = 'sv' | 'en'
@@ -25,9 +26,34 @@ const words = {
     ready for one two three go get hi from welcome right left near nice screen want
     friend Sweden lake star sky light play water way tea coffee some`
 }
-const dictionaries = Object.fromEntries((['sv', 'en'] as const).map(lang =>
-  [lang, [...new Set(words[lang].split(/\s+/))].map(word => ({word, upper:word.toUpperCase()}))])) as
-  Record<Language, {word:string, upper:string}[]>
+type Entry = {word:string, upper:string}
+const starter = (lang:Language) => [...new Set(words[lang].split(/\s+/))]
+const english = starter('en').map(word=>({word,upper:word.toUpperCase()}))
+const keyByLetter = new Map(Object.entries(map.alphabets.sv)
+  .flatMap(([key, letters])=>[...letters].map(letter=>[letter,key] as const)))
+const keyFor = (char:string) => keyByLetter.get(char.toUpperCase()) ?? char.toUpperCase()
+let svIndex:Map<string,Entry[]> | undefined
+const swedishCandidates = (tokens:string[]) => {
+  if(!svIndex){
+    svIndex=new Map()
+    const teaching=['hej','Åsa','år','smör','far','bar','mor','får','bär','mör','blåbär','räksmörgås']
+    const originals=starter('sv')
+    const originalCase=new Map(originals.map(word=>[word.toLowerCase(),word]))
+    const ranked=new Set([...teaching.map(word=>word.toLowerCase()),...flex,...originals.map(word=>word.toLowerCase())])
+    for(const lower of ranked){
+      const word=originalCase.get(lower)??lower
+      const upper=word.toUpperCase()
+      const entry={word,upper}
+      const first=keyFor(upper[0])
+      for(const key of upper.length===1?[first]:[first,first+keyFor(upper[1])]){
+        const bucket=svIndex.get(key)
+        if(bucket) bucket.push(entry)
+        else svIndex.set(key,[entry])
+      }
+    }
+  }
+  return svIndex.get(tokens.slice(0,2).map(keyFor).join(''))??[]
+}
 
 type Token = string // A single T9 digit or an exact Unicode letter.
 const group = (t: Token, lang: Language) =>
@@ -59,18 +85,25 @@ export class Composer {
   get spellIndex() { return this.tokens.findIndex(ambiguous) }
   get spellingOptions() { return [...(this.groups[this.spellIndex] ?? '')] }
   get startSentence() { return !this.text.trim() || /[.!?]\s*$/.test(this.text) }
+  private matchCache?: {revision:number, sentence:boolean, matches:string[]}
   get matches(): string[] {
     const groups = this.groups
     if (!groups.length) return []
+    const sentence=this.startSentence
+    if(this.matchCache?.revision===this.revision && this.matchCache.sentence===sentence) return this.matchCache.matches
     const exact: string[] = [], longer: string[] = []
-    for (const {word,upper} of dictionaries[this.language]) {
+    const entries=this.language==='sv' ? swedishCandidates(this.tokens) : english
+    for (const {word,upper} of entries) {
       if (word.length < groups.length || !groups.every((g,i) => g.includes(upper[i]))) continue
-      const candidate = this.startSentence ? capitalize(word) : word
-      ;(word.length === groups.length ? exact : longer).push(candidate)
+      const bucket=word.length===groups.length?exact:longer
+      if(bucket.length<3) bucket.push(sentence ? capitalize(word) : word)
+      if(exact.length===3&&longer.length===3) break
     }
     const literal = this.tokens.join('')
     if (this.spellIndex === -1 && !exact.length) exact.push(this.startSentence ? capitalize(literal) : literal)
-    return [...exact,...longer].slice(0,3)
+    const matches=[...exact,...longer].slice(0,3)
+    this.matchCache={revision:this.revision,sentence,matches}
+    return matches
   }
   get exact() {
     const first = this.matches[0]

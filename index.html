@@ -8,6 +8,7 @@
   <title>TwinT9 · Hand-tracked typing</title>
   <link rel="icon" type="image/svg+xml" href="/mark.svg">
   <link rel="preload" href="/lake.webp" as="image">
+  <link rel="stylesheet" href="/sandbox-nav.css">
 </head>
 <body>
   <header>
@@ -26,13 +27,17 @@
       </button>
     </nav>
   </header>
+  <nav class="sandbox-nav" aria-label="TwinT9 experiments">
+    <span>Experiments</span><a href="/">Default</a><a href="/wrist/?wrist=1">Wrists</a><a href="/big-lists/" aria-current="page">Big Lists</a>
+  </nav>
   <main>
-    <h1 class="sr">TwinT9 typing practice</h1>
+    <h1 class="sr">TwinT9 Big Lists experiment</h1>
     <div id="surface" role="group" aria-label="Two-hand practice keyboard">
       <canvas id="hud" aria-hidden="true"></canvas>
       <div id="targets"></div>
       <output id="text" class="sr" aria-live="polite"></output>
     </div>
+    <p class="lexicon-note">20,000 Swedish word forms, ranked by forum frequency. <a href="https://doi.org/10.23695/7kq9-6n10">Flex, Niklas Zechner / Språkbanken (2025)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Filtered and supplemented with TwinT9 practice words.</p>
     <div id="switchTip"><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg> Select a hand label to switch between typing and pointing.</div>
   </main>
   <dialog id="guide" aria-labelledby="guideTitle">

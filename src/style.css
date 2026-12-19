@@ -54,3 +54,6 @@ dialog p{margin:4px 0 18px;font-size:1rem}
 @media (max-width:360px){#sound{display:none}}
 @media (max-height:670px) and (min-width:681px){header{height:62px}main{gap:6px}#switchTip{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.lexicon-note { margin: .25rem auto; color: #e5e9f4; text-align:center; font-size:.875rem; padding: 0 12px }
+.lexicon-note a { color:#b8f5fb }
