@@ -6,6 +6,7 @@ import type { Joints } from './hand.ts'
 import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
 import { firstFrameGuard } from './xr-startup.ts'
+import { makeBaseLayerPresenter } from './xr-layer.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -155,11 +156,12 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
 }
 
 export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void) {
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:false})
-  renderer.xr.enabled=true
-  renderer.xr.setReferenceSpaceType('local')
+  const canvas=document.createElement('canvas')
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,xrCompatible:true})
+  if(!gl)throw new Error('WebGL 2 context creation failed.')
+  const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:false})
   renderer.setClearColor(0x07142a)
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.025,60)
+  const scene=new T.Scene()
   const hud=new Hud(document.createElement('canvas'),s)
   hud.resize(1.45)
   const texture=new T.CanvasTexture(hud.panel)
@@ -174,15 +176,31 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   scene.add(sky,panel)
   const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
   const eye=new T.Vector3()
-  let painted=-1, ended=false, failed=false, firstPaint=false
+  let painted=-1, ended=false, failed=false, firstPaint=false, reported=false
+  let requestID:number|undefined
+  let ref:XRReferenceSpace
+  let presenter:ReturnType<typeof makeBaseLayerPresenter>|undefined
+  let stage='preparing WebGL'
   const startup=firstFrameGuard(fail)
+  function waitingAt(next:string){
+    stage=next
+    startup.waitingAt(next)
+  }
+  function report(detail:string){
+    if(reported)return
+    reported=true
+    onFailure(detail)
+  }
   function fail(detail:string){
     if(ended||failed)return
     failed=true
-    // Leave the headset compositor before showing the actionable flat-page error.
-    void session.end().catch(()=>{}).finally(()=>{
+    startup.stop()
+    // Put the diagnostic on the flat page even when a device never resolves end().
+    const exitFallback=setTimeout(()=>{finish();report(detail)},1000)
+    void Promise.resolve().then(()=>session.end()).catch(()=>{}).finally(()=>{
+      clearTimeout(exitFallback)
       finish()
-      onFailure(detail)
+      report(detail)
     })
   }
   function redraw(){
@@ -199,12 +217,14 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     }
   }
   function finish(){
-    if(ended) return
+    if(ended)return
     ended=true
     startup.stop()
     session.removeEventListener('visibilitychange',suspend)
-    session.removeEventListener('end',finish)
-    renderer.setAnimationLoop(null)
+    session.removeEventListener('end',onSessionEnd)
+    canvas.removeEventListener('webglcontextlost',onContextLost)
+    if(requestID!==undefined)session.cancelAnimationFrame(requestID)
+    presenter?.dispose()
     scene.traverse(obj=>{
       if(obj instanceof T.Mesh){
         obj.geometry.dispose()
@@ -218,54 +238,72 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     s.setXR(false)
     onEnd()
   }
+  function onSessionEnd(){
+    finish()
+    if(!firstPaint&&!failed)report('The headset closed VR before the first frame ('+stage+').')
+  }
+  function onContextLost(e:Event){
+    e.preventDefault()
+    fail('The headset WebGL context was lost while '+stage+'.')
+  }
+  function frameLoop(now:number,frame:XRFrame){
+    requestID=undefined
+    if(ended||failed)return
+    try{
+      drawFrame(now,frame)
+      if(!ended&&!failed)requestID=session.requestAnimationFrame(frameLoop)
+    }catch(e){
+      const detail=e instanceof Error?e.message:String(e)
+      fail('Error while '+stage+': '+detail)
+    }
+  }
   s.setXR(true)
   s.exit=()=>{void session.end().catch(finish)}
   session.addEventListener('visibilitychange',suspend)
+  session.addEventListener('end',onSessionEnd)
+  canvas.addEventListener('webglcontextlost',onContextLost)
   try{
-    await renderer.xr.setSession(session)
+    waitingAt('making WebGL compatible with the headset')
+    if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
     if(ended||failed)return
-    session.addEventListener('end',finish)
-    startup.waitingAt('waiting for an immersive frame')
-    renderer.setAnimationLoop((now:number,frame:XRFrame)=>{
-      if(ended||failed||!frame)return
-      try{
-        drawFrame(now,frame)
-      }catch(e){
-        if(!firstPaint) startup.failedAt('drawing the first immersive frame',e)
-        else fail('Drawing the immersive scene failed: '+(e instanceof Error?e.message:String(e)))
-      }
-    })
+    waitingAt('creating the headset base layer')
+    const layer=new XRWebGLLayer(session,gl,{antialias:false,alpha:false,depth:true,stencil:false})
+    session.updateRenderState({baseLayer:layer,depthNear:.025,depthFar:60})
+    presenter=makeBaseLayerPresenter(renderer,gl,layer)
+    waitingAt('requesting the local reference space')
+    ref=await session.requestReferenceSpace('local')
+    if(ended||failed)return
+    waitingAt('waiting for an immersive frame')
+    requestID=session.requestAnimationFrame(frameLoop)
   }catch(e){
-    startup.stop()
-    if(failed)return
-    await session.end().catch(()=>{})
-    finish()
-    throw e
+    fail('Error while '+stage+': '+(e instanceof Error?e.message:String(e)))
   }
   function drawFrame(now:number,frame:XRFrame){
-      const ref=renderer.xr.getReferenceSpace()
-      if(!ref){startup.waitingAt('waiting for a reference space');return}
-      const viewer=frame.getViewerPose(ref)
-      if(!viewer || session.visibilityState==='hidden'){
-        startup.waitingAt('waiting for a visible viewer pose')
-        suspend()
-        return
-      }
-      const {position:p, orientation:q}=viewer.transform
-      eye.set(p.x,p.y,p.z)
-      sky.position.copy(eye)
-      panel.position.copy(eye)
-      panel.quaternion.set(q.x,q.y,q.z,q.w)
-      panel.translateZ(-bindings.hudDistanceMetres)
-      panel.updateMatrixWorld(true)
-      s.tick(performance.now())
-      // Submit a visible keyboard before optional hand sampling can delay startup.
-      if(firstPaint && session.visibilityState==='visible'){
-        readHands(frame,session.inputSources,ref,eye,now,hands,hud,panel,redraw)
-      }else suspend()
-      if(ended)return
-      redraw()
-      renderer.render(scene,camera)
+    waitingAt('reading the viewer pose')
+    const viewer=frame.getViewerPose(ref)
+    if(!viewer || session.visibilityState==='hidden'){
+      waitingAt('waiting for a visible viewer pose')
+      suspend()
+      return
+    }
+    const {position:p, orientation:q}=viewer.transform
+    eye.set(p.x,p.y,p.z)
+    sky.position.copy(eye)
+    panel.position.copy(eye)
+    panel.quaternion.set(q.x,q.y,q.z,q.w)
+    panel.translateZ(-bindings.hudDistanceMetres)
+    panel.updateMatrixWorld(true)
+    s.tick(performance.now())
+    // Draw both eyes even while the permission overlay temporarily blurs input.
+    if(firstPaint && session.visibilityState==='visible'){
+      waitingAt('sampling hands')
+      readHands(frame,session.inputSources,ref,eye,now,hands,hud,panel,redraw)
+    }else suspend()
+    if(ended||failed)return
+    waitingAt('drawing the immersive frame')
+    redraw()
+    if(presenter?.draw(scene,viewer.views)){
       if(!firstPaint){firstPaint=true;startup.painted()}
+    }else waitingAt('waiting for headset views')
   }
 }

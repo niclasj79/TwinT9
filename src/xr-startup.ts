@@ -1,6 +1,6 @@
-// Keep session negotiation aligned with Three's VRButton without weakening hand access.
+// Use the original WebXR base layer, not optional projection layers.
 export function requestHandsSession(xr:Pick<XRSystem,'requestSession'>){
-  return xr.requestSession('immersive-vr',{requiredFeatures:['hand-tracking'],optionalFeatures:['layers']})
+  return xr.requestSession('immersive-vr',{requiredFeatures:['hand-tracking']})
 }
 
 export function firstFrameGuard(report:(detail:string)=>void, timeoutMs=7000){

@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { firstFrameGuard, requestHandsSession } from '../src/xr-startup.ts'
 
-test('immersive entry keeps hand tracking required and negotiates Three projection layers',async()=>{
+test('immersive entry keeps hand tracking required without requesting optional projection layers',async()=>{
   const session={}
   let request
   const xr={requestSession(mode,options){request={mode,options};return Promise.resolve(session)}}
   const pending=requestHandsSession(xr)
-  assert.deepEqual(request,{mode:'immersive-vr',options:{requiredFeatures:['hand-tracking'],optionalFeatures:['layers']}})
+  assert.deepEqual(request,{mode:'immersive-vr',options:{requiredFeatures:['hand-tracking']}})
   assert.equal(await pending,session)
 })
 
