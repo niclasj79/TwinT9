@@ -6,10 +6,10 @@ export async function prepare(s,entry){
   const d=new XRDevice(metaQuest3,{stereoEnabled:false})
   d.installRuntime({forceInstall:true})
   d.primaryInputMode='hand'
-  function pose(side,pointing){
+  function pose(side,pointing,targetX=549){
     const hand=d.hands[side]
     hand.poseId=pointing?'open':'microgesture'
-    const x=pointing?.0655:side==='left' ? -.22 : .22
+    const x=pointing ? (targetX-500)*.000675 : side==='left' ? -.22 : .22
     hand.position.set(d.position.x+x,d.position.y-(pointing?.2403:.184),d.position.z-.42)
     hand.quaternion.set(0,0,0,1)
   }
@@ -48,9 +48,14 @@ export async function prepare(s,entry){
       await new Promise(r=>setTimeout(r,160))
       d.hands[side].updatePinchValue(0)
       await wait(()=>d.hands[side].pinchValue===0,'release')
+      pose(side,true,667)
+      await wait(()=>s.hover[side]==='char:å','aim at Å')
+      d.hands[side].updatePinchValue(1)
+      await wait(()=>s.step===5,'pinch Å')
+      d.hands[side].updatePinchValue(0)
+      await wait(()=>d.hands[side].pinchValue===0,'release Å')
       pose(side,false)
       await wait(()=>s.mode[side]==='typing','resume')
-      await swipe('left','swipe-forward')
       await swipe('left','swipe-backward')
       await swipe('left','swipe-forward')
       await swipe('left','tap')

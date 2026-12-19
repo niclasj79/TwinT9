@@ -26,14 +26,16 @@ Repeat each asymmetric case with left and right exchanged where applicable.
 | H02 | Switch to EN. Enter `43556`, including two separate L→ swipes. Tap left, then right. | *hello* gains exactly one space then loses only that space. No cursor navigation. |
 | H03 | Point with the right while swiping L←. Hold the ray over × without clicking. | Left still enters 4. Only the right status changes. Ray, controls and × appear before pinch. No close or repeat input. |
 | H04 | Type `4663` with *good* ranked first. Point at *home*, pinch and hold, then release and curl. | Exactly *home* and one space. No deletion, second choice or lost first returning gesture. |
-| H05 | Switch to SV. Compose *Hej*. Point, pinch comma once, then curl and type *Åsa*. Repeat after accepting *Hej* with a left tap. | Both paths produce *Hej, Åsa* with one space after the comma. No input-mode detour. |
-| H06 | Enter *räksmörgås* using [the Swedish example](../contracts/examples.json). Then type *smör* with an explicit ö shortcut. | First path needs ten swipes, no mode switch. Second keeps literal ö in position three with no internal space. |
-| H07 | Open 123, ?!# and ÅÄÖ in turn. Use the opposite hand to type. Withdraw the pointer. | Tray opens only by pinch. Typing hand keeps its mapping. Last pointer leaving hides × and disables hit areas. No unsolicited edit. |
+| H05 | In SV compose *Hej*. Point and pinch comma. Release, keep pointing and pinch the adjacent Å. With the left hand typing, swipe ↓ ↑ and side tap. Repeat with the opposite pointer and after accepting *Hej* with a left tap. | Each path produces *Hej, Åsa* with one space after the comma. Dragging a held pinch from comma to Å does nothing until released and pinched again. |
+| H06 | Enter *räksmörgås* using [the Swedish example](../contracts/examples.json). Type *smör* with the Ö button. Repeat with MNO in place of Ö. | Seven swipes and three pointed letters (Ä, Ö, Å) produce the first word. Only explicit Ö matches *smör*. There is no space inside either word. |
+| H07 | Open 123 and ?!# in turn. Check the three individual Å, Ä and Ö buttons. Use the opposite hand to type. Withdraw the pointer. | Tray opens only by pinch. Typing hand keeps its mapping. Last pointer leaving hides × and disables hit areas. No unsolicited edit. |
 | H08 | Enter pointing with a pinch already held, wave across ×, release, deliberately pinch ×. Refocus. | First action does nothing. Deliberate close preserves the draft. Refocus restores it. Session stays active. |
 | H09 | Switch pose mid-pinch, occlude one hand, restore it, then invoke the headset menu. | No phantom space, deletion or click. Only the lost hand pauses until system UI takes focus. Recover without replay. |
 | H10 | Two simultaneous swipes, then two pointers on one suggestion. Also test a suggestion changing as the other hand types. | Both swipes survive. One suggestion commits once. A stale selection never commits a different word. |
 | H11 | Enter an unknown name, choose Spell and resolve letters. Correct a composed Swedish character. | No invented completion or digits leak into the field. One delete removes one grapheme. |
 | H12 | Alternate pointing hands, letting both point for a moment. Go back to typing one at a time. | Two distinct reticles. × persists until the last pointer exits. No layout jump or global reset. |
+
+Check the visible swipe labels in both languages, including **ABC** and **MNO**. In Swedish verify *far* against *får*, *bar* against *bär* and *mor* against *mör*. Each pair differs in the second input. Entering a plain A or O group must exclude the corresponding word with Å, Ä or Ö. Spell must offer only the letters printed on the selected swipe group.
 
 ## 4. Decide whether to proceed
 
@@ -42,6 +44,6 @@ Use these provisional targets for the first prototype. Run 20 type → point →
 - **Safety of input** — zero accidental closes, double commits, cross-hand edits or tap/pinch substitutions. Investigate every occurrence before continuing.
 - **Continuity** — at least 19 of 20 clean first attempts per hand. A clean cycle selects the intended target once and accepts the first deliberate return gesture. Report both hands separately.
 - **Timing** — log the first frame meeting the pose criteria, the first visibly enabled frame, accepted pinch, return posture and first accepted swipe. Aim for p95 at or below 150 ms from pose evidence to a usable HUD in both directions. Report frame rate and sample count. This excludes the human motion before pose evidence.
-- **Effort** — compare one-pinch comma against opening the punctuation tray, and grouped Swedish against literal shortcuts. Alternate trial order. Report extra actions, retries and median time to the next correct character. Ask beginners which hand was ready to type and which could click before explaining the indicators.
+- **Effort** — compare a direct comma with the punctuation tray, then try comma and Å in a single pointing pose. Alternate trial order. Report extra actions, retries and median time to the next correct character. Ask beginners which hand was ready to type and which could click before explaining the indicators.
 
 Record each failed case with its ID, expected and actual output, event order and repro steps. Keep recordings, raw joint traces and personal text out of Git.

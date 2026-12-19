@@ -1,6 +1,6 @@
 import { bindings, lesson, sides } from './composer.ts'
 import type {Side} from './composer.ts'
-import { colors, Session } from './session.ts'
+import { colors, Session, trays } from './session.ts'
 
 export const W=1000, H=930
 export type Hit={id:string,label:string,x:number,y:number,w:number,h:number,ray:boolean}
@@ -25,7 +25,6 @@ const ic:Record<string,string>={
 const rotate:Record<number,number>={5:-90,6:90,7:0,8:180}
 const names:Record<number,string>={5:'left',6:'right',7:'forward',8:'backward',9:'tap'}
 const modes={typing:'Typing',pointing:'Pointing',lost:'No hand',changing:'Ready?',unsupported:'Check XR'}
-const trays={'123':[...'1234567890'],'?!#':[...',.?!:;\'-/@'],'ÅÄÖ':[...'åäöÅÄÖ']}
 const typeface='"DM Sans",Arial,sans-serif'
 
 export class Hud {
@@ -111,7 +110,7 @@ export class Hud {
         if(step>i) this.icon('check',x,110,24,fg)
         else if(hand==='pointer'){
           this.icon('pointer',x-11,110,22,fg)
-          this.txt(char,x+13,105,34,fg,750)
+          this.txt(char,x+13,char===','?105:110,char===','?34:24,fg,750)
         }else{
           this.txt(hand[0].toUpperCase(),x-14,111,23,fg,700)
           if(button===9){this.icon('tap',x+13,110,24,fg);this.dot(x+13,110,4,fg)}
@@ -167,8 +166,8 @@ export class Hud {
       matches.forEach((word,i)=>this.pill('word:'+word,word,43+w*i,296,w-10,63,i===0&&!!c.exact,'Accept '+word))
       if(c.spellIndex!==-1)this.pill('spell','Spell',796,296,161,63,!matches.length)
     }else{
-      const text=s.step===8?'Use Reset to start again.':s.step===4?'Swipe up with the left thumb for Å.':
-        s.step===3?'Point and pinch the comma.':s.xr?'Curl your fingers to type. Open your palm to point.':
+      const text=s.step===8?'Use Reset to start again.':s.step===4?'Choose Å just to the right of the comma.':
+        s.xr?'Curl your fingers to type. Open your palm to point.':
         'Select a key to practise, or enter VR to use your hands.'
       this.txt(text,500,329,this.small?33:24,soft,500,892)
     }
@@ -215,20 +214,25 @@ export class Hud {
   controlRow(){
     const s=this.s, g=this.g, on=!!s.pointer
     this.rect(43,760,914,1,0,'#95b1cc4d')
-    for(const [i,t] of [...bindings.pointing.modes,...bindings.pointing.quickCharacters].entries()){
-      const x=i<4?43+i*123:550+(i-4)*104
-      const w=i<4?112:94
-      const key=(i<4?'mode:':'char:')+t
+    const {modes,quickCharacters}=bindings.pointing
+    const step=lesson[s.step]
+    for(const [i,t] of [...modes,...quickCharacters].entries()){
+      const mode=i<modes.length
+      const x=mode?43+i*140:495+(i-modes.length)*118
+      const w=mode?130:108
+      const key=(mode?'mode:':'char:')+t
+      const label=t.toUpperCase()
       const highlight=this.highlight(key)
-      const next=s.step===3 && i===4 && on, active=s.board===t
+      const next=on && !mode && step?.[0]==='pointer' && step[2]===label
+      const active=mode && s.board===t
       g.save();g.globalAlpha=on?1:.63
-      this.hit(key,(i<4?'Input mode ':'Insert ')+t,x,786,w,70,on)
+      this.hit(key,(mode?'Input mode ':'Insert ')+label,x,786,w,70,on)
       this.rect(x,786,w,70,17,highlight&&on?highlight+'35':next?'#6cfed841':active?'#4c718960':'#c0d3fd12',
         highlight|| (next?mint:active?'#acdbffb0':'#c0d3fd55'),next||highlight?3:1.5)
-      this.txt(t,x+w/2,821+(i===4?-7:1),i===4?50:i>3?35:this.small?33:26,paper,630,w-10)
+      this.txt(label,x+w/2,t===','?814:822,t===','?50:!mode?34:this.small?33:26,paper,630,w-10)
       g.restore()
     }
-    this.rect(529,794,1.5,53,0,'#c0d3fd49')
+    this.rect(474,794,1.5,53,0,'#c0d3fd49')
   }
   hint(){
     const s=this.s, step=s.step, key=lesson[step]
@@ -241,8 +245,12 @@ export class Hud {
     if(step===8)return 'Keep typing to try your own words.'
     if(!s.focus)return 'Point at the text field and pinch to reopen.'
     if(s.c.spelling)return s.pointer?'Choose a letter to lock it in place.':'Start pointing to choose an exact letter.'
-    if(key && key[0]==='pointer') return s.pointer?(s.xr?'Aim at the comma and pinch your fingertips.':'Click the comma once.'):
-      (s.xr?'Open either hand, palm out, to point at the comma.':'Click either hand label to switch to Pointing.')
+    if(key?.[0]==='pointer'){
+      const label=key[2]===','?'the comma':key[2]
+      if(!s.pointer)return s.xr?'Open either palm outward to point at '+label+'.':'Click either hand label to switch to Pointing.'
+      if(key[2]==='Å')return s.xr?'Release, aim at Å and pinch again. Keep your palm open.':'Click Å with the same pointing hand.'
+      return s.xr?'Aim at the comma and pinch your fingertips.':'Click the comma once.'
+    }
     if(key){
       const [hand,b,char]=key
       if(s.mode[hand]!=='typing')return s.xr?'Curl your '+hand+' hand to resume typing.':'Click the '+hand+' hand label to resume typing.'
@@ -262,9 +270,9 @@ export class Hud {
       this.glass(30,90,940,730)
       this.txt('How to type',500,164,50,paper,700)
       const help=[
-        ['Type with your thumbs','Curl your fingers loosely. Slide your thumb along','the side of the index finger, then lift. One swipe per letter.'],
+        ['Type with your thumbs','Curl your fingers loosely. Slide your thumb along','the side of the index finger, then lift. One swipe for A–Z.'],
         ['Tap the side of your index finger','Left tap accepts a word and adds a space.','Right tap deletes one step.'],
-        ['Open either palm to point','Face your palm outward. Aim the ray and touch thumb tip','to index fingertip. Curl again to resume typing.']
+        ['Open either palm to point','Aim and pinch your fingertips. Pick the comma, then Å.','Å, Ä and Ö each have their own button. Curl to type again.']
       ]
       help.forEach(([a,b,c],i)=>{
         this.txt(a,500,251+i*144,32,i===1?lilac:mint,650)

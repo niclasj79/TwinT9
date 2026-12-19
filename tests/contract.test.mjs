@@ -20,46 +20,47 @@ test('Quest inputs keep the four swipes, side tap, click and menu separate', () 
   assert.equal(pointing.button, 0)
   assert.equal(pointing.gesture, 'index-pinch')
   assert.deepEqual(pointing.quickCharacters, [',', 'å', 'ä', 'ö'])
-  assert.deepEqual(pointing.modes, ['ABC', '123', '?!#', 'ÅÄÖ'])
+  assert.deepEqual(pointing.modes, ['ABC', '123', '?!#'])
   for (const target of ['mode', 'suggestion', 'quickCharacter', 'close']) {
     assert.ok(pointing.targets.includes(target))
   }
 })
 
-test('all eight digits are reachable and each local letter occurs exactly once', () => {
+test('both languages keep the same eight swipe groups and three separate Swedish buttons', () => {
   const digits = typing.filter(t => t.button !== 9).flatMap(t => [t.left, t.right]).sort()
   assert.equal(digits.join(''), '23456789')
   for (const lang of ['en', 'sv']) {
     const alphabet = alphabets[lang]
     assert.deepEqual(Object.keys(alphabet).sort(), digits)
-    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + (lang === 'sv' ? 'ÅÄÖ' : '')
-    assert.deepEqual([...Object.values(alphabet).join('')].sort(), [...letters].sort())
+    assert.deepEqual(Object.values(alphabet), ['ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ'])
+    const letters = Object.values(alphabet).join('') + pointing.quickCharacters.slice(1).join('').toUpperCase()
+    assert.equal(letters,'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ')
   }
-  assert.equal(alphabets.sv['2'], 'ABCÅÄ')
-  assert.equal(alphabets.sv['6'], 'MNOÖ')
 })
 
 const steps = new Map(typing.flatMap(t => [['L' + t.arrow, t.left], ['R' + t.arrow, t.right]]))
+for (const char of pointing.quickCharacters.slice(1)) steps.set('P·'+char.toUpperCase(), char)
 for (const example of examples) {
-  const { word, digits, lang } = example
-  test(lang + ' • ' + word + ' • one direct swipe per letter', () => {
+  const { word, tokens, lang } = example
+  test(lang + ' • ' + word + ' • one swipe or individual pinch per letter', () => {
     const alphabet = alphabets[lang]
     const chars = [...word.normalize('NFC').toLocaleUpperCase(lang)]
     assert.equal(example.steps.length, chars.length)
-    assert.equal(digits.length, chars.length)
+    assert.equal(tokens.length, chars.length)
     for (const [i, char] of chars.entries()) {
-      const digit = steps.get(example.steps[i])
-      assert.equal(digit, digits[i])
-      assert.ok(alphabet[digit].includes(char), example.steps[i] + ' must reach ' + char)
+      const token = steps.get(example.steps[i])
+      assert.equal(token, tokens[i])
+      if ('ÅÄÖ'.includes(char)) assert.equal(example.steps[i],'P·'+char)
+      else assert.ok(alphabet[token].includes(char), example.steps[i] + ' must reach ' + char)
     }
   })
 }
 
 test('the prediction test includes a genuine ambiguity and the Swedish transition path', () => {
-  const words = Object.fromEntries(examples.map(x => [x.word, x.digits]))
+  const words = Object.fromEntries(examples.map(x => [x.word, x.tokens]))
   assert.equal(words.good, '4663')
   assert.equal(words.home, words.good)
   assert.equal(words.Hej, '435')
-  assert.equal(words.Åsa, '272')
-  assert.equal(words.räksmörgås, '7257667427')
+  assert.equal(words.Åsa, 'å72')
+  assert.equal(words.räksmörgås, '7ä576ö74å7')
 })

@@ -53,7 +53,7 @@ function setup(hz=90){
       redraw()
     }
   }
-  function point(side,x=597,y=821){
+  function point(side,x=549,y=821){
     hands[side].poseId='open'
     // Aim upward from below eye level as a wearer would. Do not lift
     // an unrotated wrist above the viewer to reach the top of the HUD.
@@ -97,7 +97,7 @@ function setup(hz=90){
 for(const [side,hz] of [['left',72],['right',90]]){
   test('IWER '+hz+' Hz • Hej, Åsa • '+side+' hand points, pinches, releases and returns',()=>{
     const {state:s,hud,gesture,point,type,pinch}=setup(hz)
-    assert.equal(hud.target(597,821),'')
+    for (const x of [549,667,785,903])assert.equal(hud.target(x,821),'')
     assert.ok(!hud.hits.some(t=>t.id==='close'))
     gesture('left','swipe-left')
     gesture('right','swipe-forward')
@@ -109,9 +109,27 @@ for(const [side,hz] of [['left',72],['right',90]]){
     assert.equal(s.hover[side],'char:,')
     pinch(side)
     assert.equal(s.c.text,'Hej, ')
-    type(side)
+    assert.equal(s.step,4)
+    assert.match(hud.hint(),/Å/)
+    point(side,667,821)
+    assert.equal(s.hover[side],'char:å')
+    pinch(side)
+    assert.equal(s.mode[side],'pointing')
+    assert.deepEqual(s.c.tokens,['å'])
+    assert.equal(s.step,5)
+    if(side==='left')type(side)
+    gesture('left','swipe-backward')
+    // The exact two-letter word år outranks both longer name completions.
+    assert.deepEqual(s.c.tokens,['å','7'])
+    assert.equal(s.c.draft,'år')
+    assert.ok(s.c.matches.includes('Åsa'))
+    assert.equal(s.step,6)
+    if(side==='right'){
+      assert.equal(s.mode.right,'pointing')
+      type(side)
+    }
     assert.ok(!hud.hits.some(t=>t.id==='close'))
-    for(const action of ['swipe-forward','swipe-backward','swipe-forward'])gesture('left',action)
+    gesture('left','swipe-forward')
     assert.equal(s.c.draft,'Åsa')
     gesture('left','tap')
     assert.equal(s.c.text,'Hej, Åsa ')
@@ -125,7 +143,7 @@ test('IWER • mixed hands, one-shot shortcut and close/reopen preserve a draft'
   const {state:s,gesture,point,type,pinch,hud}=setup()
   gesture('left','swipe-backward')
   gesture('right','swipe-right')
-  point('right',909,821)
+  point('right',903,821)
   assert.equal(s.hover.right,'char:ö')
   pinch('right')
   gesture('left','swipe-backward')
@@ -156,4 +174,24 @@ test('IWER • a lost hand, held pinch and menu cannot send extra clicks',()=>{
   assert.deepEqual(s.mode,{left:'lost',right:'lost'})
   hands.left.updateGestureButton('menu',0);frame(10)
   assert.equal(s.c.text,', ')
+})
+
+test('IWER • moving a held pinch from comma to Å cannot type a second character',()=>{
+  const {state:s,hands,frame,point,pinch,hud}=setup()
+  point('right')
+  hands.right.updatePinchValue(1)
+  frame(10)
+  point('right',667,821)
+  assert.equal(s.c.display,', ')
+  assert.equal(s.hover.right,'char:å')
+  hands.right.updatePinchValue(0)
+  frame(8)
+  for(const [x,letter] of [[667,'å'],[785,'ä'],[903,'ö']]){
+    point('right',x,821)
+    assert.equal(hud.target(x,821),'char:'+letter)
+    assert.equal(hud.hits.filter(hit=>hit.id==='char:'+letter).length,1)
+    pinch('right')
+  }
+  assert.deepEqual(s.c.tokens,['å','ä','ö'])
+  assert.equal(s.c.display,', åäö')
 })

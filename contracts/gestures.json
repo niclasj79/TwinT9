@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "hudDistanceMetres": 0.9,
   "quest": {
     "profile": "oculus-hand",
@@ -9,7 +9,7 @@
   },
   "alphabets": {
     "en": {"2":"ABC","3":"DEF","4":"GHI","5":"JKL","6":"MNO","7":"PQRS","8":"TUV","9":"WXYZ"},
-    "sv": {"2":"ABCÅÄ","3":"DEF","4":"GHI","5":"JKL","6":"MNOÖ","7":"PQRS","8":"TUV","9":"WXYZ"}
+    "sv": {"2":"ABC","3":"DEF","4":"GHI","5":"JKL","6":"MNO","7":"PQRS","8":"TUV","9":"WXYZ"}
   },
   "typing": [
     {"gesture":"swipe-forward",  "button":7,"arrow":"↑","left":"2","right":"3"},
@@ -22,7 +22,7 @@
     "gesture": "index-pinch",
     "button": 0,
     "targets": ["suggestion","mode","quickCharacter","panelCharacter","close"],
-    "modes": ["ABC","123","?!#","ÅÄÖ"],
+    "modes": ["ABC","123","?!#"],
     "quickCharacters": [",","å","ä","ö"]
   }
 }

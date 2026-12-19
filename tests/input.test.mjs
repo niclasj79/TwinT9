@@ -61,8 +61,12 @@ test('comma replaces only automatic space and supports either pointing hand',()=
     const s=new Session()
     for(const key of ['left5','right7','left6','left9','hand:'+hand,'char:,'])s.desktop(key)
     assert.equal(s.c.text,'Hej, ')
-    s.desktop('hand:'+hand)
-    for(const key of ['left7','left8','left7','left9'])s.desktop(key)
+    assert.equal(s.step,4)
+    s.desktop('char:å')
+    assert.equal(s.step,5)
+    assert.equal(s.mode[hand],'pointing')
+    if(hand==='left')s.desktop('hand:left')
+    for(const key of ['left8','left7','left9'])s.desktop(key)
     assert.equal(s.c.text,'Hej, Åsa ')
   }
   const c=new Composer()
@@ -109,4 +113,51 @@ test('literal Swedish letters, unknown names, completions, and grapheme deletion
   c.add('4');c.add('3')
   assert.equal(c.commit(true,'hello'),true)
   assert.equal(c.text,'Home hello ')
+})
+
+test('A and O swipes never stand in for Swedish letters in prediction or Spell',()=>{
+  const c=new Composer()
+  for (const [sequence, excluded, expected] of [
+    ['327','Får','Far'],['227','Bär','Bar'],['667','Mör','Mor'],
+    ['272','Åsa'],['7667','Smör'],['252227','Blåbär']
+  ]){
+    c.clear()
+    for(const t of sequence)c.add(t)
+    assert.ok(!c.matches.includes(excluded))
+    assert.ok(!c.commit(true,excluded))
+    if(expected)assert.ok(c.matches.includes(expected))
+    c.spelling=true
+    for(let i=0;i<sequence.length;i++){
+      assert.ok(!c.spellingOptions.some(letter=>'ÅÄÖ'.includes(letter)))
+      c.resolve(c.spellingOptions[0])
+    }
+  }
+  for(const [sequence, expected] of [
+    ['3å7','Får'],['2ä7','Bär'],['6ö7','Mör'],['25å2ä7','Blåbär'],['7ä576ö74å7','Räksmörgås']
+  ]){
+    c.clear()
+    for(const t of sequence)c.add(t)
+    assert.ok(c.matches.includes(expected),sequence+' should match '+expected)
+  }
+})
+
+test('the three pointer keys insert exact letters in both languages and erase independently',()=>{
+  for(const lang of ['sv','en']){
+    const s=new Session()
+    s.c.setLanguage(lang)
+    for (const ch of 'åäö')s.desktop('char:'+ch)
+    assert.equal(s.c.display,'')
+    s.desktop('hand:left')
+    s.desktop('mode:ÅÄÖ')
+    assert.equal(s.board,'ABC')
+    for (const ch of 'åäö')s.desktop('char:'+ch)
+    assert.deepEqual(s.c.tokens,['å','ä','ö'])
+    assert.equal(s.c.display,'Åäö')
+    s.desktop('right9')
+    assert.equal(s.c.display,'Åä')
+    s.desktop('char:ö')
+    s.desktop('hand:left')
+    s.desktop('left9')
+    assert.equal(s.c.text,'Åäö ')
+  }
 })

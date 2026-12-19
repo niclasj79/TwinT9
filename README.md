@@ -9,11 +9,12 @@ Leave **SV** selected. Loosely curl both hands until each pad reads **Typing**. 
 | Step | Gesture | What to look for |
 | --- | --- | --- |
 | Hej | Left ←, right ↑, left → | The preview settles on **Hej**. |
-| Comma | Open either hand, palm out. Point at **,** and touch thumb tip to index fingertip once. | That pad shows **Pointing**. The other hand can keep typing. Comma adds one space. |
-| Åsa | Release, curl back, then swipe left thumb ↑ ↓ ↑ | The pad returns to **Typing**. The Swedish predictor supplies **Åsa**. |
+| Comma | Turn either palm out, aim at **,** and pinch your fingertips once. | That pad shows **Pointing**. The comma adds one space. |
+| Å | Release the pinch, keep pointing and pinch **Å** one button to the right. | The word now starts with an exact å. No extra space is added. |
+| sa | With the left hand in **Typing**, swipe ↓ then ↑. | The preview may show *år* after the first swipe, then **Åsa** after the second. |
 | Finish | Tap the side of your curled left index finger with your thumb. | A check mark appears and a space is added. A right side tap deletes one step. |
 
-Point at **↺** to reset and repeat with the opposite pointing hand. Try leaving the right hand pointing while you type Åsa with the left. The **×** appears only while pointing and preserves the draft. Point at the field to reopen it.
+Point at **↺** to reset and repeat with the opposite pointing hand. Try leaving the right hand pointing while entering S and A with the left. The **×** appears only while pointing and preserves the draft. Point at the field to reopen it.
 
 ![Concept drawing of the two states, with the right hand pointing at the comma while the left can still type.](docs/hand-states.svg)
 
@@ -21,7 +22,8 @@ Point at **↺** to reset and repeat with the opposite pointing hand. Try leavin
 
 - Four swipes and a side tap on each hand give ten direct inputs. A fingertip pinch selects a word, a symbol or a control while pointing.
 - The head-relative panel sits 90 cm from the viewer. Hand labels, rays and selection feedback are independent.
-- Small Swedish and English word lists demonstrate local prediction. Use **Spell** for unknown words or the **å ä ö** shortcuts for exact letters.
+- Swedish and English share the familiar ABC–WXYZ groups. **Å**, **Ä** and **Ö** each have one dedicated pointer button. Pinch to enter one exact letter without changing mode or inserting a space.
+- Small Swedish and English word lists demonstrate local prediction. Use **Spell** for unknown words. The spelling choices for ABC and MNO contain only the letters on those keys.
 - Without a headset, click the pads and hand labels. The keyboard equivalents are WASD and Space on the left, arrows and Backspace on the right. Q and E change the left and right hand pose independently.
 
 **Device check.** The automated suite drives the production hand reader with Meta IWER at 72 and 90 Hz. Physical gesture recognition, stereo rendering and comfort still need a Quest trial. If a pad says **Check XR**, note its reported profile and button count. The ⓘ control in VR shows the latest accepted gesture on each hand. The app requires Quest hand gamepads with microgesture buttons and never uses a fingertip pinch as a side tap.

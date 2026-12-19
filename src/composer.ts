@@ -5,7 +5,7 @@ export type Side = 'left' | 'right'
 export const sides: Side[] = ['left', 'right']
 export const bindings = map
 // Hand-picked words for the practice build. Order breaks ties within a rank.
-// Keep proper names as written and preserve all Swedish diacritics.
+// Keep proper names as written. Å, Ä and Ö are separate letters in Swedish.
 const words = {
   sv: `hej hel helt heja hejsan Åsa Åse bra där är på smör blåbär räksmörgås kaffe fika
     hallå god morgon tack så mycket snälla hur mår du jag vi mig det för en ett äpple
@@ -15,7 +15,8 @@ const words = {
     får hälsa också vad roligt tid när funkar prova normal hand vänster höger händer
     flyga tåg gå går jagar åka börja träna gott nytt år fredag helg dag smörgås
     Niclas Anna Kalle Lisa Johan Erik Sara Elsa fin solen snö vind stjärna sjö natt
-    älskar älg glädje lycka då göra var lite bara oss vår plats skola hejda båt tackar`,
+    älskar älg glädje lycka då göra var lite bara oss vår plats skola hejda båt tackar
+    far bar bär mor mör for`,
   en: `hello good home gone hood help held hell world there here hand how are you today
     my name is please yes no the there that then thank thanks can could have your great
     amazing testing test type typing quick brown fox jump jumps over lazy dog time now
@@ -133,7 +134,7 @@ export class Composer {
 
 export const lesson = [
   ['left',5,'H'], ['right',7,'e'], ['left',6,'j'], ['pointer',0,','],
-  ['left',7,'Å'], ['left',8,'s'], ['left',7,'a'], ['left',9,'space']
+  ['pointer',0,'Å'], ['left',8,'s'], ['left',7,'a'], ['left',9,'space']
 ] as const
 
 export function progress(c:Composer):number {

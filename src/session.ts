@@ -3,7 +3,8 @@ import type {Side} from './composer.ts'
 import type {HandMode} from './hand.ts'
 
 export const colors={left:'#72f7d8',right:'#c1acff'}
-export type Board = 'ABC'|'123'|'?!#'|'ÅÄÖ'
+export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
+export type Board = 'ABC'|keyof typeof trays
 export type Press = {side:Side, button:number, target?:string, revision?:number}
 export type Signal = 'key'|'click'|'erase'|'finish'
 export class Session {
@@ -125,7 +126,9 @@ export class Session {
     if(id==='reset'){c.clear();this.board='ABC';return true}
     if(id==='language') {c.setLanguage(c.language==='sv'?'en':'sv');this.board='ABC';return true}
     if(id.startsWith('mode:')) {
-      this.board=id.slice(5) as Board
+      const board=id.slice(5)
+      if(!bindings.pointing.modes.includes(board)) return false
+      this.board=board as Board
       c.spelling=false
       return true
     }
@@ -134,8 +137,13 @@ export class Session {
     if(id.startsWith('word:')) return c.commit(true,id.slice(5))
     if(id.startsWith('char:')){
       const char=id.slice(5)
-      if(/[åäö]/i.test(char)) c.add(char)
-      else if(!c.mark(char)) {this.board='ABC';return true}
+      if(bindings.pointing.quickCharacters.includes(char) && char!==',') {
+        c.add(char)
+        if(this.board!=='123') this.board='ABC'
+        return true
+      }
+      if(char!==',' && (this.board==='ABC' || !trays[this.board].includes(char))) return false
+      if(!c.mark(char)) {this.board='ABC';return true}
       if(this.board!=='123') this.board='ABC'
       return true
     }
