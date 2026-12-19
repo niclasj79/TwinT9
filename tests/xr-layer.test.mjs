@@ -3,38 +3,66 @@ import assert from 'node:assert/strict'
 import { Matrix4, Scene } from 'three'
 import { makeBaseLayerPresenter } from '../src/xr-layer.ts'
 
-function setup({invalid=false,incomplete=false,glError=0}={}){
-  const framebuffer={}
-  const calls=[]
-  const renderer={
-    outputColorSpace:'srgb',
-    setRenderTargetFramebuffer(target,actual){assert.equal(actual,framebuffer);assert.equal(target.isXRRenderTarget,true)},
-    setRenderTarget(target){if(target) calls.push([target.viewport.toArray(),target.scissor.toArray(),target.scissorTest])},
-    render(_scene,camera){calls.at(-1).push(camera.matrix.elements[12],camera.projectionMatrix.elements[0])}
+function setup({invalid=false,sceneError=false,nativeError=false,staleError=false}={}){
+  const framebuffer={}, source={}, calls=[], native=[], errors=staleError?[1282]:[]
+  let bound=null
+  const gl={
+    getError(){return errors.shift()??0},NO_ERROR:0,
+    bindFramebuffer(_target,value){bound=value},
+    viewport(){},disable(){},colorMask(){},clearColor(){},
+    clear(){assert.equal(bound,framebuffer);native.push('clear')},
+    drawArrays(){assert.equal(bound,framebuffer);native.push('composite');if(nativeError)errors.push(1282)},
+    createShader(){return {}}, shaderSource(){},compileShader(){},getShaderParameter(){return true},deleteShader(){},
+    createProgram(){return {}},attachShader(){},linkProgram(){},getProgramParameter(){return true},deleteProgram(){},
+    createVertexArray(){return {}},bindVertexArray(){},deleteVertexArray(){},
+    useProgram(){},activeTexture(){},bindTexture(_type,tex){assert.equal(tex,source)},getUniformLocation(){return {}},uniform1i(){},
+    checkFramebufferStatus(){throw new Error('Opaque framebuffer status is not needed')},
+    getFramebufferAttachmentParameter(){throw new Error('Illegal on an opaque framebuffer')},
+    blitFramebuffer(){throw new Error('Do not use the opaque framebuffer as a blit target')}
   }
-  const gl={FRAMEBUFFER:1,FRAMEBUFFER_COMPLETE:2,NO_ERROR:0,
-    checkFramebufferStatus(){return incomplete?0:2},getError(){return glError}}
+  const renderer={
+    resetState(){assert.equal(bound,null)},
+    properties:{get(){return {__webglTexture:source}}},
+    setRenderTarget(target){
+      assert.notEqual(bound,framebuffer)
+      if(target) calls.push([target.viewport.toArray(),target.scissor.toArray(),target.scissorTest])
+    },
+    render(_scene,camera){
+      assert.notEqual(bound,framebuffer)
+      calls.at(-1).push(camera.matrix.elements[12],camera.projectionMatrix.elements[0])
+      if(sceneError)errors.push(1282)
+    }
+  }
   const layer={framebuffer,framebufferWidth:400,framebufferHeight:220,
     getViewport(v){if(invalid&&v.eye==='right')return undefined;return {x:v.eye==='left'?0:200,y:0,width:200,height:220}}}
   const views=['left','right'].map((eye,i)=>({eye,
     transform:{matrix:new Matrix4().makeTranslation(i?0.03:-0.03,0,0).elements},
     projectionMatrix:new Matrix4().makeScale(i?3:2,1,1).elements}))
-  return {presenter:makeBaseLayerPresenter(renderer,gl,layer),views,calls}
+  return {presenter:makeBaseLayerPresenter(renderer,gl,layer),views,calls,native}
 }
 
-test('the native XR base layer draws both eyes with bounded clears and distinct matrices',()=>{
-  const {presenter,views,calls}=setup()
+test('the opaque WebXR framebuffer gets only a native clear and compositor draw; Three draws both eyes offscreen',()=>{
+  const {presenter,views,calls,native}=setup({staleError:true})
+  presenter.showStartupFrame()
+  assert.deepEqual(native,['clear'])
+  assert.deepEqual(calls,[])
   assert.equal(presenter.draw(new Scene(),[]),false)
   assert.equal(presenter.draw(new Scene(),views),true)
   assert.deepEqual(calls,[
     [[0,0,200,220],[0,0,200,220],true,-.03,2],
     [[200,0,200,220],[200,0,200,220],true,.03,3]
   ])
+  assert.deepEqual(native,['clear','composite'])
 })
 
-test('incomplete or off-limits eye draw is not reported as the first successful frame',()=>{
-  for(const [fixture,error] of [[{invalid:true},/viewport/],[{incomplete:true},/incomplete/],[{glError:1282},/1282/]]){
+test('eye viewport, offscreen shader draw and native composite failures remain distinguishable',()=>{
+  for(const [fixture,error] of [
+    [{invalid:true},/viewport/],
+    [{sceneError:true},/Offscreen scene render for eye left produced WebGL 1282/],
+    [{nativeError:true},/Native headset composite draw produced WebGL 1282/]
+  ]){
     const {presenter,views}=setup(fixture)
+    presenter.showStartupFrame()
     assert.throws(()=>presenter.draw(new Scene(),views),error)
   }
 })

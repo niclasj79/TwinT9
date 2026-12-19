@@ -176,7 +176,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   scene.add(sky,panel)
   const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
   const eye=new T.Vector3()
-  let painted=-1, ended=false, failed=false, firstPaint=false, reported=false
+  let painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false
   let requestID:number|undefined
   let ref:XRReferenceSpace
   let presenter:ReturnType<typeof makeBaseLayerPresenter>|undefined
@@ -284,6 +284,13 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     if(!viewer || session.visibilityState==='hidden'){
       waitingAt('waiting for a visible viewer pose')
       suspend()
+      return
+    }
+    if(!nativePaint && viewer.views.length){
+      waitingAt('clearing the native headset layer')
+      presenter?.showStartupFrame()
+      nativePaint=true
+      waitingAt('waiting to draw the keyboard')
       return
     }
     const {position:p, orientation:q}=viewer.transform
