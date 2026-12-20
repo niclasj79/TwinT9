@@ -5,8 +5,8 @@ import { HandGate, isQuestHand, measure, readButtons } from './hand.ts'
 import type { Joints } from './hand.ts'
 import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
-import { firstFrameGuard } from './xr-startup.ts'
-import { makeBaseLayerPresenter } from './xr-layer.ts'
+import { firstFrameGuard, nativeStartupFrame } from './xr-startup.ts'
+import { clearNativeStartup, makeBaseLayerPresenter } from './xr-layer.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -157,10 +157,12 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
 
 export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void) {
   const canvas=document.createElement('canvas')
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,xrCompatible:true})
-  if(!gl)throw new Error('WebGL 2 context creation failed.')
-  const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:false})
-  renderer.setClearColor(0x07142a)
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,xrCompatible:true})
+  if(!context)throw new Error('WebGL 2 context creation failed.')
+  const gl=context
+  let renderer:T.WebGLRenderer|undefined
+  let layer:XRWebGLLayer
+  const submitStartup=nativeStartupFrame()
   const scene=new T.Scene()
   const hud=new Hud(document.createElement('canvas'),s)
   hud.resize(1.45)
@@ -233,7 +235,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
         if(obj instanceof T.InstancedMesh)obj.dispose()
       }
     })
-    renderer.dispose()
+    renderer?.dispose()
     s.exit=()=>{}
     s.setXR(false)
     onEnd()
@@ -267,9 +269,8 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
     if(ended||failed)return
     waitingAt('creating the headset base layer')
-    const layer=new XRWebGLLayer(session,gl,{antialias:false,alpha:false,depth:true,stencil:false})
+    layer=new XRWebGLLayer(session,gl,{antialias:false,alpha:false,depth:true,stencil:false})
     session.updateRenderState({baseLayer:layer,depthNear:.025,depthFar:60})
-    presenter=makeBaseLayerPresenter(renderer,gl,layer)
     waitingAt('requesting the local reference space')
     ref=await session.requestReferenceSpace('local')
     if(ended||failed)return
@@ -286,12 +287,23 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
       suspend()
       return
     }
-    if(!nativePaint && viewer.views.length){
+    if(!nativePaint){
+      const active=!!viewer.views.length && session.renderState.baseLayer===layer && !!layer.framebuffer
       waitingAt('clearing the native headset layer')
-      presenter?.showStartupFrame()
-      nativePaint=true
-      waitingAt('waiting to draw the keyboard')
+      const result=submitStartup(active,()=>clearNativeStartup(gl,layer))
+      if(result==='pending')waitingAt('waiting for the headset to activate its render layer')
+      if(result==='retry')waitingAt('retrying the native headset clear')
+      if(result==='ready'){
+        nativePaint=true
+        waitingAt('waiting to draw the keyboard')
+      }
       return
+    }
+    if(!presenter){
+      waitingAt('initializing the keyboard renderer after the native frame')
+      renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:false})
+      renderer.setClearColor(0x07142a)
+      presenter=makeBaseLayerPresenter(renderer,gl,layer)
     }
     const {position:p, orientation:q}=viewer.transform
     eye.set(p.x,p.y,p.z)
