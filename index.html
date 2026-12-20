@@ -26,8 +26,9 @@
       </button>
     </nav>
   </header>
-  <p class="sprint-switch">Sprint controls: <a href="/sprint/">Standard</a> · <a href="/sprint/?wrist=1">Wrists</a></p>
+  <p class="sprint-switch">Sprint controls: <a href="/sprint/">Standard</a> · <a href="/sprint/?wrist=1">Wrists</a> · <a href="/sprint/?native=1">System keyboard</a></p>
   <main>
+    <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
     <h1 class="sr">TwinT9 Sentence Sprint</h1>
     <p id="wrist-note" hidden>Wrist experiment: Rest your arms. Roll left for predicted words and right for punctuation or Å, Ä, Ö. Pinch to choose. Reach forward to aim at 123; keep rolling right to enter digits.</p>
     <div id="surface" role="group" aria-label="Two-hand practice keyboard">

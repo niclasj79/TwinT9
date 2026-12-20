@@ -90,3 +90,42 @@ test('Sprint canvas draws a separate left card with real start hit and shifted k
   assert.ok(h.hits.find(t=>t.id==='language').x>380)
   assert.equal(h.canvasWidth,1380)
 })
+
+test('native keyboard uses shared targets and countdown, keeps scores separate, and ignores wrong text in Forgiving',()=>{
+  let t=100
+  const s=new Session()
+  s.sprint=new Sprint('native-browser',()=>t)
+  s.nativeStart=()=>true
+  s.desktop('sprint:start')
+  assert.equal(s.sprint.nativeText(s.c,'Vi ses snart.'),false)
+  t+=3000
+  assert.ok(s.sprint.nativeText(s.c,'Vi '))
+  assert.equal(s.sprint.nativeText(s.c,'Vi seta'),false)
+  assert.equal(s.c.text,'Vi ')
+  s.desktop('left7')
+  assert.equal(s.c.text,'Vi ')
+  t+=2000
+  assert.ok(s.sprint.nativeText(s.c,'Vi ses snart. '))
+  assert.equal(s.sprint.phase,'result')
+  assert.equal(s.sprint.elapsed,2000)
+  assert.notEqual(s.sprint.key,new Sprint('native-vr').key)
+  assert.notEqual(s.sprint.key,new Sprint('v5').key)
+})
+
+test('native Strict keeps mistakes, scores Swedish and English, and requires a working keyboard to start',()=>{
+  let t=0
+  const s=new Session()
+  s.sprint=new Sprint('native-vr',()=>t)
+  s.nativeStart=()=>false
+  s.desktop('sprint:start')
+  assert.equal(s.sprint.phase,'ready')
+  s.nativeStart=()=>true
+  s.desktop('sprint:en');s.desktop('sprint:strict');s.desktop('sprint:start')
+  t=3400
+  assert.ok(s.sprint.nativeText(s.c,'I lke'))
+  assert.equal(s.c.text,'I lke')
+  assert.equal(s.sprint.phase,'running')
+  assert.ok(s.sprint.nativeText(s.c,'I like coffee.'))
+  assert.equal(s.sprint.phase,'result')
+  assert.equal(s.sprint.elapsed,400)
+})

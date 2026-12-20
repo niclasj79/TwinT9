@@ -4,6 +4,7 @@ export const levels={
   sv:['Vi ses snart.','Jag vill ha kaffe.','Hej, hur mår du?','Kan du köpa smör?','Elsa älskar blåbär.','Tack så mycket!'],
   en:['I like coffee.','Can you help me?','Hello, my friend!','See you in the morning.','Come home now.','The quick brown fox jumps over the lazy dog.']
 }
+export type SprintLayout='v5'|'wrists'|'native-browser'|'native-vr'
 export type SprintMode='forgiving'|'strict'
 type Phase='ready'|'countdown'|'running'|'result'
 const clean=(s:string)=>s.normalize('NFC').toLowerCase()
@@ -18,13 +19,15 @@ export class Sprint{
   record=false
   private startAt=0
   private visibleTick=-1
-  readonly layout:'v5'|'wrists'
+  layout:SprintLayout
   private now:()=>number
-  constructor(layout:'v5'|'wrists'='v5',now=()=>performance.now()){this.layout=layout;this.now=now;this.refreshBest()}
+  constructor(layout:SprintLayout='v5',now=()=>performance.now()){this.layout=layout;this.now=now;this.refreshBest()}
+  get native(){return this.layout==='native-browser'||this.layout==='native-vr'}
+  setLayout(layout:SprintLayout){this.layout=layout;this.refreshBest()}
   get target(){return levels[this.language][this.level]}
   get label(){return (this.language==='sv'?'SV':'EN')+' · '+(this.level+1)+'/'+levels[this.language].length+' · '+(this.mode==='strict'?'Strict':'Forgiving')}
   get time(){return (this.elapsed/1000).toFixed(2)+' s'}
-  get key(){return ['twint9-sprint-v1',this.language,this.level,this.mode,this.layout,'small'].join(':')}
+  get key(){return ['twint9-sprint-v1',this.language,this.level,this.mode,this.layout,this.native?'system':'small'].join(':')}
   private refreshBest(){
     try{const b=Number(globalThis.localStorage?.getItem(this.key));this.best=b>0 && Number.isFinite(b)?b:null}
     catch{this.best=null}
@@ -76,6 +79,13 @@ export class Sprint{
       i++
     }
     return i
+  }
+  nativeText(c:Composer,value:string){
+    if(!this.native)return false
+    this.tick()
+    if(this.phase!=='running')return false
+    if(this.mode==='forgiving' && value.length<c.text.length)return false
+    return this.apply(c,()=>{c.text=value;c.autoSpace=false;c.revision++;return true})
   }
   apply(c:Composer,action:()=>boolean){
     this.tick()

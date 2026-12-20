@@ -299,7 +299,7 @@ export class Hud {
     this.glass(13,161,352,720)
     this.txt('TWIN T9  /  CHALLENGES',189,206,18,mint,700,315)
     this.txt('Sentence Sprint',189,253,34,paper,720,315)
-    this.txt(p.label+' · '+(p.layout==='wrists'?'Wrists':'v5'),189,296,22,soft,600,315)
+    this.txt(p.label+' · '+(p.native?'System keyboard':p.layout==='wrists'?'Wrists':'v5'),189,296,22,soft,600,315)
     const words=p.target.split(' ')
     let lines:string[]=['']
     const g=this.g
@@ -377,6 +377,22 @@ export class Hud {
       this.pill('open',s.c.display||'Select to type',101,416,798,100,true,'Reopen keyboard')
       this.txt(s.xr?this.hint():'Select the field to continue typing.',500,570,25,soft)
       if(s.xr)this.pill('exit','Exit VR',405,678,190,67)
+      return
+    }
+    if(s.sprint?.native){
+      this.glass(40,161,920,650)
+      this.txt('SYSTEM KEYBOARD',500,225,42,paper,730,860)
+      this.txt(s.xr?'Immersive · Quest Browser':'Browser comparison',500,292,27,soft,600,860)
+      const words=s.c.display.split(' ');const lines:string[]=['']
+      this.g.font='650 44px '+typeface
+      for(const word of words){
+        const next=lines.at(-1)!+(lines.at(-1)?' ':'')+word
+        if(lines.at(-1) && this.g.measureText(next).width>800)lines.push(word)
+        else lines[lines.length-1]=next
+      }
+      lines.slice(-4).forEach((line,i)=>this.txt(line,500,390+i*62,44,paper,650,800))
+      this.txt(s.message || (s.sprint.phase==='ready'?'Choose Start. Use point or direct touch, not dictation.':'Use the keyboard to enter the target sentence.'),500,690,25,soft,600,850)
+      if(s.xr)this.pill('exit','Exit VR',851,16,137,65)
       return
     }
     this.heading()

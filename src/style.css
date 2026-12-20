@@ -62,3 +62,6 @@ dialog p{margin:4px 0 18px;font-size:1rem}
 @media(max-width:600px){#surface{width:98vw;min-width:0}}
 
 .sprint-switch{text-align:center;margin:0;color:#d0def5;font-size:.85rem}.sprint-switch a{color:#92f4de}
+
+#native-text:not([hidden]){display:block;width:min(94vw,620px);border:1px solid #a6d9d9;background:#152845;color:#f5fbff;border-radius:12px;padding:.65rem .85rem;font:inherit;font-size:16px;margin:6px auto}
+#native-text.xr-keyboard:not([hidden]){position:fixed;left:8px;top:8px;width:6px;height:6px;opacity:.01;padding:0;pointer-events:none}

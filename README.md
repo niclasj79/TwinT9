@@ -57,3 +57,7 @@ Serve the contents of `dist/` at the root of an HTTPS origin for device testing.
 | [Quest test plan](docs/test-plan.md) | Hardware trial and acceptance criteria |
 | [Contract](tests/contract.test.mjs) · [Input](tests/input.test.mjs) · [Emulation](tests/webxr.test.mjs) | Automated checks |
 | [Third-party notices](public/THIRD-PARTY.txt) | Bundled software and font licenses |
+
+### System keyboard speed baseline
+
+Open [System keyboard](https://twint9.niclasj.chatgpt.site/sprint/?native=1) in Quest Browser. Choose the same Sprint sentence and rules as TwinT9, then use Start to bring up the headset keyboard. Do not dictate or use a physical keyboard for the comparison. The browser and immersive runs have separate, local bests. In immersive mode the app uses the headset keyboard only if the browser reports support; exit VR and run the same comparison in the browser if the overlay is unavailable. Use the same Quest keyboard language for comparisons, and compare within the same mode.

@@ -12,6 +12,8 @@ export type Signal = 'key'|'click'|'erase'|'finish'
 export class Session {
   c = new Composer()
   sprint?:Sprint
+  nativeStart?:()=>boolean
+  nativeStop?:()=>void
   mode: Record<Side,HandMode>={left:'typing',right:'typing'}
   hover:Record<Side,string>={left:'',right:''}
   last:Record<Side,string>={left:'',right:''}
@@ -92,7 +94,7 @@ export class Session {
     this.dirty()
   }
   private routeDirect({side,button}:Press){
-    if(!this.focus || this.guide || this.mode[side]!=='typing') return
+    if(this.sprint?.native || !this.focus || this.guide || this.mode[side]!=='typing') return
     const action=bindings.typing.find(t=>t.button===button)?.[side]
     if(!action)return
     if(action==='backspace' && this.sprint?.phase==='running' && this.sprint.mode==='forgiving')return
@@ -125,6 +127,7 @@ export class Session {
       const old=this.step
       const activate=()=>wrist?this.wristAction(side,id):this.action(id)
       const edits=/^(char:|word:|spell:)/.test(id)
+      if(edits && this.sprint?.native)continue
       if(!(this.sprint&&edits?this.sprint.apply(this.c,activate):activate()))continue
       this.entered(side,id,old!==8&&this.step===8?'finish':'click')
       if(['close','open','exit','reset','guide'].includes(id)) break
@@ -145,6 +148,9 @@ export class Session {
   private sprintControl(id:string){
     const ctrl=id.slice(7)
     if(!this.sprint || !['sv','en','start','retry','next','prev','forgiving','strict','stop'].includes(ctrl))return false
+    const start=ctrl==='start'||ctrl==='retry'
+    if(start && this.sprint.native && !this.nativeStart?.())return false
+    if(!start && this.sprint.native)this.nativeStop?.()
     this.sprint.control(ctrl,this.c);this.board='ABC';this.focus=true;this.dirty();return true
   }
   private action(id:string):boolean{
