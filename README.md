@@ -4,7 +4,7 @@
 
 ## Experiments
 
-Try [Default v5](https://twint9.niclasj.chatgpt.site/), [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1), or [Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). The two experiments are opt-in.
+Try [Default v5](https://twint9.niclasj.chatgpt.site/), [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1), or [Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). The experiments are opt-in. [Hand Contours](https://twint9.niclasj.chatgpt.site/hands/) uses the standard WebXR generic hand meshes ([asset license](public/hands/LICENSE.txt)); gesture input is unchanged.
 
 ## Try “Hej, Åsa”
 

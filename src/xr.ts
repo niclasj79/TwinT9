@@ -7,6 +7,7 @@ import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
 import { firstFrameGuard } from './xr-startup.ts'
 import { makeBaseLayerPresenter } from './xr-layer.ts'
+import type { HandContour } from './hand-contour.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -42,6 +43,7 @@ export class TrackedHand {
   bones:T.InstancedMesh
   ray:T.Mesh
   cursor:T.Mesh
+  contour?:HandContour
   joints:Joints={}
   samplePoints=Array.from({length:25},()=>new T.Vector3())
   constructor(scene:T.Scene, side:Side){
@@ -58,16 +60,18 @@ export class TrackedHand {
   }
   hide(){
     this.ray.visible=this.cursor.visible=this.dots.visible=this.bones.visible=false
+    if(this.contour)this.contour.root.visible=false
   }
   capture(frame:XRFrame,src:XRInputSource,space:XRReferenceSpace){
     if(!src.hand || !frame.getJointPose) return false
-    let i=0
+    let i=0, contourReady=!!this.contour
     for(const [name,joint] of src.hand){
       const pose=frame.getJointPose(joint,space)
       if(!pose || i>=25) return false
       const {x,y,z}=pose.transform.position
       const cur=this.samplePoints[i].set(x,y,z)
       this.joints[name]=cur
+      if(this.contour && !this.contour.pose(name,pose))contourReady=false
       transform.position.copy(cur)
       transform.quaternion.identity()
       transform.scale.setScalar(name.endsWith('tip')?.006:.0038)
@@ -86,7 +90,8 @@ export class TrackedHand {
     }
     if(i!==25)return false
     this.dots.instanceMatrix.needsUpdate=this.bones.instanceMatrix.needsUpdate=true
-    this.dots.visible=this.bones.visible=true
+    if(this.contour)this.contour.root.visible=contourReady
+    this.dots.visible=this.bones.visible=!contourReady
     return true
   }
   frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session){
@@ -225,6 +230,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     canvas.removeEventListener('webglcontextlost',onContextLost)
     if(requestID!==undefined)session.cancelAnimationFrame(requestID)
     presenter?.dispose()
+    for(const hand of Object.values(hands))hand.contour?.dispose()
     scene.traverse(obj=>{
       if(obj instanceof T.Mesh){
         obj.geometry.dispose()
@@ -310,7 +316,26 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     waitingAt('drawing the immersive frame')
     redraw()
     if(presenter?.draw(scene,viewer.views)){
-      if(!firstPaint){firstPaint=true;startup.painted()}
+      if(!firstPaint){
+        firstPaint=true;startup.painted()
+        // Never delay the known-good first frame or move Three onto the XR framebuffer.
+        if(import.meta.env.VITE_HAND_CONTOURS==='1')void loadContours()
+      }
     }else waitingAt('waiting for headset views')
   }
+  async function loadContours(){
+    try{
+      const {HandContour}=await import('./hand-contour.ts')
+      if(ended||failed)return
+      await Promise.all(sides.map(async side=>{
+        try{
+          const contour=await HandContour.load(import.meta.env.BASE_URL+'hands/'+side+'.glb',colors[side])
+          if(ended||failed){contour.dispose();return}
+          hands[side].contour=contour
+          scene.add(contour.root)
+        }catch{/* Leave the original skeleton active if the asset cannot load. */}
+      }))
+    }catch{/* The experiment cannot prevent typing or VR entry. */}
+  }
+
 }
