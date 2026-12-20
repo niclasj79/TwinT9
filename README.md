@@ -61,3 +61,15 @@ Serve the contents of `dist/` at the root of an HTTPS origin for device testing.
 ### System keyboard speed baseline
 
 Open [System keyboard](https://twint9.niclasj.chatgpt.site/sprint/?native=1) in Quest Browser. Choose the same Sprint sentence and rules as TwinT9, then use Start to bring up the headset keyboard. Do not dictate or use a physical keyboard for the comparison. The browser and immersive runs have separate, local bests. In immersive mode the app uses the headset keyboard only if the browser reports support; exit VR and run the same comparison in the browser if the overlay is unavailable. Use the same Quest keyboard language for comparisons, and compare within the same mode.
+
+## Combined XR build
+English is the entry default. Diagonal groups and the two ranked dictionaries
+are built in. Roll inward: left symbols/digits, right words; reach forward to aim.
+Sprint is anchored in the local reference space, while keyboard panels follow the
+viewer. Licensed hand meshes load only after the first full stereo scene.
+The previous headset-tested build remains an independent fallback. Do not
+promote the combined build before it presents the keyboard on physical Quest.
+
+Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path
+simulation: provide Playwright and a Chromium binary, then run
+`CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`.

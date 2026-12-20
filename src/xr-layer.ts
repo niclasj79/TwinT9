@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {NativeStartupGlError} from './xr-startup.ts'
 
 const vertexSource=`#version 300 es
 out vec2 uv;
@@ -61,6 +62,31 @@ function collectErrors(gl:WebGL2RenderingContext){
   return values
 }
 
+// No Three state is initialized for this first submission. Use the same
+// bind/viewport/clear/unbind sequence as the physical Quest startup check.
+export function clearNativeStartup(gl:WebGL2RenderingContext,layer:XRWebGLLayer){
+  const framebuffer=layer.framebuffer
+  if(!framebuffer)throw new Error('The headset did not provide a base-layer framebuffer.')
+  const earlier=collectErrors(gl)
+  function step(label:string,op:()=>void){
+    op()
+    const errors=collectErrors(gl)
+    if(errors.length)throw new NativeStartupGlError(label,errors)
+  }
+  let failure:unknown
+  try{
+    step('Bind headset framebuffer',()=>gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer))
+    step('Set headset viewport',()=>gl.viewport(0,0,layer.framebufferWidth,layer.framebufferHeight))
+    step('Disable scissor',()=>gl.disable(gl.SCISSOR_TEST))
+    step('Enable color writes',()=>gl.colorMask(true,true,true,true))
+    step('Set clear color',()=>gl.clearColor(.027,.12,.25,1))
+    step('Clear headset framebuffer',()=>gl.clear(gl.COLOR_BUFFER_BIT))
+  }catch(e){failure=e}
+  try{step('Unbind headset framebuffer',()=>gl.bindFramebuffer(gl.FRAMEBUFFER,null))}catch(e){failure??=e}
+  if(failure)throw failure
+  return earlier
+}
+
 // Render into a normal color/depth target; the opaque WebXR framebuffer is used
 // only by the browser's documented bind, clear and draw path within a session frame.
 // Never inspect, attach, blit, or delete its attachments, even indirectly via Three.
@@ -93,17 +119,6 @@ export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2Render
   function reset(){
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     renderer.resetState()
-  }
-  function showStartupFrame(){
-    // This first submitted frame is independent of Three, textures, fonts and hands.
-    startupErrors=collectErrors(gl)
-    try{
-      bindNative()
-      assertClean('Headset framebuffer binding')
-      gl.clearColor(.027,.12,.25,1)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      assertClean('Native headset clear')
-    }finally{reset()}
   }
   function draw(scene:T.Scene,views:readonly XRView[]){
     if(!views.length) return false
@@ -150,7 +165,7 @@ export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2Render
       return true
     }finally{reset()}
   }
-  return {draw,showStartupFrame,dispose(){
+  return {draw,dispose(){
     reset()
     if(vao)gl.deleteVertexArray(vao)
     if(program)gl.deleteProgram(program)

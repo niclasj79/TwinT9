@@ -1,3 +1,5 @@
+import englishBooks from './english-books.json' with { type: 'json' }
+import flex from './swedish-flex.json' with { type: 'json' }
 import map from '../contracts/gestures.json' with { type: 'json' }
 
 export type Language = 'sv' | 'en'
@@ -25,9 +27,32 @@ const words = {
     ready for one two three go get hi from welcome right left near nice screen want
     friend Sweden lake star sky light play water way tea coffee some`
 }
-const dictionaries = Object.fromEntries((['sv', 'en'] as const).map(lang =>
-  [lang, [...new Set(words[lang].split(/\s+/))].map(word => ({word, upper:word.toUpperCase()}))])) as
-  Record<Language, {word:string, upper:string}[]>
+type Entry={word:string,upper:string}
+const starter=(lang:Language)=>[...new Set(words[lang].split(/\s+/))]
+const keyMaps=Object.fromEntries((['sv','en'] as const).map(lang=>[
+  lang,new Map(Object.entries(map.alphabets[lang]).flatMap(([key,letters])=>[...letters].map(letter=>[letter,key] as const)))
+])) as Record<Language,Map<string,string>>
+const keyFor=(char:string,lang:Language)=>keyMaps[lang].get(char.toUpperCase())??char.toUpperCase()
+const indexes:Partial<Record<Language,Map<string,Entry[]>>>={}
+function candidates(tokens:string[],lang:Language){
+  let index=indexes[lang]
+  if(!index){
+    index=indexes[lang]=new Map()
+    const originals=starter(lang), caseMap=new Map(originals.map(word=>[word.toLowerCase(),word]))
+    const teaching=['hej','åsa','år','smör','far','bar','mor','får','bär','mör','blåbär','räksmörgås']
+    const ranked=new Set(lang==='en'?[...caseMap.keys(),...englishBooks]:[...teaching,...flex,...caseMap.keys()])
+    for(const lower of ranked){
+      const word=caseMap.get(lower)??lower, upper=word.toUpperCase()
+      const entry={word,upper}, first=keyFor(upper[0],lang)
+      for(const key of upper.length===1?[first]:[first,first+keyFor(upper[1],lang)]){
+        const bucket=index.get(key)
+        if(bucket)bucket.push(entry)
+        else index.set(key,[entry])
+      }
+    }
+  }
+  return index.get(tokens.slice(0,2).map(t=>keyFor(t,lang)).join(''))??[]
+}
 
 type Token = string // A single T9 digit or an exact Unicode letter.
 const group = (t: Token, lang: Language) =>
@@ -59,18 +84,26 @@ export class Composer {
   get spellIndex() { return this.tokens.findIndex(ambiguous) }
   get spellingOptions() { return [...(this.groups[this.spellIndex] ?? '')] }
   get startSentence() { return !this.text.trim() || /[.!?]\s*$/.test(this.text) }
-  get matches(): string[] {
-    const groups = this.groups
-    if (!groups.length) return []
-    const exact: string[] = [], longer: string[] = []
-    for (const {word,upper} of dictionaries[this.language]) {
-      if (word.length < groups.length || !groups.every((g,i) => g.includes(upper[i]))) continue
-      const candidate = this.startSentence ? capitalize(word) : word
-      ;(word.length === groups.length ? exact : longer).push(candidate)
+  private matchCache?:{signature:string,matches:string[]}
+  get matches():string[]{
+    const groups=this.groups
+    if(!groups.length)return []
+    const sentence=this.startSentence
+    // Include actual state as forgiving Sprint can restore an earlier revision.
+    const signature=[this.language,this.revision,sentence,...this.tokens].join(':')
+    if(this.matchCache?.signature===signature)return this.matchCache.matches
+    const exact:string[]=[], longer:string[]=[]
+    for(const {word,upper} of candidates(this.tokens,this.language)){
+      if(word.length<groups.length||!groups.every((g,i)=>g.includes(upper[i])))continue
+      const bucket=word.length===groups.length?exact:longer
+      if(bucket.length<3)bucket.push(sentence?capitalize(word):word)
+      if(exact.length===3&&longer.length===3)break
     }
-    const literal = this.tokens.join('')
-    if (this.spellIndex === -1 && !exact.length) exact.push(this.startSentence ? capitalize(literal) : literal)
-    return [...exact,...longer].slice(0,3)
+    const literal=this.tokens.join('')
+    if(this.spellIndex===-1&&!exact.length)exact.push(sentence?capitalize(literal):literal)
+    const matches=[...exact,...longer].slice(0,3)
+    this.matchCache={signature,matches}
+    return matches
   }
   get exact() {
     const first = this.matches[0]
@@ -132,9 +165,9 @@ export class Composer {
   }
 }
 
-export const lesson = [
-  ['left',5,'H'], ['right',7,'e'], ['left',6,'j'], ['pointer',0,','],
-  ['pointer',0,'Å'], ['left',8,'s'], ['left',7,'a'], ['left',9,'space']
+export const lesson:readonly (readonly [Side,5|6|7|8|9,string]|readonly ['pointer',0,string])[] = [
+  ['right',5,'H'], ['left',7,'e'], ['right',7,'j'], ['pointer',0,','],
+  ['pointer',0,'Å'], ['left',6,'s'], ['left',5,'a'], ['left',9,'space']
 ] as const
 
 export function progress(c:Composer):number {

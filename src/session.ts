@@ -23,6 +23,7 @@ export class Session {
   until:Record<Side,number>={left:0,right:0}
   board: Board='ABC'
   focus=true
+  integrated=false
   xr=false
   wristExperiment=false
   guide=false
@@ -135,14 +136,14 @@ export class Session {
   }
   wristTargets(side:Side):string[]{
     if(!this.focus || this.guide)return []
-    if(side==='left')return this.board==='ABC' && !this.c.spelling?this.c.matches.map(w=>'word:'+w):[]
+    if(side==='right')return this.board==='ABC' && !this.c.spelling?this.c.matches.map(w=>'word:'+w):[]
     return (this.board==='123'?trays['123']:wristChars).map(c=>'char:'+c)
   }
   private wristAction(side:Side,id:string){
     if(!this.wristTargets(side).includes(id))return false
-    if(side==='left')return this.action(id)
+    if(side==='right')return this.action(id)
     const char=id.slice(5)
-    if('åäö'.includes(char)){this.c.add(char);return true}
+    if(char && 'åäö'.includes(char)){this.c.add(char);return true}
     return this.c.mark(char)
   }
   private sprintControl(id:string){
@@ -177,7 +178,7 @@ export class Session {
     if(id.startsWith('spell:')) {c.resolve(id.slice(6));return true}
     if(id.startsWith('word:')) return c.commit(true,id.slice(5))
     if(id.startsWith('char:')){
-      if(this.wristExperiment && this.wristTargets('right').includes(id))return this.wristAction('right',id)
+      if(this.wristExperiment && this.wristTargets('left').includes(id))return this.wristAction('left',id)
       const char=id.slice(5)
       if(bindings.pointing.quickCharacters.includes(char) && char!==',') {
         c.add(char)

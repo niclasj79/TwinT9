@@ -3,6 +3,7 @@ import type {Side} from './composer.ts'
 import { colors, Session, trays } from './session.ts'
 
 export const W=1000, H=930
+export type XRPart={kind:'left'|'right'|'left-selector'|'right-selector'|'sprint',x:number,y:number,width:number,height:number,active?:boolean}
 export type Hit={id:string,label:string,x:number,y:number,w:number,h:number,ray:boolean}
 const paper='#f6fbff', soft='#b8c8dd', mint=colors.left, lilac=colors.right
 const ic:Record<string,string>={
@@ -41,12 +42,15 @@ export class Hud {
   s:Session
   small=false
   private offset=0
-  get canvasWidth(){return W+(this.s.sprint?380:0)}
+  get legacyWidth(){return W+(this.s.sprint?380:0)}
+  get canvasWidth(){return this.spatial?1920:this.legacyWidth}
   mouseOver=''
-  constructor(canvas:HTMLCanvasElement, state:Session){
+  readonly spatial:boolean
+  constructor(canvas:HTMLCanvasElement, state:Session, spatial=false){
     this.panel=canvas
     this.g=canvas.getContext('2d',{alpha:true})!
     this.s=state
+    this.spatial=spatial
     this.resize(1.7)
   }
   resize(ratio:number){
@@ -227,8 +231,8 @@ export class Hud {
     const {modes,quickCharacters}=bindings.pointing
     const step=this.s.sprint?undefined:lesson[s.step]
     if(this.wristExperiment && s.xr){
-      const ids=s.wristTargets('right'), width=914/Math.max(1,ids.length)
-      this.txt('RIGHT WRIST',124,759,18,colors.right,660,165)
+      const ids=s.wristTargets('left'), width=914/Math.max(1,ids.length)
+      this.txt('LEFT WRIST',124,759,18,colors.left,660,165)
       for(const [i,mode] of modes.entries()){
         const x=327+i*119, key='mode:'+mode
         this.hit(key,'Input mode '+mode,x,738,108,43,on)
@@ -266,13 +270,13 @@ export class Hud {
     if(s.message) return ''
     if(s.sprint?.phase==='countdown')return 'Get ready…'
     if(s.sprint?.phase==='result')return 'Run complete. Choose Retry or Next on the left.'
-    if(s.sprint?.phase==='running')return this.wristExperiment && s.xr?'Left roll picks words · Right roll picks symbols':'Choose punctuation in the ?!# row.'
+    if(s.sprint?.phase==='running')return this.wristExperiment && s.xr?'Left roll picks symbols · Right roll picks words':'Choose punctuation in the ?!# row.'
     if(s.xr){
       const a=s.mode.left,b=s.mode.right
       if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
       if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
     }
-    if(s.xr&&this.wristExperiment)return 'Left roll: words. Right roll: symbols or digits. Pinch to pick; reach forward to aim.'
+    if(s.xr&&this.wristExperiment)return 'Left roll: symbols or digits. Right roll: words. Pinch to pick; reach forward to aim.'
     if(step===8)return 'Keep typing to try your own words.'
     if(!s.focus)return 'Point at the text field and pinch to reopen.'
     if(s.c.spelling)return s.pointer?'Choose a letter to lock it in place.':'Start pointing to choose an exact letter.'
@@ -299,7 +303,7 @@ export class Hud {
     this.glass(13,161,352,720)
     this.txt('TWIN T9  /  CHALLENGES',189,206,18,mint,700,315)
     this.txt('Sentence Sprint',189,253,34,paper,720,315)
-    this.txt(p.label+' · '+(p.native?'System keyboard':p.layout==='wrists'?'Wrists':'v5'),189,296,22,soft,600,315)
+    this.txt(p.label+' · '+(p.native?'System keyboard':p.layout==='integrated'?'TwinT9':p.layout==='wrists'?'Wrists':'v5'),189,296,22,soft,600,315)
     const words=p.target.split(' ')
     let lines:string[]=['']
     const g=this.g
@@ -348,10 +352,94 @@ export class Hud {
     const g=this.g
     g.clearRect(0,0,this.canvasWidth,H)
     this.hits=[]
+    if(this.xrParts().length){this.drawIntegrated();return}
     if(this.s.sprint)this.sprintBox()
-    this.offset=this.canvasWidth-W
+    this.offset=this.legacyWidth-W
     g.save();g.translate(this.offset,0)
     try{this.drawKeyboard()}finally{g.restore();this.offset=0}
+  }
+  xrParts():XRPart[]{
+    const s=this.s
+    if(!this.spatial||!s.focus||s.guide||s.sprint?.native)return []
+    return [
+      {kind:'left',x:0,y:0,width:480,height:930,active:this.wristModes.left==='wrist'},
+      {kind:'right',x:500,y:0,width:480,height:930,active:this.wristModes.right==='wrist'},
+      {kind:'left-selector',x:1000,y:0,width:210,height:720,active:this.wristModes.left==='wrist'},
+      {kind:'right-selector',x:1220,y:0,width:310,height:304,active:this.wristModes.right==='wrist'},
+      ...(s.sprint?[{kind:'sprint' as const,x:1540,y:145,width:380,height:751}]:[])
+    ]
+  }
+  private drawIntegrated(){
+    const s=this.s, g=this.g
+    const scope=(x:number,draw:()=>void)=>{
+      g.save();g.translate(x,0);this.offset=x
+      try{draw()}finally{g.restore();this.offset=0}
+    }
+    const paintPad=(side:Side,x:number)=>scope(x,()=>{
+      const left=side==='left', color=colors[side]
+      // An opaque front makes the recessed selector genuinely disappear behind it.
+      this.rect(5,119,470,701,34,'#0b172b',color+'95',2.2)
+      const glow=g.createLinearGradient(10,125,470,813)
+      glow.addColorStop(0,left?'#18484d':'#3e2d61')
+      glow.addColorStop(.52,'#102038');glow.addColorStop(1,'#0b172b')
+      this.rect(8,122,464,695,33,glow)
+      this.rect(31,157,25,4,2,color)
+      this.txt(left?'T W I N T 9':'C O N T R O L S',69,161,19,color,700,342,'left')
+      if(left){
+        this.rect(24,194,432,126,21,'#060e1e','#91eed735',1.5)
+        const display=s.c.display||'Start typing…'
+        const chunks=display.length>45?display.slice(-45):display
+        const short=chunks.length>22
+        this.txt(chunks.slice(0,short?Math.ceil(chunks.length/2):chunks.length),43,short?231:251,31,s.c.display?paper:soft,660,395,'left')
+        if(short)this.txt(chunks.slice(Math.ceil(chunks.length/2)),43,275,31,paper,660,395,'left')
+      }else{
+        this.pill('language',s.c.language.toUpperCase(),24,194,110,57,false,'Switch language','globe')
+        this.pill('reset','',145,194,61,57,false,'Reset typing','reset')
+        this.pill('guide','',216,194,61,57,false,'How to type','help')
+        this.pill('exit','Exit VR',290,194,165,57,false)
+        this.txt('Roll in to see predictions',240,283,24,soft,600,395)
+      }
+      g.save();g.translate(left?-26:-494,-28)
+      this.pad(side);g.restore()
+      const mode=s.board
+      if(left){
+        this.pill('mode:ABC','ABC',24,727,100,54,mode==='ABC')
+        this.pill('mode:123','123',135,727,100,54,mode==='123')
+        this.pill('mode:?!#','?!#',246,727,100,54,mode==='?!#')
+        if(s.pointer)this.pill('close','',357,727,91,54,false,'Close keyboard','close')
+      }else if(mode==='ABC'&&s.c.tokens.length&&s.c.spellIndex!==-1){
+        if(s.c.spelling){
+          const options=s.c.spellingOptions
+          this.pill('spell','Back',22,727,88,54)
+          options.forEach((v,i)=>this.pill('spell:'+v,v,117+i*83,727,78,54))
+        }else this.pill('spell','Spell',24,727,180,54)
+      }else if(mode==='?!#'){
+        const keys=trays[mode]
+        keys.forEach((v,i)=>this.pill('char:'+v,v,24+(i%6)*72,709+Math.floor(i/6)*47,64,43))
+      }
+      this.txt(left?'Roll left inward · symbols / digits':'Roll right inward · predicted words',240,851,21,soft,600,444)
+      if(left && s.message)this.txt(s.message,240,888,23,mint,650,451)
+    })
+    paintPad('left',0);paintPad('right',500)
+    for(const side of sides){
+      const left=side==='left', color=colors[side], width=left?210:310, height=left?720:304
+      scope(left?1000:1220,()=>{
+        const active=this.wristModes[side]==='wrist'
+        const ids=s.wristTargets(side)
+        this.rect(4,4,width-8,height-8,20,active?'#101b33':'#10182b',color+(active?'bb':'60'),active?3:2)
+        this.txt(left?(s.board==='123'?'NUMBERS':'SYMBOLS'):'PREDICTIONS',left?width-18:18,32,18,color,730,width-26,left?'right':'left')
+        if(!ids.length)this.txt('Type a letter',18,103,25,soft,550,width-31,'left')
+        ids.forEach((id,i)=>{
+          const label=id.slice(id.indexOf(':')+1)
+          const row=left?48:71, y=54+i*row
+          const lit=s.hover[side]===id||s.flash[side]===id
+          this.rect(11,y,width-22,row-6,9,lit?color+'44':'#e2edff0b',lit?color:'#d6e5ff16',lit?2.8:1)
+          this.txt(label,left?width-32:22,y+(row-6)/2,left?31:30,paper,lit?760:620,width-52,left?'right':'left')
+          if(active&&lit)this.dot(left?31:width-26,y+(row-6)/2,4,color)
+        })
+      })
+    }
+    if(s.sprint)scope(1540,()=>this.sprintBox())
   }
   private drawKeyboard(){
     const s=this.s

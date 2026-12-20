@@ -10,8 +10,10 @@ const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById
 const state=new Session()
 const params=new URLSearchParams(location.search)
 const native=params.get('native')==='1'
-const wrist=!native && params.get('wrist')==='1'
-state.sprint=new Sprint(native?'native-browser':wrist?'wrists':'v5')
+const wrist=!native
+state.integrated=!native
+state.c.setLanguage('en')
+state.sprint=new Sprint(native?'native-browser':'integrated',undefined,'en')
 const nativeField=el<HTMLInputElement>('native-text')
 let immersiveKeyboard=false
 function nativeSetup(support:boolean){
@@ -150,7 +152,7 @@ if(wrist){
   const note=el('wrist-note')
   note.hidden=false
 }
-const url=window.location.origin+window.location.pathname+(native?'?native=1':wrist?'?wrist=1':'')
+const url=window.location.origin+window.location.pathname+(native?'?native=1':'')
 el('address').textContent=url
 el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);el('copy').textContent='Copied'}
