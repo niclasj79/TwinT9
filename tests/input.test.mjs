@@ -44,14 +44,16 @@ test('hand ray alone does not imply pointing or enable clicks',()=>{
 
 test('both hands can enter a group in the same frame and invalidate a stale suggestion',()=>{
   const s=new Session()
-  s.route([{side:'right',button:7},{side:'left',button:5}])
-  assert.equal(s.c.tokens.join(''),'43')
+  s.route([{side:'right',button:5},{side:'left',button:7}])
+  assert.equal(s.c.tokens.join(''),'34')
+  s.c.clear()
+  s.desktop('right5');s.desktop('left7')
   const revision=s.c.revision
-  s.setHand('right','pointing')
-  s.route([{side:'right',button:0,target:'word:Hej',revision},{side:'left',button:6}])
+  s.setHand('left','pointing')
+  s.route([{side:'left',button:0,target:'word:Hej',revision},{side:'right',button:7}])
   assert.equal(s.c.draft,'Hej')
   assert.equal(s.c.text,'')
-  s.setHand('left','pointing')
+  s.setHand('right','pointing')
   s.route(['left','right'].map(side=>({side,button:0,target:'word:Hej',revision:s.c.revision})))
   assert.equal(s.c.text,'Hej ')
 })
@@ -59,14 +61,14 @@ test('both hands can enter a group in the same frame and invalidate a stale sugg
 test('comma replaces only automatic space and supports either pointing hand',()=>{
   for(const hand of ['left','right']){
     const s=new Session()
-    for(const key of ['left5','right7','left6','left9','hand:'+hand,'char:,'])s.desktop(key)
+    for(const key of ['right5','left7','right7','left9','hand:'+hand,'char:,'])s.desktop(key)
     assert.equal(s.c.text,'Hej, ')
     assert.equal(s.step,4)
     s.desktop('char:å')
     assert.equal(s.step,5)
     assert.equal(s.mode[hand],'pointing')
     if(hand==='left')s.desktop('hand:left')
-    for(const key of ['left8','left7','left9'])s.desktop(key)
+    for(const key of ['left6','left5','left9'])s.desktop(key)
     assert.equal(s.c.text,'Hej, Åsa ')
   }
   const c=new Composer()
@@ -79,7 +81,7 @@ test('a tray keeps the opposite hand live, digits persist and punctuation closes
   s.desktop('hand:right')
   s.desktop('mode:123')
   s.desktop('left5')
-  assert.deepEqual(s.c.tokens,['4'])
+  assert.deepEqual(s.c.tokens,['2'])
   s.c.erase()
   s.desktop('char:1');s.desktop('char:2')
   assert.equal(s.board,'123')
@@ -160,4 +162,17 @@ test('the three pointer keys insert exact letters in both languages and erase in
     s.desktop('left9')
     assert.equal(s.c.text,'Åäö ')
   }
+})
+
+test('Diagonal keeps W on right down and XYZ on right right',()=>{
+  const s=new Session()
+  s.desktop('right8')
+  assert.deepEqual(s.c.groups,['TUVW'])
+  s.c.spelling=true
+  assert.ok(s.c.spellingOptions.includes('W'))
+  s.c.clear()
+  s.desktop('right6')
+  assert.deepEqual(s.c.groups,['XYZ'])
+  s.c.spelling=true
+  assert.ok(!s.c.spellingOptions.includes('W'))
 })

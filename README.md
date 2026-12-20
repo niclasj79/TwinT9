@@ -4,7 +4,7 @@
 
 ## Experiments
 
-Try [Default v5](https://twint9.niclasj.chatgpt.site/), [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1), or [Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). The two experiments are opt-in.
+Try [Default v5](https://twint9.niclasj.chatgpt.site/), [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1), or [Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). The list and wrist experiments are opt-in. This branch is the [Diagonal layout](https://twint9.niclasj.chatgpt.site/diagonal/), with the original v5 word list.
 
 ## Try “Hej, Åsa”
 
@@ -12,10 +12,10 @@ Leave **SV** selected. Loosely curl both hands until each pad reads **Typing**. 
 
 | Step | Gesture | What to look for |
 | --- | --- | --- |
-| Hej | Left ←, right ↑, left → | The preview settles on **Hej**. |
+| Hej | Right ←, left ↑, right ↑ | The preview settles on **Hej**. |
 | Comma | Turn either palm out, aim at **,** and pinch your fingertips once. | That pad shows **Pointing**. The comma adds one space. |
 | Å | Release the pinch, keep pointing and pinch **Å** one button to the right. | The word now starts with an exact å. No extra space is added. |
-| sa | With the left hand in **Typing**, swipe ↓ then ↑. | The preview may show *år* after the first swipe, then **Åsa** after the second. |
+| sa | With the left hand in **Typing**, swipe → then ←. | The preview may show *år* after the first swipe, then **Åsa** after the second. |
 | Finish | Tap the side of your curled left index finger with your thumb. | A check mark appears and a space is added. A right side tap deletes one step. |
 
 Point at **↺** to reset and repeat with the opposite pointing hand. Try leaving the right hand pointing while entering S and A with the left. The **×** appears only while pointing and preserves the draft. Point at the field to reopen it.

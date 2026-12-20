@@ -1,10 +1,97 @@
 [
-  {"lang":"en","word":"hello","tokens":"43556","steps":["L←","R↑","L→","L→","R→"]},
-  {"lang":"en","word":"good","tokens":"4663","steps":["L←","R→","R→","R↑"]},
-  {"lang":"en","word":"home","tokens":"4663","steps":["L←","R→","R→","R↑"]},
-  {"lang":"sv","word":"Hej","tokens":"435","steps":["L←","R↑","L→"]},
-  {"lang":"sv","word":"Åsa","tokens":"å72","steps":["P·Å","L↓","L↑"]},
-  {"lang":"sv","word":"blåbär","tokens":"25å2ä7","steps":["L↑","L→","P·Å","L↑","P·Ä","L↓"]},
-  {"lang":"sv","word":"smör","tokens":"76ö7","steps":["L↓","R→","P·Ö","L↓"]},
-  {"lang":"sv","word":"räksmörgås","tokens":"7ä576ö74å7","steps":["L↓","P·Ä","L→","L↓","R→","P·Ö","L↓","L←","P·Å","L↓"]}
+  {
+    "lang": "en",
+    "word": "hello",
+    "tokens": "43556",
+    "steps": [
+      "R←",
+      "L↑",
+      "R↑",
+      "R↑",
+      "L↓"
+    ]
+  },
+  {
+    "lang": "en",
+    "word": "good",
+    "tokens": "4663",
+    "steps": [
+      "R←",
+      "L↓",
+      "L↓",
+      "L↑"
+    ]
+  },
+  {
+    "lang": "en",
+    "word": "home",
+    "tokens": "4663",
+    "steps": [
+      "R←",
+      "L↓",
+      "L↓",
+      "L↑"
+    ]
+  },
+  {
+    "lang": "sv",
+    "word": "Hej",
+    "tokens": "435",
+    "steps": [
+      "R←",
+      "L↑",
+      "R↑"
+    ]
+  },
+  {
+    "lang": "sv",
+    "word": "Åsa",
+    "tokens": "å72",
+    "steps": [
+      "P·Å",
+      "L→",
+      "L←"
+    ]
+  },
+  {
+    "lang": "sv",
+    "word": "blåbär",
+    "tokens": "25å2ä7",
+    "steps": [
+      "L←",
+      "R↑",
+      "P·Å",
+      "L←",
+      "P·Ä",
+      "L→"
+    ]
+  },
+  {
+    "lang": "sv",
+    "word": "smör",
+    "tokens": "76ö7",
+    "steps": [
+      "L→",
+      "L↓",
+      "P·Ö",
+      "L→"
+    ]
+  },
+  {
+    "lang": "sv",
+    "word": "räksmörgås",
+    "tokens": "7ä576ö74å7",
+    "steps": [
+      "L→",
+      "P·Ä",
+      "R↑",
+      "L→",
+      "L↓",
+      "P·Ö",
+      "L→",
+      "R←",
+      "P·Å",
+      "L→"
+    ]
+  }
 ]

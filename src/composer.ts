@@ -132,9 +132,9 @@ export class Composer {
   }
 }
 
-export const lesson = [
-  ['left',5,'H'], ['right',7,'e'], ['left',6,'j'], ['pointer',0,','],
-  ['pointer',0,'Å'], ['left',8,'s'], ['left',7,'a'], ['left',9,'space']
+export const lesson:readonly (readonly [Side,5|6|7|8|9,string]|readonly ['pointer',0,string])[] = [
+  ['right',5,'H'], ['left',7,'e'], ['right',7,'j'], ['pointer',0,','],
+  ['pointer',0,'Å'], ['left',6,'s'], ['left',5,'a'], ['left',9,'space']
 ] as const
 
 export function progress(c:Composer):number {
