@@ -6,6 +6,10 @@
 
 Open [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1). Roll the left wrist to choose among the top three visible word predictions, or use the normal thumb tap to accept the first. Roll the right wrist across the lower row: `.,?!”-_/()åäö`. Pinch once to select. Both hands can select from their resting typing posture, with the preview held steady through a pinch. A deliberate forward reach reveals the ray. Aim at **123** once for a persistent right-wrist 1–0 row; select **ABC** to return. The default v5 and dictionary are unchanged.
 
+## Sentence Sprint
+
+[Standard](https://twint9.niclasj.chatgpt.site/sprint/) and [Wrists](https://twint9.niclasj.chatgpt.site/sprint/?wrist=1) use the small v5 dictionary. Choose Swedish or English and a prompt, pick Forgiving or Strict, then select Start on the left card. Wrong inputs in Forgiving leave the text untouched while the timer keeps running. Strict uses normal edits and backspace. Finish with the correct punctuation. Local bests are keyed by phrase, language, mode, layout, and dictionary; nothing is sent to a leaderboard.
+
 ## Try “Hej, Åsa”
 
 Leave **SV** selected. Loosely curl both hands until each pad reads **Typing**. Swipe along the side of your index finger and lift your thumb after each movement. ↑ means forward and ↓ means backward. The preview can change until the whole word is entered.

@@ -178,7 +178,7 @@ export class TrackedHand {
     this.ray.scale.y=distance
     this.ray.quaternion.setFromUnitVectors(axis,direction)
     if(!hit?.uv)return ''
-    const pixel=poseToPixel(hit.uv)
+    const pixel={x:hit.uv.x*hud.canvasWidth,y:(1-hit.uv.y)*H}
     const id=hud.target(pixel.x,pixel.y)
     this.cursor.visible=true
     this.cursor.position.copy(hit.point).addScaledVector(direction,-.003)
@@ -231,8 +231,8 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   texture.colorSpace=T.SRGBColorSpace
   texture.generateMipmaps=false
   texture.minFilter=T.LinearFilter
-  const width=panelWidth
-  const panel=new T.Mesh(new T.PlaneGeometry(width,width*H/W),
+  const width=panelWidth*hud.canvasWidth/W
+  const panel=new T.Mesh(new T.PlaneGeometry(width,panelWidth*H/W),
     new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.FrontSide}))
   const sky=skyDome()
   panel.renderOrder=1
@@ -301,6 +301,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     renderer.dispose()
     s.exit=()=>{}
     s.wristExperiment=false
+    if(s.sprint?.invalidate())s.dirty()
     s.setXR(false)
     onEnd()
   }
@@ -323,6 +324,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
       fail('Error while '+stage+': '+detail)
     }
   }
+  if(s.sprint?.invalidate())s.dirty()
   s.setXR(true)
   s.exit=()=>{void session.end().catch(finish)}
   session.addEventListener('visibilitychange',suspend)
@@ -349,6 +351,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     const viewer=frame.getViewerPose(ref)
     if(!viewer || session.visibilityState==='hidden'){
       waitingAt('waiting for a visible viewer pose')
+      if(s.sprint?.invalidate())s.dirty()
       suspend()
       return
     }
@@ -364,6 +367,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     sky.position.copy(eye)
     panel.position.copy(eye)
     panel.quaternion.set(q.x,q.y,q.z,q.w)
+    panel.translateX(-(width-panelWidth)/2)
     panel.translateZ(-bindings.hudDistanceMetres)
     panel.updateMatrixWorld(true)
     s.tick(performance.now())

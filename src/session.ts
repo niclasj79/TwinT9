@@ -1,3 +1,4 @@
+import type { Sprint } from './sprint.ts'
 import { bindings, Composer, progress, sides } from './composer.ts'
 import type {Side} from './composer.ts'
 import type {HandMode} from './hand.ts'
@@ -10,6 +11,7 @@ export type Press = {side:Side, button:number, target?:string, revision?:number,
 export type Signal = 'key'|'click'|'erase'|'finish'
 export class Session {
   c = new Composer()
+  sprint?:Sprint
   mode: Record<Side,HandMode>={left:'typing',right:'typing'}
   hover:Record<Side,string>={left:'',right:''}
   last:Record<Side,string>={left:'',right:''}
@@ -67,6 +69,7 @@ export class Session {
     this.dirty()
   }
   tick(time:number){
+    if(this.sprint?.tick())this.dirty()
     for(const h of sides){
       const end=this.transition[h]
       if(!end)continue
@@ -91,13 +94,20 @@ export class Session {
   private routeDirect({side,button}:Press){
     if(!this.focus || this.guide || this.mode[side]!=='typing') return
     const action=bindings.typing.find(t=>t.button===button)?.[side]
-    if(!action) return
+    if(!action)return
+    if(action==='backspace' && this.sprint?.phase==='running' && this.sprint.mode==='forgiving')return
     this.message=''
     const before=this.step
-    if(action==='backspace') this.c.erase()
-    else if(action==='confirmSpace') {
-      if(!this.c.commit(true)) this.board='ABC'
-    } else this.c.add(action)
+    const write=()=>{
+      if(action==='backspace') this.c.erase()
+      else if(action==='confirmSpace'){if(!this.c.commit(true))return false}
+      else this.c.add(action)
+      return true
+    }
+    if(!(this.sprint?this.sprint.apply(this.c,write):write())){
+      if(!this.sprint && action==='confirmSpace')this.board='ABC'
+      return
+    }
     this.entered(side,side+button,before!==8&&this.step===8?'finish':action==='backspace'?'erase':'key')
   }
   // Pointer targets belong to the last presented frame. Attach the text revision
@@ -113,7 +123,9 @@ export class Session {
       used.add(id)
       if(!this.focus && !['open','exit'].includes(id)) continue
       const old=this.step
-      if(!(wrist?this.wristAction(side,id):this.action(id)))continue
+      const activate=()=>wrist?this.wristAction(side,id):this.action(id)
+      const edits=/^(char:|word:|spell:)/.test(id)
+      if(!(this.sprint&&edits?this.sprint.apply(this.c,activate):activate()))continue
       this.entered(side,id,old!==8&&this.step===8?'finish':'click')
       if(['close','open','exit','reset','guide'].includes(id)) break
     }
@@ -130,7 +142,15 @@ export class Session {
     if('åäö'.includes(char)){this.c.add(char);return true}
     return this.c.mark(char)
   }
+  private sprintControl(id:string){
+    const ctrl=id.slice(7)
+    if(!this.sprint || !['sv','en','start','retry','next','prev','forgiving','strict','stop'].includes(ctrl))return false
+    this.sprint.control(ctrl,this.c);this.board='ABC';this.focus=true;this.dirty();return true
+  }
   private action(id:string):boolean{
+    if(id.startsWith('sprint:'))return this.sprintControl(id)
+    if(this.sprint && (id==='language'||id==='reset'))return this.sprintControl('sprint:'+(id==='reset'?'stop':this.sprint.language==='sv'?'en':'sv'))
+
     const c=this.c
     this.message=''
     if(id==='exit'){this.exit();return true}
@@ -169,6 +189,7 @@ export class Session {
   // still be selected before any ray-only keyboard actions.
   desktop(id:string) {
     if(this.xr) return
+    if(id.startsWith('sprint:')){this.sprintControl(id);return}
     if(id.startsWith('hand:')){
       const h=id.slice(5) as Side
       this.setHand(h,this.mode[h]==='typing'?'pointing':'typing')

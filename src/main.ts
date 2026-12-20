@@ -1,3 +1,4 @@
+import { Sprint } from './sprint.ts'
 import './style.css'
 import { Hud,W,H } from './hud.ts'
 import { Session } from './session.ts'
@@ -8,6 +9,7 @@ import type { Signal } from './session.ts'
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const state=new Session()
 const wrist=new URLSearchParams(location.search).get('wrist')==='1'
+state.sprint=new Sprint(wrist?'wrists':'v5')
 const hud=new Hud(el<HTMLCanvasElement>('hud'),state)
 const targets=el('targets'), surface=el('surface'), entry=el<HTMLButtonElement>('enter')
 const guide=el<HTMLDialogElement>('guide'), issue=el<HTMLDialogElement>('issue')
@@ -46,7 +48,7 @@ function updateTargets(){
     button.type='button'
     button.dataset.action=t.id
     button.setAttribute('aria-label',t.label)
-    button.style.cssText='left:'+t.x/W*100+'%;top:'+t.y/H*100+'%;width:'+t.w/W*100+'%;height:'+t.h/H*100+'%'
+    button.style.cssText='left:'+t.x/hud.canvasWidth*100+'%;top:'+t.y/H*100+'%;width:'+t.w/hud.canvasWidth*100+'%;height:'+t.h/H*100+'%'
     return button
   })
   targets.replaceChildren(...buttons)
@@ -69,7 +71,7 @@ function screenLoop(){
 }
 const resize=()=>{
   hud.small=surface.clientWidth<540
-  hud.resize(Math.max(1.35,Math.min(2,surface.clientWidth/W*devicePixelRatio)))
+  hud.resize(Math.max(1.35,Math.min(2,surface.clientWidth/hud.canvasWidth*devicePixelRatio)))
   refresh()
 }
 new ResizeObserver(resize).observe(surface)
@@ -91,6 +93,7 @@ targets.addEventListener('click',e=>{
 })
 const short:Record<string,string>={w:'left7',a:'left5',s:'left8',d:'left6',' ':'left9',q:'hand:left',e:'hand:right',
   arrowup:'right7',arrowdown:'right8',arrowleft:'right5',arrowright:'right6',backspace:'right9',',':'char:,',å:'char:å',ä:'char:ä',ö:'char:ö'}
+document.addEventListener('visibilitychange',()=>{if(document.hidden && state.sprint?.invalidate())state.dirty()})
 window.addEventListener('keydown',e=>{
   if(guide.open||issue.open||state.xr||e.ctrlKey||e.altKey||e.metaKey)return
   const id=short[e.key.toLowerCase()]

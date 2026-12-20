@@ -40,6 +40,8 @@ export class Hud {
   }
   s:Session
   small=false
+  private offset=0
+  get canvasWidth(){return W+(this.s.sprint?380:0)}
   mouseOver=''
   constructor(canvas:HTMLCanvasElement, state:Session){
     this.panel=canvas
@@ -48,16 +50,16 @@ export class Hud {
     this.resize(1.7)
   }
   resize(ratio:number){
-    this.panel.width=Math.round(W*ratio)
+    this.panel.width=Math.round(this.canvasWidth*ratio)
     this.panel.height=Math.round(H*ratio)
-    this.g.setTransform(this.panel.width/W,0,0,this.panel.height/H,0,0)
+    this.g.setTransform(this.panel.width/this.canvasWidth,0,0,this.panel.height/H,0,0)
     this.s.dirty()
   }
   target(x:number,y:number):string {
     return this.hits.find(t=>t.ray && x>=t.x && x<=t.x+t.w && y>=t.y && y<=t.y+t.h)?.id??''
   }
   hit(id:string,label:string,x:number,y:number,w:number,h:number,ray=true){
-    this.hits.push({id,label,x,y,w,h,ray})
+    this.hits.push({id,label,x:x+this.offset,y,w,h,ray})
   }
   rect(x:number,y:number,w:number,h:number,r:number,fill:string|CanvasGradient,stroke:string|CanvasGradient='',line=1.5){
     const g=this.g
@@ -106,8 +108,9 @@ export class Hud {
     const s=this.s,step=s.step,g=this.g
     g.save()
     g.shadowColor='#030c22';g.shadowBlur=15
-    this.txt(step===8?'Hej, Åsa  ✓':step<0?'Free typing':'Type “Hej, Åsa”',500,42,this.small?58:47,paper,660,700)
+    this.txt(s.sprint?'TwinT9 · Sprint Keyboard':step===8?'Hej, Åsa  ✓':step<0?'Free typing':'Type “Hej, Åsa”',500,42,this.small?58:47,paper,660,700)
     g.restore()
+    if(s.sprint)return
     if(step>=0 && step<8) {
       lesson.forEach(([hand,button,char],i)=>{
         const x=500+(i-3.5)*93, color=hand==='pointer'?paper:colors[hand]
@@ -183,7 +186,7 @@ export class Hud {
     const s=this.s,isLeft=hand==='left',x=isLeft?266:734, color=colors[hand],mode=s.mode[hand]
     const typing=mode==='typing', pointing=mode==='pointing', title=isLeft?'Left hand':'Right hand'
     const c=s.c
-    const step=lesson[s.step]
+    const step=this.s.sprint?undefined:lesson[s.step]
     const hotHand=step && (step[0]==='pointer' ? !s.pointer : step[0]===hand && !typing)
     if(!s.xr)this.hit('hand:'+hand,title+' · '+modes[mode]+'. Switch to '+(pointing?'typing':'pointing'),x-199,374,398,62,false)
     const high=this.highlight('hand:'+hand)
@@ -222,7 +225,7 @@ export class Hud {
     const s=this.s, g=this.g, on=!!s.pointer
     this.rect(43,760,914,1,0,'#95b1cc4d')
     const {modes,quickCharacters}=bindings.pointing
-    const step=lesson[s.step]
+    const step=this.s.sprint?undefined:lesson[s.step]
     if(this.wristExperiment && s.xr){
       const ids=s.wristTargets('right'), width=914/Math.max(1,ids.length)
       this.txt('RIGHT WRIST',124,759,18,colors.right,660,165)
@@ -261,6 +264,9 @@ export class Hud {
   hint(){
     const s=this.s, step=s.step, key=lesson[step]
     if(s.message) return ''
+    if(s.sprint?.phase==='countdown')return 'Get ready…'
+    if(s.sprint?.phase==='result')return 'Run complete. Choose Retry or Next on the left.'
+    if(s.sprint?.phase==='running')return this.wristExperiment && s.xr?'Left roll picks words · Right roll picks symbols':'Choose punctuation in the ?!# row.'
     if(s.xr){
       const a=s.mode.left,b=s.mode.right
       if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
@@ -287,10 +293,68 @@ export class Hud {
     if(s.xr)return 'Tap the left index side for Space. Tap the right for Delete.'
     return s.pointer?'Select a suggestion or a symbol. Switch back to resume typing.':'Switch either hand to Pointing for suggestions and symbols.'
   }
+  sprintBox(){
+    const p=this.s.sprint!
+    const done=p.phase==='result', running=p.phase==='running' || p.phase==='countdown'
+    this.glass(13,161,352,720)
+    this.txt('TWIN T9  /  CHALLENGES',189,206,18,mint,700,315)
+    this.txt('Sentence Sprint',189,253,34,paper,720,315)
+    this.txt(p.label+' · '+(p.layout==='wrists'?'Wrists':'v5'),189,296,22,soft,600,315)
+    const words=p.target.split(' ')
+    let lines:string[]=['']
+    const g=this.g
+    g.font='650 32px '+typeface
+    for(const word of words){
+      const last=lines.at(-1)!
+      const next=last?last+' '+word:word
+      if(last && g.measureText(next).width>302)lines.push(word)
+      else lines[lines.length-1]=next
+    }
+    const progress=p.progress(this.s.c)
+    let chars=0
+    lines.forEach((line,i)=>{
+      const x=38,y=351+i*39
+      this.txt(line,x,y,32,paper,650,302,'left')
+      const prefix=line.slice(0,Math.max(0,progress-chars))
+      if(running && prefix)this.txt(prefix,x,y,32,mint,650,302,'left')
+      if(running && progress>=chars && progress<chars+line.length){
+        const advance=Math.min(292,g.measureText(prefix).width)
+        const width=Math.min(300-advance,Math.max(6,g.measureText(line[prefix.length]??' ').width))
+        this.rect(x+advance,y+19,width,3,1,mint)
+      }
+      chars+=line.length+1
+    })
+    this.rect(38,527,301,6,3,'#c0d3fd22')
+    if(progress)this.rect(38,527,301*progress/p.target.length,6,3,mint)
+    const clock=p.phase==='countdown'?String(p.count):p.phase==='ready'?'Ready?':p.time
+    this.txt(clock,189,599,60,done?mint:paper,750,303)
+    this.txt(done?(p.record?'PERSONAL BEST':'SENTENCE COMPLETE'):p.best!==null?'Best '+(p.best/1000).toFixed(2)+' s':p.phase==='running'?'TIMER RUNNING':'',189,648,19,soft,650,306)
+    if(running){
+      this.pill('sprint:stop','Stop',38,755,302,70,false,'Stop this run')
+    }else if(done){
+      this.pill('sprint:retry','Retry',38,721,144,74,true)
+      this.pill('sprint:next','Next',195,721,144,74)
+    }else{
+      this.pill('sprint:sv','Svenska',38,671,144,49,p.language==='sv')
+      this.pill('sprint:en','English',195,671,144,49,p.language==='en')
+      this.pill('sprint:forgiving','Forgiving',38,727,144,49,p.mode==='forgiving')
+      this.pill('sprint:strict','Strict',195,727,144,49,p.mode==='strict')
+      this.pill('sprint:prev','‹',38,790,56,59,false,'Previous sentence')
+      this.pill('sprint:start','Start',105,790,165,59,true)
+      this.pill('sprint:next','›',281,790,58,59,false,'Next sentence')
+    }
+  }
   draw(){
-    const g=this.g,s=this.s
-    g.clearRect(0,0,W,H)
+    const g=this.g
+    g.clearRect(0,0,this.canvasWidth,H)
     this.hits=[]
+    if(this.s.sprint)this.sprintBox()
+    this.offset=this.canvasWidth-W
+    g.save();g.translate(this.offset,0)
+    try{this.drawKeyboard()}finally{g.restore();this.offset=0}
+  }
+  private drawKeyboard(){
+    const s=this.s
     if(s.guide){
       this.glass(30,90,940,730)
       this.txt('How to type',500,164,50,paper,700)

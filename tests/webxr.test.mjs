@@ -1,3 +1,4 @@
+import {Sprint} from '../src/sprint.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -17,17 +18,21 @@ globalThis.Path2D??=Path2D
 // animates the thumb, updates real hand spaces, and drives the gamepad edges.
 // The production panel, hit map, hand classification and raycaster are used.
 // This test makes no claims about GPU rendering or real user motion.
-function setup(hz=90,wrist=false){
+function setup(hz=90,wrist=false,sprint=false){
   const scene=new T.Scene(),eye=new T.Vector3(),space=new GlobalSpace()
   const session=new EventTarget()
   session[P_SESSION]={frameTrackedAnchors:new Set()}
   const state=new Session()
+  if(sprint)state.sprint=new Sprint(wrist?'wrists':'v5',()=>sprintNow)
+  let sprintNow=0
   state.setXR(true)
   state.wristExperiment=wrist
   const hud=new Hud(createCanvas(1,1),state)
   hud.resize(.65)
   hud.wristExperiment=wrist
-  const panel=new T.Mesh(new T.PlaneGeometry(panelWidth,panelWidth*H/W))
+  const width=panelWidth*hud.canvasWidth/W
+  const panel=new T.Mesh(new T.PlaneGeometry(width,panelWidth*H/W))
+  panel.position.x=-(width-panelWidth)/2
   panel.position.z=-.9
   panel.updateMatrixWorld()
   const tracked={},hands={}
@@ -60,7 +65,7 @@ function setup(hz=90,wrist=false){
     hands[side].poseId='open'
     // Aim upward from below eye level as a wearer would. Do not lift
     // an unrotated wrist above the viewer to reach the top of the HUD.
-    const dest=new T.Vector3((x-W/2)*panelWidth/W,(H/2-y)*panelWidth/W,-.9)
+    const dest=new T.Vector3(panel.position.x+(x-hud.canvasWidth/2)*panelWidth/W,(H/2-y)*panelWidth/W,-.9)
     const source=new T.Vector3(side==='left'?-.155:.155,-.255,z)
     const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,-1),dest.sub(source).normalize())
     hands[side].position.set(...source.toArray())
@@ -94,7 +99,7 @@ function setup(hz=90,wrist=false){
     frame(3)
   }
   type('left');type('right')
-  return {state,frame,hud,hands,tracked,point,pinch,type,gesture}
+  return {state,frame,hud,hands,tracked,point,pinch,type,gesture,advance:d=>{sprintNow+=d;state.tick(sprintNow);frame()}}
 }
 
 for(const [side,hz] of [['left',72],['right',90]]){
@@ -253,4 +258,19 @@ test('IWER aim once at 123, return to rest, and enter digits without a ray',()=>
   s.pinch('right')
   assert.equal(s.state.c.text,'56')
   assert.equal(s.state.board,'123')
+})
+
+test('IWER can start Sprint on the left panel, then type into the standard pad',()=>{
+  const {state,point,pinch,advance,gesture,type}=setup(90,false,true)
+  point('right',185,815)
+  assert.equal(state.hover.right,'sprint:start')
+  pinch('right')
+  assert.equal(state.sprint.phase,'countdown')
+  type('right')
+  gesture('right','swipe-left')
+  assert.equal(state.c.display,'')
+  advance(3000)
+  gesture('right','swipe-left')
+  assert.equal(state.c.groups[0],'TUV')
+  assert.equal(state.sprint.progress(state.c),1)
 })
