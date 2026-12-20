@@ -4,8 +4,9 @@ import type {HandMode} from './hand.ts'
 
 export const colors={left:'#72f7d8',right:'#c1acff'}
 export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
+export const wristChars=['.',',','?','!','”','-','_','/','(',')','å','ä','ö']
 export type Board = 'ABC'|keyof typeof trays
-export type Press = {side:Side, button:number, target?:string, revision?:number}
+export type Press = {side:Side, button:number, target?:string, revision?:number, wrist?:boolean, board?:string}
 export type Signal = 'key'|'click'|'erase'|'finish'
 export class Session {
   c = new Composer()
@@ -19,6 +20,7 @@ export class Session {
   board: Board='ABC'
   focus=true
   xr=false
+  wristExperiment=false
   guide=false
   diagnostics=false
   sound=true
@@ -38,7 +40,7 @@ export class Session {
     this.transition[side]=this.xr ? performance.now()+90 : 0
     if(!this.xr)this.strength[side]=mode==='typing'?1:.38
     this.hover[side]=''
-    if(!this.pointer) this.board='ABC'
+    if(!this.pointer && !(this.wristExperiment && this.board==='123'))this.board='ABC'
     this.message=''
     this.dirty()
   }
@@ -104,16 +106,29 @@ export class Session {
     const ordered=sides.flatMap(h=>presses.filter(p=>p.side===h))
     for(const p of ordered) if(p.button!==0) this.routeDirect(p)
     const used=new Set<string>()
-    for(const {side,button,target:id,revision} of ordered) {
-      if(button!==0 || !id || this.mode[side]!=='pointing' || used.has(id)) continue
+    for(const {side,button,target:id,revision,wrist,board} of ordered) {
+      if(wrist && (!this.wristExperiment || revision!==this.c.revision || board!==this.board || !this.focus || this.guide || ['lost','unsupported'].includes(this.mode[side])))continue
+      if(button!==0 || !id || (!wrist && this.mode[side]!=='pointing') || used.has(id)) continue
       if((id.startsWith('word:')||id.startsWith('spell:'))&&revision!==this.c.revision) continue
       used.add(id)
       if(!this.focus && !['open','exit'].includes(id)) continue
       const old=this.step
-      if(!this.action(id)) continue
+      if(!(wrist?this.wristAction(side,id):this.action(id)))continue
       this.entered(side,id,old!==8&&this.step===8?'finish':'click')
       if(['close','open','exit','reset','guide'].includes(id)) break
     }
+  }
+  wristTargets(side:Side):string[]{
+    if(!this.focus || this.guide)return []
+    if(side==='left')return this.board==='ABC' && !this.c.spelling?this.c.matches.map(w=>'word:'+w):[]
+    return (this.board==='123'?trays['123']:wristChars).map(c=>'char:'+c)
+  }
+  private wristAction(side:Side,id:string){
+    if(!this.wristTargets(side).includes(id))return false
+    if(side==='left')return this.action(id)
+    const char=id.slice(5)
+    if('åäö'.includes(char)){this.c.add(char);return true}
+    return this.c.mark(char)
   }
   private action(id:string):boolean{
     const c=this.c
@@ -136,6 +151,7 @@ export class Session {
     if(id.startsWith('spell:')) {c.resolve(id.slice(6));return true}
     if(id.startsWith('word:')) return c.commit(true,id.slice(5))
     if(id.startsWith('char:')){
+      if(this.wristExperiment && this.wristTargets('right').includes(id))return this.wristAction('right',id)
       const char=id.slice(5)
       if(bindings.pointing.quickCharacters.includes(char) && char!==',') {
         c.add(char)

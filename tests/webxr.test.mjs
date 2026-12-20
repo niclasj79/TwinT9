@@ -23,6 +23,7 @@ function setup(hz=90,wrist=false){
   session[P_SESSION]={frameTrackedAnchors:new Set()}
   const state=new Session()
   state.setXR(true)
+  state.wristExperiment=wrist
   const hud=new Hud(createCanvas(1,1),state)
   hud.resize(.65)
   hud.wristExperiment=wrist
@@ -55,12 +56,12 @@ function setup(hz=90,wrist=false){
       redraw()
     }
   }
-  function point(side,x=549,y=821){
+  function point(side,x=549,y=821,z=-.38){
     hands[side].poseId='open'
     // Aim upward from below eye level as a wearer would. Do not lift
     // an unrotated wrist above the viewer to reach the top of the HUD.
     const dest=new T.Vector3((x-W/2)*panelWidth/W,(H/2-y)*panelWidth/W,-.9)
-    const source=new T.Vector3(side==='left'?-.155:.155,-.255,-.38)
+    const source=new T.Vector3(side==='left'?-.155:.155,-.255,z)
     const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,-1),dest.sub(source).normalize())
     hands[side].position.set(...source.toArray())
     hands[side].quaternion.set(...q.toArray())
@@ -198,35 +199,58 @@ test('IWER • moving a held pinch from comma to Å cannot type a second charact
   assert.equal(s.c.display,', åäö')
 })
 
-for(const [side,hz] of [['left',72],['right',90]]){
-  test('IWER '+hz+' Hz • wrist selects comma and Å without a ray until arm translation • '+side,()=>{
-    const {state:s,tracked,hands,frame,gesture,point,pinch}=setup(hz,true)
-    gesture('left','swipe-left')
-    gesture('right','swipe-forward')
-    gesture('left','swipe-right')
-    point(side)
-    assert.equal(s.hover[side],'char:,')
-    assert.equal(tracked[side].ray.visible,false)
-    pinch(side)
-    assert.equal(s.c.text,'Hej, ')
-    const {axis,position}=wristPose(tracked[side].joints)
-    const rotation=new T.Quaternion().setFromAxisAngle(new T.Vector3(axis.x,axis.y,axis.z),(side==='left'?-1:1)*14*Math.PI/180)
-    const hand=hands[side]
-    const q=new T.Quaternion(hand.quaternion.x,hand.quaternion.y,hand.quaternion.z,hand.quaternion.w).premultiply(rotation)
-    hand.quaternion.set(...q.toArray())
-    frame()
-    const {position:p}=wristPose(tracked[side].joints)
-    hand.position.set(hand.position.x+position.x-p.x,hand.position.y+position.y-p.y,hand.position.z+position.z-p.z)
-    frame(12)
-    assert.equal(s.hover[side],'char:å')
-    assert.equal(tracked[side].ray.visible,false)
-    assert.deepEqual(s.c.tokens,[])
-    pinch(side)
-    assert.deepEqual(s.c.tokens,['å'])
-    hand.position.set(hand.position.x+.1,hand.position.y,hand.position.z)
-    frame(14)
-    assert.equal(tracked[side].wrist.choice.kind,'ray')
-    assert.equal(tracked[side].ray.visible,true)
-    assert.equal(s.mode[side==='left'?'right':'left'],'typing')
+
+function rollHand({tracked,hands,frame},side,degrees){
+  const {axis,position}=wristPose(tracked[side].joints)
+  const hand=hands[side]
+  const rotation=new T.Quaternion().setFromAxisAngle(new T.Vector3(axis.x,axis.y,axis.z),(side==='left'?-1:1)*degrees*Math.PI/180)
+  const q=new T.Quaternion(hand.quaternion.x,hand.quaternion.y,hand.quaternion.z,hand.quaternion.w).premultiply(rotation)
+  hand.quaternion.set(...q.toArray())
+  frame()
+  const {position:p}=wristPose(tracked[side].joints)
+  hand.position.set(hand.position.x+position.x-p.x,hand.position.y+position.y-p.y,hand.position.z+position.z-p.z)
+  frame(10)
+}
+for(const hz of [72,90]){
+  test('IWER '+hz+' Hz • left wrist chooses a non-first word from typing posture',()=>{
+    const s=setup(hz,true)
+    s.gesture('left','swipe-left');s.gesture('right','swipe-forward');s.gesture('left','swipe-right')
+    const {state,tracked,pinch}=s
+    assert.deepEqual(state.c.matches.slice(0,2),['Hej','Hel'])
+    assert.equal(state.hover.left,'word:Hej')
+    rollHand(s,'left',16)
+    assert.equal(state.hover.left,'word:Hel')
+    assert.equal(tracked.left.ray.visible,false)
+    pinch('left')
+    assert.equal(state.c.text,'Hel ')
   })
 }
+test('IWER right wrist locks Å through pinch, commits once, and hides the ray at rest',()=>{
+  const s=setup(90,true)
+  rollHand(s,'right',33)
+  assert.equal(s.state.hover.right,'char:å')
+  s.hands.right.updatePinchValue(1);s.frame(4)
+  assert.deepEqual(s.state.c.tokens,['å'])
+  rollHand(s,'right',-28)
+  s.frame(20)
+  assert.deepEqual(s.state.c.tokens,['å'])
+  assert.equal(s.tracked.right.ray.visible,false)
+  s.hands.right.updatePinchValue(0);s.frame(8)
+})
+test('IWER aim once at 123, return to rest, and enter digits without a ray',()=>{
+  const s=setup(90,true)
+  s.point('left',500,760,-.54)
+  assert.equal(s.tracked.left.ray.visible,true)
+  assert.equal(s.state.hover.left,'mode:123')
+  s.pinch('left')
+  assert.equal(s.state.board,'123')
+  s.type('left')
+  assert.equal(s.state.board,'123')
+  assert.equal(s.state.hover.right,'char:5')
+  assert.equal(s.tracked.right.ray.visible,false)
+  s.pinch('right')
+  rollHand(s,'right',8)
+  s.pinch('right')
+  assert.equal(s.state.c.text,'56')
+  assert.equal(s.state.board,'123')
+})

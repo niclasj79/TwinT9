@@ -2,6 +2,10 @@
 
 [Open the public practice page](https://twint9.niclasj.chatgpt.site/) in **Quest Browser**, enable hand tracking and choose **Enter VR**. Allow hand access and set the controllers down. TwinT9 is a standalone WebXR keyboard built with Three.js. It runs inside this page and keeps the text and hand data local.
 
+## Two-wrist experiment
+
+Open [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1). Roll the left wrist to choose among the top three visible word predictions, or use the normal thumb tap to accept the first. Roll the right wrist across the lower row: `.,?!”-_/()åäö`. Pinch once to select. Both hands can select from their resting typing posture, with the preview held steady through a pinch. A deliberate forward reach reveals the ray. Aim at **123** once for a persistent right-wrist 1–0 row; select **ABC** to return. The default v5 and dictionary are unchanged.
+
 ## Try “Hej, Åsa”
 
 Leave **SV** selected. Loosely curl both hands until each pad reads **Typing**. Swipe along the side of your index finger and lift your thumb after each movement. ↑ means forward and ↓ means backward. The preview can change until the whole word is entered.

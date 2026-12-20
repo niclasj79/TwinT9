@@ -7,7 +7,8 @@ import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
 import { firstFrameGuard } from './xr-startup.ts'
 import { makeBaseLayerPresenter } from './xr-layer.ts'
-import { WristNavigator, wristPose } from './wrist.ts'
+import type { WristTarget } from './wrist.ts'
+import { WristNavigator, WristPinch, wristPose } from './wrist.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -46,6 +47,9 @@ export class TrackedHand {
   joints:Joints={}
   samplePoints=Array.from({length:25},()=>new T.Vector3())
   wrist?:WristNavigator
+  wristPinch=new WristPinch()
+  wristCommit?:WristTarget
+  rawButtons=0
   private pinchHeld=false
   private priorTarget=''
   private rayReady=false
@@ -113,10 +117,16 @@ export class TrackedHand {
     const details=(src.profiles[0]||'unknown')+' · '+(src.gamepad?.buttons.length??0)+' buttons'
     if(s.info[hand]!==details){s.info[hand]=details;s.dirty()}
     if(button!==null){s.last[hand]=numberKeys[button]+' ('+button+')';s.dirty()}
+    this.rawButtons=pressed
+    this.wristCommit=undefined
     if(this.wrist){
       this.pinchHeld=!!(pressed&1)
-      if(this.gate.mode!=='pointing')this.resetWrist()
-      else this.wrist.sample(wristPose(this.joints),src,this.pinchHeld,now)
+      if(!pose || !isQuestHand(src))this.resetWrist()
+      else{
+        const count=this.side==='left'?Math.max(1,s.wristTargets('left').length):s.board==='123'?10:13
+        if(!this.pinchHeld)this.wrist.configure(count,this.side==='left'?0:Math.floor((count-1)/2),this.side==='left'?14:8)
+        this.wrist.sample(wristPose(this.joints),src,this.pinchHeld,now)
+      }
     }
     const useRay=!this.wrist || this.wrist.choice?.kind==='ray'
     if(this.wrist && this.pinchHeld && this.rayReady && useRay){
@@ -132,6 +142,9 @@ export class TrackedHand {
   }
   resetWrist(){
     this.wrist?.reset()
+    this.wristPinch.reset()
+    this.wristCommit=undefined
+    this.rawButtons=0
     this.pinchHeld=false
     this.priorTarget=''
     this.rayReady=false
@@ -139,11 +152,23 @@ export class TrackedHand {
   aim(panel:T.Mesh,hud:Hud){
     if(!this.wrist)return this.rayAim(panel,hud)
     const choice=this.wrist.choice
-    const actual=choice?.kind==='wrist'?hud.wristTarget(choice.slot):this.rayAim(panel,hud)
-    if(this.pinchHeld)return this.priorTarget
-    this.priorTarget=actual
-    return actual
+    const s=hud.s
+    if(choice?.kind!=='wrist'){
+      this.wristPinch.reset()
+      const current=this.rayAim(panel,hud)
+      if(this.pinchHeld)return this.ray.visible?this.priorTarget:''
+      this.priorTarget=current
+      return current
+    }
+    const id=s.wristTargets(this.side)[choice.slot]??''
+    const stable=this.gate.mode==='typing'||this.gate.mode==='pointing'
+    const target=id && stable?{id,revision:s.c.revision,board:s.board}:undefined
+    this.wristCommit=this.wristPinch.update(this.rawButtons,target)
+    this.priorTarget=''
+    if(this.pinchHeld)return this.wristPinch.locked?.id??''
+    return target?.id??''
   }
+
   private rayAim(panel:T.Mesh,hud:Hud){
     if(!this.ray.visible)return ''
     const {origin,direction}=this.caster.ray
@@ -182,7 +207,11 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
     const target=hand.aim(panel,hud)
     s.setHover(side,target)
     const click=presses.find(p=>p.side===side&&p.button===0)
-    if(click)click.target=target
+    if(hand.wristCommit){
+      if(click)presses.splice(presses.indexOf(click),1)
+      const p=hand.wristCommit
+      presses.push({side,button:0,target:p.id,revision:p.revision,wrist:true,board:p.board})
+    }else if(click && hand.wrist?.choice?.kind!=='wrist')click.target=target
   }
   if(presses.length)s.route(presses)
 }
@@ -197,6 +226,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   const hud=new Hud(document.createElement('canvas'),s)
   hud.resize(1.45)
   hud.wristExperiment=wrist
+  s.wristExperiment=wrist
   const texture=new T.CanvasTexture(hud.panel)
   texture.colorSpace=T.SRGBColorSpace
   texture.generateMipmaps=false
@@ -270,6 +300,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     })
     renderer.dispose()
     s.exit=()=>{}
+    s.wristExperiment=false
     s.setXR(false)
     onEnd()
   }

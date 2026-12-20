@@ -161,3 +161,19 @@ test('the three pointer keys insert exact letters in both languages and erase in
     assert.equal(s.c.text,'Åäö ')
   }
 })
+
+test('wrist commits are isolated from default, stale text, and changed rows',()=>{
+  const s=new Session()
+  s.c.add('4');s.c.add('3');s.c.add('5')
+  const p={side:'left',button:0,target:'word:Hel',revision:s.c.revision,board:'ABC',wrist:true}
+  s.route([p]);assert.equal(s.c.text,'')
+  s.wristExperiment=true
+  s.c.add('3')
+  s.route([p]);assert.equal(s.c.text,'')
+  s.c.clear();s.board='123'
+  s.route([{side:'right',button:0,target:'char:å',revision:s.c.revision,board:'ABC',wrist:true}])
+  assert.equal(s.c.display,'')
+  s.route([{side:'right',button:0,target:'char:0',revision:s.c.revision,board:'123',wrist:true}])
+  assert.equal(s.c.text,'0')
+  assert.equal(s.board,'123')
+})

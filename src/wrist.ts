@@ -37,10 +37,17 @@ export class WristNavigator{
   private candidateSince:number|undefined
   choice:WristChoice|null=null
   private side:Side
+  private count=SLOTS
+  private center=CENTER
+  private step=STEP_DEG
   constructor(side:Side){this.side=side}
+  configure(count:number,center:number,step:number){
+    if(this.count===count && this.center===center && this.step===step)return
+    this.count=count;this.center=center;this.step=step;this.slot=center
+  }
   reset(){
     this.neutral=this.source=undefined
-    this.slot=CENTER
+    this.slot=this.center
     this.ray=false
     this.candidateSince=undefined
     this.choice=null
@@ -65,9 +72,26 @@ export class WristNavigator{
     if(this.ray)return this.choice={kind:'ray'}
     const angle=roll(base,pose,this.side)
     if(angle!==null){
-      while(this.slot<SLOTS-1 && angle>(this.slot-CENTER+.5)*STEP_DEG+HYSTERESIS_DEG)this.slot++
-      while(this.slot>0 && angle<(this.slot-CENTER-.5)*STEP_DEG-HYSTERESIS_DEG)this.slot--
+      while(this.slot<this.count-1 && angle>(this.slot-this.center+.5)*this.step+HYSTERESIS_DEG)this.slot++
+      while(this.slot>0 && angle<(this.slot-this.center-.5)*this.step-HYSTERESIS_DEG)this.slot--
     }
     return this.choice={kind:'wrist',slot:this.slot}
+  }
+}
+
+export type WristTarget={id:string,revision:number,board:string}
+/** Lock the last shown target on a fresh isolated pinch; rearm only on release. */
+export class WristPinch{
+  private armed=false
+  private target?:WristTarget
+  locked?:WristTarget
+  reset(){this.armed=false;this.target=this.locked=undefined}
+  update(mask:number,target?:WristTarget):WristTarget|undefined{
+    if(mask===0){this.armed=!!target;this.target=target;this.locked=undefined;return}
+    if(mask!==1){this.reset();return}
+    if(!this.armed)return
+    this.armed=false
+    this.locked=this.target
+    return this.locked
   }
 }

@@ -38,9 +38,6 @@ export class Hud {
     this.wristModes[side]=mode
     this.s.dirty()
   }
-  wristTarget(slot:number){
-    return this.hits.filter(t=>t.y===786 && t.ray)[slot]?.id??''
-  }
   s:Session
   small=false
   mouseOver=''
@@ -226,6 +223,23 @@ export class Hud {
     this.rect(43,760,914,1,0,'#95b1cc4d')
     const {modes,quickCharacters}=bindings.pointing
     const step=lesson[s.step]
+    if(this.wristExperiment && s.xr){
+      const ids=s.wristTargets('right'), width=914/Math.max(1,ids.length)
+      this.txt('RIGHT WRIST',124,759,18,colors.right,660,165)
+      for(const [i,mode] of modes.entries()){
+        const x=327+i*119, key='mode:'+mode
+        this.hit(key,'Input mode '+mode,x,738,108,43,on)
+        this.rect(x,738,108,43,12,this.highlight(key)?'#759cee60':s.board===mode?'#6a8cc050':'#c0d3fd12','#c0d3fd55')
+        this.txt(mode,x+54,760,22,paper,630,92)
+      }
+      ids.forEach((key,i)=>{
+        const x=43+i*width, label=key.slice(5).toUpperCase(), highlight=this.highlight(key)
+        this.hit(key,'Insert '+label,x,786,width-5,70,on)
+        this.rect(x,786,width-5,70,12,highlight?highlight+'55':'#c0d3fd12',highlight||'#c0d3fd55',highlight?3:1.5)
+        this.txt(label,x+(width-5)/2,822,35,paper,650,width-13)
+      })
+      return
+    }
     for(const [i,t] of [...modes,...quickCharacters].entries()){
       const mode=i<modes.length
       const x=mode?43+i*140:495+(i-modes.length)*118
@@ -252,7 +266,7 @@ export class Hud {
       if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
       if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
     }
-    if(s.xr&&this.wristExperiment&&s.pointer)return 'Roll and pinch the bottom row. Move your arm forward to aim.'
+    if(s.xr&&this.wristExperiment)return 'Left roll: words. Right roll: symbols or digits. Pinch to pick; reach forward to aim.'
     if(step===8)return 'Keep typing to try your own words.'
     if(!s.focus)return 'Point at the text field and pinch to reopen.'
     if(s.c.spelling)return s.pointer?'Choose a letter to lock it in place.':'Start pointing to choose an exact letter.'
