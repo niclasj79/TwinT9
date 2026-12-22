@@ -19,7 +19,7 @@ globalThis.Path2D??=Path2D
 // The production panel, hit map, hand classification and raycaster are used.
 // This test makes no claims about GPU rendering or real user motion.
 function setup(hz=90,wrist=false,sprint=false){
-  const scene=new T.Scene(),eye=new T.Vector3(),space=new GlobalSpace()
+  const scene=new T.Scene(),eye=new T.Vector3(),head=new T.Quaternion(),space=new GlobalSpace()
   const session=new EventTarget()
   session[P_SESSION]={frameTrackedAnchors:new Set()}
   const state=new Session()
@@ -57,7 +57,7 @@ function setup(hz=90,wrist=false,sprint=false){
         if(hand.connected)inputs.push(hand.inputSource)
       }
       if(frameId%2===0)inputs.reverse()
-      readHands(f,inputs,space,eye,now,tracked,hud,panel,redraw)
+      readHands(f,inputs,space,eye,now,tracked,hud,panel,redraw,head)
       redraw()
     }
   }
@@ -99,7 +99,9 @@ function setup(hz=90,wrist=false,sprint=false){
     frame(3)
   }
   type('left');type('right')
-  return {state,frame,hud,hands,tracked,point,pinch,type,gesture,advance:d=>{sprintNow+=d;state.tick(sprintNow);frame()}}
+  // Wrist control takes its neutral from hands that have rested for a moment.
+  if(wrist)frame(Math.ceil(hz*.3))
+  return {head,state,frame,hud,hands,tracked,point,pinch,type,gesture,advance:d=>{sprintNow+=d;state.tick(sprintNow);frame()}}
 }
 
 for(const [side,hz] of [['left',72],['right',90]]){
@@ -264,4 +266,22 @@ test('IWER can start Sprint on the left panel, then type into the standard pad',
   gesture('right','swipe-backward')
   assert.equal(state.c.groups[0],'TUVW')
   assert.equal(state.sprint.progress(state.c),1)
+})
+test('IWER: turning the whole body keeps wrist control and its first symbol',()=>{
+  const s=setup(90,true), up=new T.Vector3(0,1,0), hands=Object.values(s.hands)
+  const step=new T.Quaternion().setFromAxisAngle(up,Math.PI/180)
+  for(let i=0;i<45;i++){
+    s.head.premultiply(step)
+    for(const hand of hands){
+      hand.position.set(...new T.Vector3(hand.position.x,hand.position.y,hand.position.z).applyQuaternion(step).toArray())
+      const q=hand.quaternion
+      hand.quaternion.set(...new T.Quaternion(q.x,q.y,q.z,q.w).premultiply(step).toArray())
+    }
+    s.frame()
+    for(const side of ['left','right'])assert.deepEqual(s.tracked[side].wrist.choice,{kind:'wrist',slot:0},side+' at '+(i+1)+'°')
+  }
+  rollHand(s,'left',36)
+  assert.equal(s.state.hover.left,'char:ö')
+  s.pinch('left')
+  assert.deepEqual(s.state.c.tokens,['ö'])
 })

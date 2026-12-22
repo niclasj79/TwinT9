@@ -10,7 +10,8 @@ import { clearNativeStartup, makeBaseLayerPresenter } from './xr-layer.ts'
 import type { WristTarget } from './wrist.ts'
 import type { HandContour } from './hand-contour.ts'
 import { atlasUV, XRPanelRig } from './xr-panels.ts'
-import { WristNavigator, WristPinch, wristPose } from './wrist.ts'
+import { bodyFrame, WristNavigator, WristPinch, wristPose } from './wrist.ts'
+import type { BodyFrame } from './wrist.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -105,7 +106,7 @@ export class TrackedHand {
     this.dots.visible=this.bones.visible=!contourReady
     return true
   }
-  frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session){
+  frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session,body?:BodyFrame){
     this.hide()
     const hand=this.side
     if(!src || !this.capture(frame,src,space)){
@@ -132,7 +133,7 @@ export class TrackedHand {
         const count=Math.max(1,s.wristTargets(this.side).length)
         const step=this.side==='right'?7:s.board==='123'?4:3
         if(!this.pinchHeld)this.wrist.configure(count,step)
-        this.wrist.sample(wristPose(this.joints),src,this.pinchHeld,now)
+        this.wrist.sample(wristPose(this.joints),src,this.pinchHeld,now,body,this.gate.mode==='pointing')
       }
     }
     const useRay=!this.wrist || this.wrist.choice?.kind==='ray'
@@ -197,14 +198,14 @@ export class TrackedHand {
 
 export const panelWidth=.675
 export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRReferenceSpace,eye:T.Vector3,now:number,
-  hands:Record<Side,TrackedHand>,hud:Hud,panel:T.Mesh|XRPanelRig,redraw:()=>void){
-  const s=hud.s
+  hands:Record<Side,TrackedHand>,hud:Hud,panel:T.Mesh|XRPanelRig,redraw:()=>void,head?:T.Quaternion){
+  const s=hud.s, body=head&&bodyFrame(eye,head)
   const sources=Array.from(inputs).filter(i=>i.hand)
   const blocked=sources.some(i=>(readButtons(i.gamepad)&16)!==0)
   const presses:Press[]=[]
   for(const side of sides){
     const src=blocked?undefined:sources.find(i=>i.handedness===side)
-    const button=hands[side].frame(frame,src,ref,eye,now,s)
+    const button=hands[side].frame(frame,src,ref,eye,now,s,body)
     if(button!==null)presses.push({side,button,revision:s.c.revision,late:hands[side].gate.late})
   }
   for(const side of sides){
@@ -255,7 +256,11 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   scene.add(sky,panel)
   const rig=s.integrated?new XRPanelRig(scene,texture):undefined
   const viewRot=new T.Quaternion()
-  const resetAnchor=()=>rig?.resetAnchor()
+  // The headset moved its origin, so poses remembered in the room no longer apply.
+  const resetAnchor=()=>{
+    rig?.resetAnchor()
+    for(const h of sides)hands[h].resetWrist()
+  }
   const hands={left:new TrackedHand(scene,'left',wrist),right:new TrackedHand(scene,'right',wrist)}
   const eye=new T.Vector3()
   let painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false
@@ -415,7 +420,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     // Draw both eyes even while the permission overlay temporarily blurs input.
     if(firstPaint && session.visibilityState==='visible'){
       waitingAt('sampling hands')
-      readHands(frame,session.inputSources,ref,eye,now,hands,hud,rig&&hud.xrParts().length?rig:panel,()=>{redraw();layout()})
+      readHands(frame,session.inputSources,ref,eye,now,hands,hud,rig&&hud.xrParts().length?rig:panel,()=>{redraw();layout()},viewRot)
     }else suspend()
     if(ended||failed)return
     waitingAt('drawing the immersive frame')
