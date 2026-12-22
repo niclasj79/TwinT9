@@ -42,18 +42,30 @@ export function isQuestHand(s:XRInputSource) {
 
 const microMask=0b1111100000
 const menu=1<<4
+// Quest reports a swipe as the thumb lifts, which can spoil the measured curl for a
+// few frames. Accept it if this hand was settled in typing this recently. A pinch,
+// an overlap, a menu or lost tracking closes the window at once.
+export const SWIPE_GRACE_MS=120
+export type Drop=''|'tracking'|'menu'|'unsupported'|'overlap'|'changing'|'pointing'|'unarmed'
 export class HandGate {
   mode:HandMode='lost'
+  /** The swipe just returned arrived after the pose left typing. */
+  late=false
+  /** Why the last sample ignored a fresh swipe or tap. For the session log only. */
+  drop:Drop=''
+  private raw=0
   private previous=0
   private candidate:HandMode='lost'
   private stable:HandMode='lost'
   private since=0
   private armed=false
+  private typedAt=-Infinity
   private source?:object
 
   reset(mode:HandMode='lost') {
     this.mode=this.stable=this.candidate=mode
     this.armed=false
+    this.typedAt=-Infinity
     this.previous=0
     this.source=undefined
   }
@@ -67,11 +79,36 @@ export class HandGate {
       (p.index<1.65 || p.middle<1.59 || p.thumb<.88)) return 'typing'
     return 'changing'
   }
+  private lateSwipe(rising:number, mask:number, now:number, reason:Drop):number|null {
+    const swipe=rising&microMask
+    if(!swipe) return null
+    if((mask&1) || (rising&(rising-1))) {
+      this.typedAt=-Infinity
+      this.drop='overlap'
+      return null
+    }
+    if(now-this.typedAt>SWIPE_GRACE_MS) { this.drop=reason; return null }
+    this.late=true
+    return 31-Math.clz32(swipe)
+  }
   /** One edge per hand, per XR frame. Pinch 0 and tap 9 must never alias. */
   sample(s:HandSample|null, now:number):number|null {
-    if(!s || !s.pose || (s.pressed&menu)) { this.reset(); return null }
-    if(!s.supported) { this.reset('unsupported'); return null }
+    const fresh=!!s && !!(s.pressed & ~this.raw & microMask)
+    this.raw=s?.pressed??0
+    this.late=false
+    this.drop=''
+    if(!s || !s.pose || (s.pressed&menu)) {
+      if(fresh) this.drop=s!.pressed&menu?'menu':'tracking'
+      this.reset()
+      return null
+    }
+    if(!s.supported) {
+      if(fresh) this.drop='unsupported'
+      this.reset('unsupported')
+      return null
+    }
     if(this.source!==s.source){
+      if(fresh) this.drop='unarmed'
       this.reset()
       this.source=s.source
       this.previous=s.pressed
@@ -79,6 +116,7 @@ export class HandGate {
     const mask=s.pressed & (microMask|1)
     const rising=mask & ~this.previous
     this.previous=mask
+    if(mask&1) this.typedAt=-Infinity
     const next=this.intent(s.pose,!!(mask&1))
     if(next!==this.candidate) {
       this.candidate=next
@@ -87,17 +125,26 @@ export class HandGate {
     if(next==='changing' || (next!==this.stable && now-this.since<45)) {
       this.mode='changing'
       this.armed=false
-      return null
+      return this.lateSwipe(rising,mask,now,'changing')
     }
     if(this.stable!==next) this.armed=false
     this.stable=this.mode=next
-    if(!mask) { this.armed=true; return null }
-    if((mask&1) && (mask&microMask)) { this.armed=false; return null }
-    if(!this.armed || !rising) return null
-    if(rising & (rising-1)) { this.armed=false; return null }
-    const button=31-Math.clz32(rising)
-    if(next==='pointing' && button===0) { this.armed=false; return 0 }
-    if(next==='typing' && button>=5) return button
-    return null
+    if(!mask) {
+      this.armed=true
+      if(next==='typing') this.typedAt=now
+      return null
+    }
+    if((mask&1) && (mask&microMask)) {
+      this.armed=false
+      if(rising&microMask) this.drop='overlap'
+      return null
+    }
+    if(this.armed && rising && !(rising&(rising-1))) {
+      const button=31-Math.clz32(rising)
+      if(next==='pointing' && button===0) { this.armed=false; return 0 }
+      if(next==='typing' && button>=5) return button
+    }
+    if(rising&(rising-1)) this.armed=false
+    return this.lateSwipe(rising,mask,now,next==='pointing'?'pointing':'unarmed')
   }
 }

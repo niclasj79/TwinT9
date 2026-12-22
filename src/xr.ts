@@ -110,7 +110,7 @@ export class TrackedHand {
     const hand=this.side
     if(!src || !this.capture(frame,src,space)){
       this.resetWrist()
-      this.gate.reset()
+      this.gate.sample(src?{source:src,pose:null,pressed:readButtons(src.gamepad),supported:true}:null,now)
       s.setHand(hand,'lost')
       s.info[hand]=src?'No joint tracking':'No source'
       return null
@@ -205,7 +205,7 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
   for(const side of sides){
     const src=blocked?undefined:sources.find(i=>i.handedness===side)
     const button=hands[side].frame(frame,src,ref,eye,now,s)
-    if(button!==null)presses.push({side,button,revision:s.c.revision})
+    if(button!==null)presses.push({side,button,revision:s.c.revision,late:hands[side].gate.late})
   }
   for(const side of sides){
     const hand=hands[side]

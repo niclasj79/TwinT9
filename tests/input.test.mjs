@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Session } from '../src/session.ts'
-import { HandGate } from '../src/hand.ts'
+import { HandGate, SWIPE_GRACE_MS } from '../src/hand.ts'
 import { Composer } from '../src/composer.ts'
 
 const curl={facing:.1,index:1.41,middle:1,thumb:.43,ray:true}
@@ -27,6 +27,49 @@ test('debounce holds, cross-pose pinches and overlapping tap/pinch signals',()=>
   assert.equal(read(curl),null)
   read(curl)
   assert.equal(read(curl,1<<7),7)
+})
+
+// Quest reports a swipe as the thumb lifts, when the curl can briefly read as open.
+test('a swipe survives a short pose disturbance and is typed once',()=>{
+  const lifted={facing:.5,index:1.5,middle:1.2,thumb:.95,ray:true}
+  for(const hz of [72,90])for(const bad of [lifted,{...curl,index:.7},open])for(let frames=1;frames*1000/hz<SWIPE_GRACE_MS-1000/hz;frames++){
+    const gate=new HandGate(), source={}, got=[]
+    for(let f=0;f<60;f++){
+      const pose=f>30-frames&&f<=30?bad:curl
+      const button=gate.sample({source,pose,pressed:f>=30&&f<33?1<<7:0,supported:true},f*1000/hz)
+      if(button!==null)got.push([button,gate.late])
+    }
+    assert.deepEqual(got,[[7,true]],JSON.stringify({hz,bad,frames}))
+  }
+})
+
+test('the swipe window never outlives typing, a pinch, an overlap, a menu or lost tracking',()=>{
+  function run(steps){
+    const gate=new HandGate(), source={}
+    for(let t=0;t<=110;t+=11)gate.sample({source,pose:curl,pressed:0,supported:true},t)
+    let at=110, result
+    for(const [ms,pose,pressed] of steps)result=gate.sample({source,pose,pressed,supported:true},at+=ms)
+    return [result,gate.drop]
+  }
+  const swipe=1<<5, tap=1<<9
+  assert.deepEqual(run([[11,open,0],[SWIPE_GRACE_MS,open,swipe]]),[null,'pointing'])
+  assert.deepEqual(run([[11,open,1],[11,open,tap]]),[null,'changing'])
+  assert.deepEqual(run([[11,curl,1],[11,curl,tap]]),[null,'unarmed'])
+  assert.deepEqual(run([[11,open,swipe|1]]),[null,'overlap'])
+  assert.deepEqual(run([[11,open,swipe|tap],[11,open,tap],[11,open,tap|swipe]]),[null,'changing'])
+  assert.deepEqual(run([[11,curl,1<<4],[11,curl,swipe]]),[null,'unarmed'])
+  assert.deepEqual(run([[11,null,0],[11,curl,swipe]]),[null,'unarmed'])
+  assert.deepEqual(run([[11,null,swipe]]),[null,'tracking'])
+})
+
+test('the session types a late swipe and reports only refused ones',()=>{
+  const s=new Session(), refused=[]
+  s.onRefuse=side=>refused.push(side)
+  s.setHand('left','changing')
+  s.route([{side:'left',button:5}])
+  assert.deepEqual([s.c.tokens,refused],[[],['left']])
+  s.route([{side:'left',button:5,late:true}])
+  assert.deepEqual([s.c.tokens.length,refused],[1,['left']])
 })
 
 test('hand ray alone does not imply pointing or enable clicks',()=>{

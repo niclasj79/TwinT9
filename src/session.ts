@@ -7,7 +7,8 @@ export const colors={left:'#72f7d8',right:'#c1acff'}
 export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
 export const wristChars=['.',',','?','!','”','-','_','/','(',')','å','ä','ö']
 export type Board = 'ABC'|keyof typeof trays
-export type Press = {side:Side, button:number, target?:string, revision?:number, wrist?:boolean, board?:string}
+/** `late` marks a swipe the hand gate accepted just after the pose left typing. */
+export type Press = {side:Side, button:number, target?:string, revision?:number, wrist?:boolean, board?:string, late?:boolean}
 export type Signal = 'key'|'click'|'erase'|'finish'
 export class Session {
   c = new Composer()
@@ -34,6 +35,8 @@ export class Session {
   changes=0
   info: Record<Side,string>={left:'',right:''}
   onSignal: (event:Signal)=>void=()=>{}
+  /** A recognized swipe or tap that the text rules refused. */
+  onRefuse: (side:Side)=>void=()=>{}
   exit: ()=>void=()=>{}
   dirty(){this.changes++}
   get pointer():Side|undefined {return sides.find(h=>this.mode[h]==='pointing')}
@@ -94,11 +97,14 @@ export class Session {
     this.onSignal(event)
     this.dirty()
   }
-  private routeDirect({side,button}:Press){
-    if(this.sprint?.native || !this.focus || this.guide || this.mode[side]!=='typing') return
+  private routeDirect(press:Press){
+    if(!this.typeDirect(press))this.onRefuse(press.side)
+  }
+  private typeDirect({side,button,late}:Press):boolean{
+    if(this.sprint?.native || !this.focus || this.guide || (this.mode[side]!=='typing' && !late)) return false
     const action=bindings.typing.find(t=>t.button===button)?.[side]
-    if(!action)return
-    if(action==='backspace' && this.sprint?.phase==='running' && this.sprint.mode==='forgiving')return
+    if(!action)return false
+    if(action==='backspace' && this.sprint?.phase==='running' && this.sprint.mode==='forgiving')return false
     this.message=''
     const before=this.step
     const write=()=>{
@@ -109,9 +115,10 @@ export class Session {
     }
     if(!(this.sprint?this.sprint.apply(this.c,write):write())){
       if(!this.sprint && action==='confirmSpace')this.board='ABC'
-      return
+      return false
     }
     this.entered(side,side+button,before!==8&&this.step===8?'finish':action==='backspace'?'erase':'key')
+    return true
   }
   // Pointer targets belong to the last presented frame. Attach the text revision
   // so another hand cannot accidentally select a new candidate at the same spot.
