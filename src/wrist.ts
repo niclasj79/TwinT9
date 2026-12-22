@@ -69,6 +69,7 @@ export class WristNavigator{
   private candidateSince:number|undefined
   private seenAt?:number
   private stillAt=0
+  private rolledAt?:number
   private sampledAt?:number
   choice:WristChoice|null=null
   private side:Side
@@ -92,7 +93,7 @@ export class WristNavigator{
   private clear(){
     this.slot=TOP
     this.engaged=this.ray=false
-    this.candidateSince=undefined
+    this.candidateSince=this.rolledAt=undefined
     this.angle=this.reach=0
   }
   private follow(now:WristPose[],f:number,position:boolean,twist:boolean){
@@ -119,7 +120,9 @@ export class WristNavigator{
       this.clear()
     }else{
       const rolled=this.engaged && this.angle>ENGAGE_DEG
-      if(this.ray?!pointing && still>=REST_RAY_MS:rolled && still>=REST_ROLL_MS){
+      // Time a roll from its own start. Resting beforehand must not cut it short.
+      this.rolledAt=rolled?this.rolledAt??at:undefined
+      if(this.ray?!pointing && still>=REST_RAY_MS:rolled && Math.min(still,at-this.rolledAt!)>=REST_ROLL_MS){
         this.neutral=now
         this.clear()
         this.recenters++
@@ -144,7 +147,8 @@ export class WristNavigator{
       while(this.slot<this.count-1 && angle>(this.slot+.5)*this.step+HYSTERESIS_DEG)this.slot++
       while(this.slot>0 && angle<(this.slot-.5)*this.step-HYSTERESIS_DEG)this.slot--
       const gap=pose.pinchGap??Infinity
-      this.engaged=angle>(this.engaged ? .55 : ENGAGE_DEG) || gap<(this.engaged ? .69 : .52)
+      // A relaxed typing hand measures about .68, so the strip must close well before that.
+      this.engaged=angle>(this.engaged ? .55 : ENGAGE_DEG) || gap<(this.engaged ? .6 : .52)
     }
     return this.choice={kind:'wrist',slot:this.slot}
   }

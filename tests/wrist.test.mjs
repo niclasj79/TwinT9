@@ -169,3 +169,19 @@ test('neutral follows a resting hand and lets go of a pose it was left in',()=>{
   assert.deepEqual(rolled.choice,wrist(0))
   assert.equal(rolled.engaged,false)
 })
+
+test('a small roll after a long rest is a choice, not a new resting place',()=>{
+  for(const [step,roll] of [[3,3],[7,7]]){
+    const nav=new WristNavigator('left')
+    nav.configure(3,step)
+    rest(nav,{},0)
+    for(let t=11;t<=10000;t+=11)sample(nav,{},t)
+    for(let t=10011;t<=13800;t+=11){
+      sample(nav,{roll:Math.min(roll,(t-10000)/100)},t)
+      if(t>11000)assert.deepEqual(nav.choice,wrist(1),step+' degrees at '+t)
+    }
+    assert.equal(nav.recenters,0)
+    for(let t=13811;t<=15200;t+=11)sample(nav,{roll},t)
+    assert.equal(nav.recenters,1)
+  }
+})

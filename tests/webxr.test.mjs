@@ -285,3 +285,14 @@ test('IWER: turning the whole body keeps wrist control and its first symbol',()=
   s.pinch('left')
   assert.deepEqual(s.state.c.tokens,['ö'])
 })
+test('IWER: the wrist strip closes when the hand rests again after a pinch',()=>{
+  const s=setup(90,true), hand=s.hands.left, {x,y,z}=hand.position
+  rollHand(s,'left',3.4)
+  assert.equal(s.state.hover.left,'char:,')
+  s.pinch('left')
+  hand.quaternion.set(0,0,0,1);hand.position.set(x,y,z)
+  s.frame(4)
+  assert.equal(s.tracked.left.wrist.engaged,false)
+  assert.equal(s.state.hover.left,'')
+  assert.equal(s.state.c.text,', ')
+})
