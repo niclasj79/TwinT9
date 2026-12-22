@@ -92,7 +92,8 @@ export function clearNativeStartup(gl:WebGL2RenderingContext,layer:XRWebGLLayer)
 // Never inspect, attach, blit, or delete its attachments, even indirectly via Three.
 export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2RenderingContext, layer:XRWebGLLayer){
   const width=layer.framebufferWidth,height=layer.framebufferHeight
-  const target=new T.WebGLRenderTarget(width,height,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false})
+  // Three writes linear light here. Eight linear bits band badly in the dark, so store sRGB.
+  const target=new T.WebGLRenderTarget(width,height,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,colorSpace:T.SRGBColorSpace})
   const camera=new T.PerspectiveCamera()
   camera.matrixAutoUpdate=false
   let program:WebGLProgram|undefined, vao:WebGLVertexArrayObject|null=null

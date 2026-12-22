@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Matrix4, Scene } from 'three'
+import { Matrix4, Scene, SRGBColorSpace } from 'three'
 import { clearNativeStartup, makeBaseLayerPresenter } from '../src/xr-layer.ts'
 
 function setup({invalid=false,sceneError=false,nativeError=false,staleError=false,clearError=false}={}){
@@ -25,6 +25,7 @@ function setup({invalid=false,sceneError=false,nativeError=false,staleError=fals
     properties:{get(){return {__webglTexture:source}}},
     setRenderTarget(target){
       assert.notEqual(bound,framebuffer)
+      if(target)assert.equal(target.texture.colorSpace,SRGBColorSpace)
       if(target) calls.push([target.viewport.toArray(),target.scissor.toArray(),target.scissorTest])
     },
     render(_scene,camera){
