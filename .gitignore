@@ -15,5 +15,6 @@ test-results/
 *.pfx
 .local/
 captures/
+twint9-trace-*.json
 .DS_Store
 Thumbs.db

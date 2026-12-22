@@ -26,11 +26,12 @@
       </button>
     </nav>
   </header>
-  <p class="sprint-switch">TwinT9 · <a href="/quest-ready/">Classic headset-tested build</a> · <a href="/sprint/?native=1">System keyboard comparison</a> · <a href="%BASE_URL%THIRD-PARTY.txt">Data and asset credits</a></p>
+  <p class="sprint-switch">TwinT9 · <a href="/quest-ready/">Classic headset-tested build</a> · <a href="/sprint/?native=1">System keyboard comparison</a> · <a href="?trace=1">Record a test session</a> · <a href="%BASE_URL%THIRD-PARTY.txt">Data and asset credits</a></p>
   <main>
     <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
     <h1 class="sr">TwinT9 Sentence Sprint</h1>
     <p id="wrist-note" hidden>Rest your arms. Roll the left wrist inward for symbols, and the right wrist inward for words. Pinch to choose. Reach forward to aim at 123; use the left wrist for digits.</p>
+    <p id="trace-note" hidden><b>Recording is on.</b> Enter VR, type test phrases, then exit to see the summary. Hand poses and timing stay on this device unless you save them. Don’t type anything private: the order of swipes can reveal it.</p>
     <div id="surface" role="group" aria-label="Two-hand practice keyboard">
       <canvas id="hud" aria-hidden="true"></canvas>
       <div id="targets"></div>
@@ -60,6 +61,13 @@
     <div class="address"><code id="address"></code><button class="primary" id="copy">Copy link</button></div>
     <p>You can practise here by clicking the keys. Use the hand labels to switch between typing and pointing.</p>
     <form method="dialog"><button class="primary">Back to practice</button></form>
+  </dialog>
+  <dialog id="log" aria-labelledby="logTitle">
+    <form method="dialog"><button class="dismiss" aria-label="Close">×</button></form>
+    <h2 id="logTitle">Session log</h2>
+    <pre id="logText"></pre>
+    <div class="address"><button class="primary" id="logSave">Save full log</button><button class="primary" id="logCopy">Copy summary</button></div>
+    <p>The log is only in this page. Entering VR again or closing the page discards it.</p>
   </dialog>
   <noscript>Enable JavaScript to practise with TwinT9.</noscript>
   <script type="module" src="/src/main.ts"></script>

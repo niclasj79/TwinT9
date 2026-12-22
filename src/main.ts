@@ -4,6 +4,7 @@ import { Hud,W,H } from './hud.ts'
 import { Session } from './session.ts'
 import { requestHandsSession } from './xr-startup.ts'
 import { beginXR } from './xr.ts'
+import { Trace } from './trace.ts'
 import type { Signal } from './session.ts'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -11,6 +12,8 @@ const state=new Session()
 const params=new URLSearchParams(location.search)
 const native=params.get('native')==='1'
 const wrist=!native
+const trial=import.meta.env.DEV && params.has('trial')
+const trace=params.has('trace')?new Trace():undefined
 state.integrated=!native
 state.c.setLanguage('en')
 state.sprint=new Sprint(native?'native-browser':'integrated',undefined,'en')
@@ -48,7 +51,7 @@ if(native){
 }
 const hud=new Hud(el<HTMLCanvasElement>('hud'),state)
 const targets=el('targets'), surface=el('surface'), entry=el<HTMLButtonElement>('enter')
-const guide=el<HTMLDialogElement>('guide'), issue=el<HTMLDialogElement>('issue')
+const guide=el<HTMLDialogElement>('guide'), issue=el<HTMLDialogElement>('issue'), log=el<HTMLDialogElement>('log')
 let current=-1, layout='', audio:AudioContext|undefined
 
 function armSound(){
@@ -131,7 +134,7 @@ const short:Record<string,string>={w:'left7',a:'left5',s:'left8',d:'left6',' ':'
   arrowup:'right7',arrowdown:'right8',arrowleft:'right5',arrowright:'right6',backspace:'right9',',':'char:,',å:'char:å',ä:'char:ä',ö:'char:ö'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && !state.xr && state.sprint?.invalidate())state.dirty()})
 window.addEventListener('keydown',e=>{
-  if(native||guide.open||issue.open||state.xr||e.ctrlKey||e.altKey||e.metaKey)return
+  if(native||guide.open||issue.open||log.open||state.xr||e.ctrlKey||e.altKey||e.metaKey)return
   const id=short[e.key.toLowerCase()]
   if(!id || (e.key===' ' && document.activeElement?.matches('button:focus-visible')))return
   e.preventDefault()
@@ -144,7 +147,7 @@ el('sound').onclick=()=>{
   state.onSignal('click')
 }
 el('help').onclick=()=>guide.showModal()
-for(const dlg of [guide,issue])dlg.addEventListener('click',e=>{
+for(const dlg of [guide,issue,log])dlg.addEventListener('click',e=>{
   const rect=dlg.getBoundingClientRect()
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dlg.close()
 })
@@ -152,7 +155,7 @@ if(wrist){
   const note=el('wrist-note')
   note.hidden=false
 }
-const url=window.location.origin+window.location.pathname+(native?'?native=1':'')
+const url=window.location.origin+window.location.pathname+(native?'?native=1':trace?'?trace=1':'')
 el('address').textContent=url
 el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);el('copy').textContent='Copied'}
@@ -163,11 +166,30 @@ function problem(detail:string,title='Open in Quest Browser'){
   el('detail').textContent=detail
   if(!issue.open)issue.showModal()
 }
+if(trace)el('trace-note').hidden=false
+function showLog(){
+  if(!trace?.frames)return
+  el('logText').textContent=trace.summary()
+  el('logCopy').textContent='Copy summary'
+  if(!log.open && !issue.open)log.showModal()
+}
+el('logCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(el('logText').textContent??'');el('logCopy').textContent='Copied'}
+  catch{el('logCopy').textContent='Select text';window.getSelection()?.selectAllChildren(el('logText'))}
+}
+el('logSave').onclick=()=>{
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([trace!.export()],{type:'application/json'}))
+  link.download='twint9-trace-'+String(trace!.meta.started).slice(0,19).replace(/[^\d]+/g,'-')+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+}
 function restore(){
   if(native)nativeSetup(false)
   entry.disabled=false
   entry.querySelector('span')!.textContent='Enter VR'
   refresh()
+  showLog()
 }
 entry.onclick=async()=>{
   if(state.xr)return
@@ -182,7 +204,7 @@ entry.onclick=async()=>{
   try{
     // Request directly during the trusted click.
     session=await requestHandsSession(navigator.xr)
-    await beginXR(session,state,restore,detail=>problem(detail,'TwinT9 could not display VR'),wrist)
+    await beginXR(session,state,restore,detail=>problem(detail,'TwinT9 could not display VR'),wrist,{trace,emulated:trial})
     if(native && state.xr)nativeSetup((session as XRSession & {isSystemKeyboardSupported?:boolean}).isSystemKeyboardSupported===true)
   }catch(e){
     if(session)await session.end().catch(()=>{})
@@ -197,6 +219,6 @@ entry.onclick=async()=>{
 }
 
 // The emulation module is removed from production by Vite.
-if(import.meta.env.DEV && location.search.includes('trial')){
+if(import.meta.env.DEV && trial){
   import('../tests/trial.js').then(m=>m.prepare(state,entry))
 }

@@ -8,6 +8,7 @@
 
 - [main.ts](../src/main.ts) starts WebXR from a trusted button click and supplies the desktop controls.
 - [xr.ts](../src/xr.ts) reads the frames and rays. [hand.ts](../src/hand.ts) checks each device and gates button edges against its pose.
+- [trace.ts](../src/trace.ts) keeps the opt-in session log in memory. [trial.js](../tests/trial.js) is the development simulation.
 - [session.ts](../src/session.ts) orders simultaneous events. [composer.ts](../src/composer.ts) maintains the draft and ranks local matches. [hud.ts](../src/hud.ts) draws both views and defines the hit areas.
 
 ## Headset design and trial

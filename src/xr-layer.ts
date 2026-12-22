@@ -62,11 +62,17 @@ function collectErrors(gl:WebGL2RenderingContext){
   return values
 }
 
+// A headset always supplies a framebuffer, so a missing one is a real failure there.
+// The development emulator draws to the canvas itself and reports null.
+function nativeFramebuffer(layer:XRWebGLLayer,emulated:boolean){
+  if(!layer.framebuffer && !emulated)throw new Error('The headset did not provide a base-layer framebuffer.')
+  return layer.framebuffer
+}
+
 // No Three state is initialized for this first submission. Use the same
 // bind/viewport/clear/unbind sequence as the physical Quest startup check.
-export function clearNativeStartup(gl:WebGL2RenderingContext,layer:XRWebGLLayer){
-  const framebuffer=layer.framebuffer
-  if(!framebuffer)throw new Error('The headset did not provide a base-layer framebuffer.')
+export function clearNativeStartup(gl:WebGL2RenderingContext,layer:XRWebGLLayer,emulated=false){
+  const framebuffer=nativeFramebuffer(layer,emulated)
   const earlier=collectErrors(gl)
   function step(label:string,op:()=>void){
     op()
@@ -90,7 +96,7 @@ export function clearNativeStartup(gl:WebGL2RenderingContext,layer:XRWebGLLayer)
 // Render into a normal color/depth target; the opaque WebXR framebuffer is used
 // only by the browser's documented bind, clear and draw path within a session frame.
 // Never inspect, attach, blit, or delete its attachments, even indirectly via Three.
-export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2RenderingContext, layer:XRWebGLLayer){
+export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2RenderingContext, layer:XRWebGLLayer, emulated=false){
   const width=layer.framebufferWidth,height=layer.framebufferHeight
   // Three writes linear light here. Eight linear bits band badly in the dark, so store sRGB.
   const target=new T.WebGLRenderTarget(width,height,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,colorSpace:T.SRGBColorSpace})
@@ -106,8 +112,7 @@ export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2Render
     }
   }
   function bindNative(){
-    const buffer=layer.framebuffer
-    if(!buffer)throw new Error('The headset did not provide a base-layer framebuffer.')
+    const buffer=nativeFramebuffer(layer,emulated)
     gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
     gl.viewport(0,0,width,height)
     gl.disable(gl.SCISSOR_TEST)
@@ -121,7 +126,9 @@ export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2Render
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     renderer.resetState()
   }
-  function draw(scene:T.Scene,views:readonly XRView[]){
+  function draw(scene:T.Scene,all:readonly XRView[]){
+    // The emulator's single-eye preview gives the right eye no width on purpose.
+    const views=emulated?all.filter(view=>layer.getViewport(view)?.width):all
     if(!views.length) return false
     const rectangles=views.map(view=>{
       const v=layer.getViewport(view)

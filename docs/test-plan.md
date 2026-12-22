@@ -16,6 +16,21 @@ On a Quest 3 or 3S, enable hand tracking, open [TwinT9](https://twint9.niclasj.c
 
 If a hand lacks required buttons or they do not follow the expected mapping, stop the typing trial on that configuration. Report the profile and raw observations. Never count an emulation pass as device support.
 
+### Record a session
+
+Open **Record a test session** on the page, or add `?trace=1`. Enter VR, run the checks below and exit. The summary answers the first questions. **Save full log** stores up to the last ten minutes, with one row per frame.
+
+| Summary line | What to decide from it |
+| --- | --- |
+| Dropped, with reasons | Whether the 120 ms swipe window or the pose limits in [hand.ts](../src/hand.ts) need to change. `tracking` means the hand was not visible. |
+| Accepted late | How often the swipe window saved a letter. Check these against letters nobody meant to type. |
+| Refused by the text rules | A recognized gesture on the wrong key, not a tracking miss. |
+| Roll in the 150 ms before a pinch | The smallest safe step for wrist selection. A step below twice the p95 value can pick a neighbour. |
+| Ray opened, recentered | Whether the resting pose in [wrist.ts](../src/wrist.ts) moves when nobody asked it to. |
+| Frame interval, interface redraws | Whether redrawing the panels costs frames. |
+
+The log holds no entered text, but the order of swipes can reveal it. Use synthetic phrases and keep saved logs out of Git.
+
 ## 3. Interaction checks
 
 Repeat each asymmetric case with left and right exchanged where applicable.

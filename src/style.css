@@ -65,3 +65,5 @@ dialog p{margin:4px 0 18px;font-size:1rem}
 
 #native-text:not([hidden]){display:block;width:min(94vw,620px);border:1px solid #a6d9d9;background:#152845;color:#f5fbff;border-radius:12px;padding:.65rem .85rem;font:inherit;font-size:16px;margin:6px auto}
 #native-text.xr-keyboard:not([hidden]){position:fixed;left:8px;top:8px;width:6px;height:6px;opacity:.01;padding:0;pointer-events:none}
+#trace-note{max-width:62ch;margin:4px auto 12px;text-align:center;color:#ffe2a8;font-size:.95rem}
+#logText{white-space:pre-wrap;overflow-wrap:anywhere;font:500 .875rem/1.5 ui-monospace,monospace;background:#020b1f80;border-radius:16px;padding:14px;margin:0 0 12px}

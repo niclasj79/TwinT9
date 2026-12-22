@@ -2,7 +2,7 @@ import * as T from 'three'
 import { bindings, sides } from './composer.ts'
 import type { Side } from './composer.ts'
 import { HandGate, isQuestHand, measure, readButtons } from './hand.ts'
-import type { Joints } from './hand.ts'
+import type { Evidence, Joints } from './hand.ts'
 import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
 import { firstFrameGuard, nativeStartupFrame } from './xr-startup.ts'
@@ -12,6 +12,7 @@ import type { HandContour } from './hand-contour.ts'
 import { atlasUV, XRPanelRig } from './xr-panels.ts'
 import { bodyFrame, WristNavigator, WristPinch, wristPose } from './wrist.ts'
 import type { BodyFrame } from './wrist.ts'
+import type { HandReading, Trace } from './trace.ts'
 import type { Session, Press } from './session.ts'
 
 // The lake stays level and turns out of view when the wearer turns.
@@ -54,6 +55,7 @@ export class TrackedHand {
   wristPinch=new WristPinch()
   wristCommit?:WristTarget
   rawButtons=0
+  private evidence:Evidence|null=null
   private pinchHeld=false
   private priorTarget=''
   private rayReady=false
@@ -108,6 +110,7 @@ export class TrackedHand {
   }
   frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session,body?:BodyFrame){
     this.hide()
+    this.evidence=null
     const hand=this.side
     if(!src || !this.capture(frame,src,space)){
       this.resetWrist()
@@ -118,7 +121,7 @@ export class TrackedHand {
     }
     const rayPose=frame.getPose(src.targetRaySpace,space)
     const pressed=readButtons(src.gamepad)
-    const pose=measure(this.joints,hand,eye,!!rayPose)
+    const pose=this.evidence=measure(this.joints,hand,eye,!!rayPose)
     const button=this.gate.sample({source:src,pose,pressed,supported:isQuestHand(src)},now)
     s.setHand(hand,this.gate.mode)
     const details=(src.profiles[0]||'unknown')+' · '+(src.gamepad?.buttons.length??0)+' buttons'
@@ -147,6 +150,13 @@ export class TrackedHand {
       this.rayReady=true
     }else this.rayReady=false
     return button
+  }
+  /** This frame's measurements for the opt-in session log. */
+  reading():HandReading{
+    const w=this.wrist, kind=w?.choice?.kind
+    return {mode:this.gate.mode,evidence:this.evidence,buttons:this.rawButtons,
+      wrist:!kind?'none':kind==='ray'?'ray':w!.engaged?'engaged':'rest',
+      roll:w?.angle??0,reach:w?.reach??0,gap:w?wristPose(this.joints)?.pinchGap??NaN:NaN,recenters:w?.recenters??0}
   }
   resetWrist(){
     this.wrist?.reset()
@@ -198,7 +208,7 @@ export class TrackedHand {
 
 export const panelWidth=.675
 export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRReferenceSpace,eye:T.Vector3,now:number,
-  hands:Record<Side,TrackedHand>,hud:Hud,panel:T.Mesh|XRPanelRig,redraw:()=>void,head?:T.Quaternion){
+  hands:Record<Side,TrackedHand>,hud:Hud,panel:T.Mesh|XRPanelRig,redraw:()=>void,head?:T.Quaternion,trace?:Trace){
   const s=hud.s, body=head&&bodyFrame(eye,head)
   const sources=Array.from(inputs).filter(i=>i.hand)
   const blocked=sources.some(i=>(readButtons(i.gamepad)&16)!==0)
@@ -227,10 +237,17 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
       presses.push({side,button:0,target:p.id,revision:p.revision,wrist:true,board:p.board})
     }else if(click && hand.wrist?.choice?.kind!=='wrist')click.target=target
   }
+  if(trace){
+    for(const side of sides)if(hands[side].gate.drop)trace.event(side,'dropped',hands[side].gate.drop)
+    // Name the kind of target only. A suggestion's id would hold the word itself.
+    for(const p of presses)trace.event(p.side,p.button?p.late?'late swipe':'swipe':p.wrist?'wrist pinch':'ray pinch',
+      p.button?numberKeys[p.button]:p.target?.split(':')[0]||'nothing')
+  }
   if(presses.length)s.route(presses)
 }
 
-export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void,wrist=false) {
+export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void,wrist=false,
+  {trace,emulated=false}:{trace?:Trace,emulated?:boolean}={}) {
   const canvas=document.createElement('canvas')
   const context=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,xrCompatible:true})
   if(!context)throw new Error('WebGL 2 context creation failed.')
@@ -263,7 +280,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   }
   const hands={left:new TrackedHand(scene,'left',wrist),right:new TrackedHand(scene,'right',wrist)}
   const eye=new T.Vector3()
-  let painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false
+  let painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false, painting=false
   let requestID:number|undefined
   let ref:XRReferenceSpace
   let presenter:ReturnType<typeof makeBaseLayerPresenter>|undefined
@@ -293,10 +310,12 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   function redraw(){
     if(painted===s.changes)return
     hud.draw()
+    painting=true
     texture.needsUpdate=true
     painted=s.changes
   }
   function suspend(){
+    trace?.pause()
     for(const h of sides){
       hands[h].gate.reset()
       hands[h].resetWrist()
@@ -328,6 +347,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     for(const map of maps)map.dispose()
     renderer?.dispose()
     s.exit=()=>{}
+    s.onRefuse=()=>{}
     s.wristExperiment=false
     if(s.sprint?.invalidate())s.dirty()
     s.setXR(false)
@@ -355,6 +375,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   if(s.sprint?.invalidate())s.dirty()
   s.setXR(true)
   s.exit=()=>{void session.end().catch(finish)}
+  if(trace)s.onRefuse=side=>trace.event(side,'refused')
   session.addEventListener('visibilitychange',suspend)
   session.addEventListener('end',onSessionEnd)
   canvas.addEventListener('webglcontextlost',onContextLost)
@@ -369,12 +390,17 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     ref=await session.requestReferenceSpace('local')
     if(ended||failed)return
     ref.addEventListener('reset',resetAnchor)
+    trace?.begin({started:new Date().toISOString(),userAgent:navigator.userAgent,frameRate:session.frameRate??null,
+      framebuffer:[layer.framebufferWidth,layer.framebufferHeight]})
     waitingAt('waiting for an immersive frame')
     requestID=session.requestAnimationFrame(frameLoop)
   }catch(e){
     fail('Error while '+stage+': '+(e instanceof Error?e.message:String(e)))
   }
   function drawFrame(now:number,frame:XRFrame){
+    const begun=performance.now()
+    painting=false
+    trace?.tick(now)
     waitingAt('reading the viewer pose')
     const viewer=frame.getViewerPose(ref)
     if(!viewer || session.visibilityState==='hidden'){
@@ -384,9 +410,9 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
       return
     }
     if(!nativePaint){
-      const active=!!viewer.views.length && session.renderState.baseLayer===layer && !!layer.framebuffer
+      const active=!!viewer.views.length && session.renderState.baseLayer===layer && (emulated || !!layer.framebuffer)
       waitingAt('clearing the native headset layer')
-      const result=submitStartup(active,()=>clearNativeStartup(gl,layer))
+      const result=submitStartup(active,()=>clearNativeStartup(gl,layer,emulated))
       if(result==='pending')waitingAt('waiting for the headset to activate its render layer')
       if(result==='retry')waitingAt('retrying the native headset clear')
       if(result==='ready'){
@@ -399,7 +425,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
       waitingAt('initializing the keyboard renderer after the native frame')
       renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:false})
       renderer.setClearColor(0x07142a)
-      presenter=makeBaseLayerPresenter(renderer,gl,layer)
+      presenter=makeBaseLayerPresenter(renderer,gl,layer,emulated)
     }
     const {position:p, orientation:q}=viewer.transform
     eye.set(p.x,p.y,p.z)
@@ -420,7 +446,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     // Draw both eyes even while the permission overlay temporarily blurs input.
     if(firstPaint && session.visibilityState==='visible'){
       waitingAt('sampling hands')
-      readHands(frame,session.inputSources,ref,eye,now,hands,hud,rig&&hud.xrParts().length?rig:panel,()=>{redraw();layout()},viewRot)
+      readHands(frame,session.inputSources,ref,eye,now,hands,hud,rig&&hud.xrParts().length?rig:panel,()=>{redraw();layout()},viewRot,trace)
     }else suspend()
     if(ended||failed)return
     waitingAt('drawing the immersive frame')
@@ -431,6 +457,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
         firstPaint=true;startup.painted()
         if(s.integrated)void loadContours()
       }
+      if(session.visibilityState==='visible')trace?.frame(performance.now()-begun,painting,{left:hands.left.reading(),right:hands.right.reading()})
     }else waitingAt('waiting for headset views')
   }
   async function loadContours(){
