@@ -54,3 +54,14 @@ dialog p{margin:4px 0 18px;font-size:1rem}
 @media (max-width:360px){#sound{display:none}}
 @media (max-height:670px) and (min-width:681px){header{height:62px}main{gap:6px}#switchTip{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Sprint is its own route; the game panel sits alongside the keyboard. */
+#surface{width:min(97vw,1180px,calc((93svh - 104px)*1.48));min-width:min(97vw,760px);aspect-ratio:1380/930}
+#surface:before{left:28.2%}
+#surface.closed:before{left:30.7%}
+@media(max-width:600px){#surface{width:98vw;min-width:0}}
+
+.sprint-switch{text-align:center;margin:0;color:#d0def5;font-size:.85rem}.sprint-switch a{color:#92f4de}
+
+#native-text:not([hidden]){display:block;width:min(94vw,620px);border:1px solid #a6d9d9;background:#152845;color:#f5fbff;border-radius:12px;padding:.65rem .85rem;font:inherit;font-size:16px;margin:6px auto}
+#native-text.xr-keyboard:not([hidden]){position:fixed;left:8px;top:8px;width:6px;height:6px;opacity:.01;padding:0;pointer-events:none}

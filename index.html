@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#07192c">
   <meta name="description" content="Type with two thumbs in Quest Browser. A guided hand-tracking keyboard for WebXR, with Swedish and English word prediction.">
   <title>TwinT9 · Hand-tracked typing</title>
-  <link rel="icon" type="image/svg+xml" href="/mark.svg">
-  <link rel="preload" href="/lake.webp" as="image">
+  <link rel="icon" type="image/svg+xml" href="%BASE_URL%mark.svg">
+  <link rel="preload" href="%BASE_URL%lake.webp" as="image">
 </head>
 <body>
   <header>
-    <div class="brand"><img src="/mark.svg" alt="" width="50" height="42">TwinT9</div>
+    <div class="brand"><img src="%BASE_URL%mark.svg" alt="" width="50" height="42">TwinT9</div>
     <nav aria-label="Practice controls">
       <button id="sound" class="quiet" title="Toggle sound" aria-label="Sound" aria-pressed="true">
         <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="mute" d="m16 9 6 6m-6 0 6-6"/></svg>
@@ -26,8 +26,11 @@
       </button>
     </nav>
   </header>
+  <p class="sprint-switch">TwinT9 · <a href="/quest-ready/">Classic headset-tested build</a> · <a href="/sprint/?native=1">System keyboard comparison</a> · <a href="%BASE_URL%THIRD-PARTY.txt">Data and asset credits</a></p>
   <main>
-    <h1 class="sr">TwinT9 typing practice</h1>
+    <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
+    <h1 class="sr">TwinT9 Sentence Sprint</h1>
+    <p id="wrist-note" hidden>Rest your arms. Roll the left wrist inward for symbols, and the right wrist inward for words. Pinch to choose. Reach forward to aim at 123; use the left wrist for digits.</p>
     <div id="surface" role="group" aria-label="Two-hand practice keyboard">
       <canvas id="hud" aria-hidden="true"></canvas>
       <div id="targets"></div>

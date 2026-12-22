@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { firstFrameGuard, requestHandsSession } from '../src/xr-startup.ts'
+import { firstFrameGuard, nativeStartupFrame, NativeStartupGlError, requestHandsSession } from '../src/xr-startup.ts'
 
 test('immersive entry keeps hand tracking required without requesting optional projection layers',async()=>{
   const session={}
@@ -40,4 +40,20 @@ test('a first-frame exception becomes one actionable failure',t=>{
   guard.failedAt('drawing the first immersive frame',new Error('framebuffer unavailable'))
   t.mock.timers.tick(50)
   assert.deepEqual(reports,['Error while drawing the first immersive frame: framebuffer unavailable'])
+})
+
+test('startup skips inactive layers and recovers after a transient GL rejection',()=>{
+  const submit=nativeStartupFrame()
+  assert.equal(submit(false,()=>assert.fail('never touch an inactive layer')),'pending')
+  assert.equal(submit(true,()=>{throw new NativeStartupGlError('Clear',[1282])}),'retry')
+  assert.equal(submit(true,()=>{}),'ready')
+})
+
+test('only two startup retries; unexpected errors fail immediately',()=>{
+  const submit=nativeStartupFrame()
+  const clear=()=>{throw new NativeStartupGlError('Bind',[1282])}
+  assert.equal(submit(true,clear),'retry')
+  assert.equal(submit(true,clear),'retry')
+  assert.throws(()=>submit(true,clear),/Bind produced WebGL 1282.*Rejected 3 startup frames/)
+  assert.throws(()=>nativeStartupFrame()(true,()=>{throw new NativeStartupGlError('Clear',[1280])}),/1280/)
 })

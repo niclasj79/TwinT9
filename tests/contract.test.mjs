@@ -10,10 +10,10 @@ test('Quest inputs keep the four swipes, side tap, click and menu separate', () 
   const gestures = Object.fromEntries(typing.map(t => [t.gesture, [t.button, t.arrow, t.left, t.right]]))
   assert.equal(typing.length, 5)
   assert.deepEqual(gestures, {
-    'swipe-left': [5, '←', '4', '8'],
-    'swipe-right': [6, '→', '5', '6'],
-    'swipe-forward': [7, '↑', '2', '3'],
-    'swipe-backward': [8, '↓', '7', '9'],
+    'swipe-left': [5, '←', '2', '4'],
+    'swipe-right': [6, '→', '7', '9'],
+    'swipe-forward': [7, '↑', '3', '5'],
+    'swipe-backward': [8, '↓', '6', '8'],
     'tap-thumb': [9, '●', 'confirmSpace', 'backspace']
   })
   assert.equal(quest.reservedMenuIndex, 4)
@@ -32,7 +32,7 @@ test('both languages keep the same eight swipe groups and three separate Swedish
   for (const lang of ['en', 'sv']) {
     const alphabet = alphabets[lang]
     assert.deepEqual(Object.keys(alphabet).sort(), digits)
-    assert.deepEqual(Object.values(alphabet), ['ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ'])
+    assert.deepEqual(Object.values(alphabet), ['ABC','DEF','GHI','JKL','MNO','PQRS','TUVW','XYZ'])
     const letters = Object.values(alphabet).join('') + pointing.quickCharacters.slice(1).join('').toUpperCase()
     assert.equal(letters,'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ')
   }

@@ -6,6 +6,14 @@
 
 Try [Default v5](https://twint9.niclasj.chatgpt.site/), [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1), or [Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). The two experiments are opt-in.
 
+## Two-wrist experiment
+
+Open [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1). Roll the left wrist to choose among the top three visible word predictions, or use the normal thumb tap to accept the first. Roll the right wrist across the lower row: `.,?!”-_/()åäö`. Pinch once to select. Both hands can select from their resting typing posture, with the preview held steady through a pinch. A deliberate forward reach reveals the ray. Aim at **123** once for a persistent right-wrist 1–0 row; select **ABC** to return. The default v5 and dictionary are unchanged.
+
+## Sentence Sprint
+
+[Standard](https://twint9.niclasj.chatgpt.site/sprint/) and [Wrists](https://twint9.niclasj.chatgpt.site/sprint/?wrist=1) use the small v5 dictionary. Choose Swedish or English and a prompt, pick Forgiving or Strict, then select Start on the left card. Wrong inputs in Forgiving leave the text untouched while the timer keeps running. Strict uses normal edits and backspace. Finish with the correct punctuation. Local bests are keyed by phrase, language, mode, layout, and dictionary; nothing is sent to a leaderboard.
+
 ## Try “Hej, Åsa”
 
 Leave **SV** selected. Loosely curl both hands until each pad reads **Typing**. Swipe along the side of your index finger and lift your thumb after each movement. ↑ means forward and ↓ means backward. The preview can change until the whole word is entered.
@@ -53,6 +61,22 @@ Serve the contents of `dist/` at the root of an HTTPS origin for device testing.
 | [Quest test plan](docs/test-plan.md) | Hardware trial and acceptance criteria |
 | [Contract](tests/contract.test.mjs) · [Input](tests/input.test.mjs) · [Emulation](tests/webxr.test.mjs) | Automated checks |
 | [Third-party notices](public/THIRD-PARTY.txt) | Bundled software and font licenses |
+
+### System keyboard speed baseline
+
+Open [System keyboard](https://twint9.niclasj.chatgpt.site/sprint/?native=1) in Quest Browser. Choose the same Sprint sentence and rules as TwinT9, then use Start to bring up the headset keyboard. Do not dictate or use a physical keyboard for the comparison. The browser and immersive runs have separate, local bests. In immersive mode the app uses the headset keyboard only if the browser reports support; exit VR and run the same comparison in the browser if the overlay is unavailable. Use the same Quest keyboard language for comparisons, and compare within the same mode.
+
+## Combined XR build
+English is the entry default. Diagonal groups and the two ranked dictionaries
+are built in. Roll inward: left symbols/digits, right words; reach forward to aim.
+Sprint is anchored in the local reference space, while keyboard panels follow the
+viewer. Licensed hand meshes load only after the first full stereo scene.
+The previous headset-tested build remains an independent fallback. Do not
+promote the combined build before it presents the keyboard on physical Quest.
+
+Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path
+simulation: provide Playwright and a Chromium binary, then run
+`CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`.
 
 ## License
 
