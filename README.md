@@ -47,6 +47,7 @@ Serve the contents of `dist/` at the root of an HTTPS origin for device testing.
 
 | Reference | Contents |
 | --- | --- |
+| [Spatial writing proposal](docs/spatial-writing.md) | Integrated WebXR build, proposed writing view, trade-offs and headset study |
 | [Interaction design](docs/interaction.md) | Hand transitions, text rules and HUD behavior |
 | [Gesture map](contracts/gestures.json) · [Examples](contracts/examples.json) | Direct inputs, button IDs and letter groups |
 | [WebXR implementation](docs/webxr.md) | Device assumptions and event order |
