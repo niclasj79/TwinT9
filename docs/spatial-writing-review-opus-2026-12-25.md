@@ -6,7 +6,8 @@
 
 **Limits**
 
-- **The demo video was not available.** It is not in the repo, the pull request or the hosted sites. This review used the published build ([`867d2ad`](https://github.com/niclasj79/TwinT9/tree/867d2ad2cd5f2955ca16381cb9c5245cb5be429d)) in the Quest simulator instead, so it can't judge real hand motion, comfort or tracking.
+- **The demo video arrived after Parts 1 and 2 were written.** They are based on the published build ([`867d2ad`](https://github.com/niclasj79/TwinT9/tree/867d2ad2cd5f2955ca16381cb9c5245cb5be429d)) running in the Quest simulator. [Part 3](#part-3-what-the-demo-video-adds) covers the video.
+- **Real hand motion, comfort and tracking are still not judged.** The simulator and the video are both simulations.
 - Part 1 was written before reading the proposed solutions. The section headings and the "Decision requested" paragraph had already been seen.
 - Word percentages are estimates from the build's own dictionaries: the top 3,000 words, weighted by rank.
 
@@ -54,10 +55,24 @@ The job is to get a sentence out with eyes on the sentence and hands at rest.
 
 The rule should be: Accept always commits exactly what the sentence shows.
 
+## Part 3: What the demo video adds
+
+The video is a 42-second animation of the same build, labeled "Gesture simulation". It shows *Hello world* being typed. It does not change the verdicts above.
+
+**1. The video shows a better design than the app.** It has one centered line of text, still hands, thumb input only, and no side lists or Sprint card. That is close to the alternative model in Part 1. Use it as the layout target for the first prototype.
+
+**2. It already contains a fix for the changing draft.** The guess still jumps (*Hello w → to → top → work → world*), but a row under it shows the entered groups: *TUVW MNO PQRS JKL DEF*. That row only grows, so it shows what the writer really did. The published VR view does not have it, and the proposal only highlights the latest group briefly. Add the full row, and make the guess less prominent until the word is accepted.
+
+**3. The hands teach the wrong contact point.** The [interaction spec](interaction.md) says the thumb tap lands on the side of the middle segment of the index finger, and asks for that to be illustrated. In the video the thumb appears to land near the base knuckle or the edge of the palm (24 s and 34 s), and the marker dot covers the contact.
+
+**4. The pose does not match the promise.** The forearms are upright and raised. The proposal describes supported forearms, and Meta suggests [a slight curl with the thumb facing up, as if holding a remote control](https://developers.meta.com/horizon/design/design-microgestures/).
+
+**5. It shows only the easy path.** Both words are the first prediction, and the phrase has no punctuation. The closing line, "Both hands can stay right where they are", is true for this phrase. In the published build, a comma or a second-choice word needs a wrist roll and a pinch, and digits need a reach. Show *Come home now.* as well, or limit the claim.
+
 ## Answers to the four reviewer questions
 
 1. **Where to anchor the field?** In the room, slightly below eye level and beside the other person, not over their face. If the writer looks away, nothing moves and the draft stays.
-2. **Which single cue to keep?** The last accepted letter group, shown at the caret.
+2. **Which single cue to keep?** The entered letter groups, shown under the draft as in the demo video.
 3. **Trust a wrist preview inline?** No. Show the choice below the sentence and change the text only on commit.
 4. **What justifies learning eight directions at equal speed?** Eyes staying on the text and hands staying low, both measured. Without those, nothing does.
 
@@ -65,6 +80,7 @@ The rule should be: Accept always commits exactly what the sentence shows.
 
 1. **Fix the cheap items:** English word order, Space on the right thumb, and Accept commits what is shown. [`tests/integrated.test.mjs`](https://github.com/niclasj79/TwinT9/blob/867d2ad2cd5f2955ca16381cb9c5245cb5be429d/tests/integrated.test.mjs) checks the current word order, so run it after the change.
 2. **Run one headset test before the layout work:** four 15-minute sessions against the Quest system keyboard, using Strict mode. Suggested stop rule: stop if TwinT9 is below 80% of its speed and shows no clear gain in eyes-on-text or comfort.
-3. **If it passes,** build the pinned field, two guidance views and Undo word.
+3. **If it passes,** build the pinned field, two guidance views and Undo word. Use the video's centered text and letter-group row as the layout.
+4. **Correct the video before using it to teach:** thumb contact on the middle segment, a resting forearm pose, and one correction.
 
 **Sources:** [Meta microgestures](https://developers.meta.com/horizon/design/design-microgestures/) · [Qiu et al. 2026, pinch disturbance](https://arxiv.org/abs/2602.01061) (abstract and introduction only)
