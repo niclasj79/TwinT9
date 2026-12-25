@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07192c">
+  <meta name="description" content="Type with two thumbs in Quest Browser. A guided hand-tracking keyboard for WebXR, with Swedish and English word prediction.">
+  <title>TwinT9 · Hand-tracked typing</title>
+  <link rel="icon" type="image/svg+xml" href="/TwinT9/pinch/mark.svg">
+  <link rel="preload" href="/TwinT9/pinch/lake.webp" as="image">
+  <script type="module" crossorigin src="/TwinT9/pinch/assets/index-BWTLM3Wg.js"></script>
+  <link rel="stylesheet" crossorigin href="/TwinT9/pinch/assets/index-BV6T0gfY.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/TwinT9/pinch/mark.svg" alt="" width="50" height="42">TwinT9</div>
+    <nav aria-label="Practice controls">
+      <button id="sound" class="quiet" title="Toggle sound" aria-label="Sound" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="mute" d="m16 9 6 6m-6 0 6-6"/></svg>
+      </button>
+      <button id="help" class="quiet" aria-label="How to type">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.3C12 12.5 12 13 12 14m0 3v.1"/></svg>
+        <span>How to type</span>
+      </button>
+      <button id="enter">
+        <svg viewBox="0 0 26 24"><path d="M6 5h14c2 0 3 1 3.5 3l1 7c.5 5-5 5-7 3l-2-2q-2.5-2-5 0l-2 2c-2 2-7.5 2-7-3l1-7C3 6 4 5 6 5Z"/><path d="M7 10v1m12-1v1"/></svg>
+        <span>Enter VR</span>
+      </button>
+    </nav>
+  </header>
+  <p class="sprint-switch">Pinch test build · <a href="./">TwinT9</a> · <a href="?native=1">System keyboard comparison</a> · <a href="?trace=1">Record a test session</a> · <a href="https://niclasj79.github.io/TwinT9/">Published build</a> · <a href="/TwinT9/pinch/THIRD-PARTY.txt">Data and asset credits</a></p>
+  <main>
+    <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
+    <h1 class="sr">TwinT9 typing test</h1>
+    <p id="keys-note" class="note" hidden>Left hand A–L, right hand M–Z, clockwise from the left. Left tap accepts the word you see. Right pinch shows the next word. Left pinch adds punctuation.</p>
+    <p id="trace-note" class="note" hidden><b>Recording is on.</b> Enter VR, type test phrases, then exit to see the summary. Hand poses and timing stay on this device unless you save them. Don’t type anything private: the order of swipes can reveal it.</p>
+    <div id="surface" role="group" aria-label="Two-hand practice keyboard">
+      <canvas id="hud" aria-hidden="true"></canvas>
+      <div id="targets"></div>
+      <output id="text" class="sr" aria-live="polite"></output>
+    </div>
+    <p id="results" class="note"></p>
+    <div id="switchTip"><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg> Select a hand label to switch between typing and pointing.</div>
+  </main>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <form method="dialog"><button class="dismiss" aria-label="Close guide">×</button></form>
+    <h2 id="guideTitle">How to type</h2>
+    <section>
+      <h3>Swipe for a letter group</h3>
+      <p>Rest your hands and curl your fingers loosely. Slide your thumb along the side of your index finger and lift. Forward means up, back means down. The groups run clockwise from the left: <b class="l">A–L</b> on the left hand, <b class="r">M–Z</b> on the right. In Swedish, Å and Ä are with ABC, and Ö is with MNO.</p>
+      <h3>Tap the side to accept or delete</h3>
+      <p>Tap the side of the curled index finger with your thumb. <b class="l">Left</b> accepts the word you see and adds a space. <b class="r">Right</b> deletes one step. Right after Accept, it reopens the word.</p>
+      <h3>Pinch the fingertips for the next choice</h3>
+      <p>Keep your hands resting. A <b class="r">right</b> pinch shows the next word that fits. A <b class="l">left</b> pinch enters a period. Pinch again for a comma, a question mark or an exclamation mark.</p>
+      <h3>Point for everything else</h3>
+      <p>Open either palm outward. Aim and pinch to choose digits, Spell or settings. Use Spell for names. Curl your fingers to type again.</p>
+      <h3>Practising on a screen?</h3>
+      <p>Click the keys, or use W A S D and Space on the left, arrow keys and Backspace on the right. The period key is a left pinch and Enter is a right pinch. Q and E switch a hand to pointing.</p>
+    </section>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+  <dialog id="issue" aria-labelledby="issueTitle">
+    <form method="dialog"><button class="dismiss" aria-label="Close">×</button></form>
+    <h2 id="issueTitle">Open in Quest Browser</h2>
+    <p id="detail"></p>
+    <div class="address"><code id="address"></code><button class="primary" id="copy">Copy link</button></div>
+    <p>You can practise here by clicking the keys. Use the hand labels to switch between typing and pointing.</p>
+    <form method="dialog"><button class="primary">Back to practice</button></form>
+  </dialog>
+  <dialog id="log" aria-labelledby="logTitle">
+    <form method="dialog"><button class="dismiss" aria-label="Close">×</button></form>
+    <h2 id="logTitle">Session log</h2>
+    <pre id="logText"></pre>
+    <div class="address"><button class="primary" id="logSave">Save full log</button><button class="primary" id="logCopy">Copy summary</button></div>
+    <p>The log is only in this page. Entering VR again or closing the page discards it.</p>
+  </dialog>
+  <noscript>Enable JavaScript to practise with TwinT9.</noscript>
+</body>
+</html>
