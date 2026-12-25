@@ -35,7 +35,7 @@ The picture on the right is from the [spatial writing proposal](https://github.c
 
 ![The pinned panel, while typing and while pointing at a digit](design/3-pinned-panel.jpg)
 
-Two independent reviews ([first](https://github.com/niclasj79/TwinT9/blob/claude/adoring-goldberg-1k6gfm/docs/spatial-writing-review-opus-2026-12-25.md), [second](https://github.com/niclasj79/TwinT9/blob/main/docs/spatial-writing-review-neon-2026-12-25.md)) agreed on the main problem: too many panels and too many kinds of gesture.
+Two independent reviews ([first](https://github.com/niclasj79/TwinT9/blob/51166d3f8c/docs/spatial-writing-review-opus-2026-12-25.md), [second](https://github.com/niclasj79/TwinT9/blob/main/docs/spatial-writing-review-neon-2026-12-25.md)) agreed on the main problem: too many panels and too many kinds of gesture.
 
 - Wrist rolls were removed. A right pinch shows the next word inside the sentence. A left pinch steps through punctuation.
 - Letters run A–L on the left hand and M–Z on the right, clockwise. Forward and backward swipes, the harder ones, fell from 58% to 41% of English letters.
@@ -96,8 +96,8 @@ The first working version already let the letters float above resting hands. Wit
 | Small trembling is ignored. Real movement is followed smoothly | A thumb gesture must not shake its own letters |
 | Digits, Spell and settings appear on the panel only while a palm is open | Rare actions do not crowd the hands |
 
-The rules are in [rig.ts](../src/rig.ts) and the drawing in [hand-keyboard.ts](../src/hand-keyboard.ts).
+The rules are in [rig.ts](https://github.com/niclasj79/TwinT9/blob/2878a646cc/src/rig.ts) and the drawing in [hand-keyboard.ts](https://github.com/niclasj79/TwinT9/blob/2878a646cc/src/hand-keyboard.ts).
 
 ## What is still open
 
-This layout has not been tried on a headset yet. The [guided try-out](test-plan.md#try-out-of-the-two-layouts) compares it with the floating panel and asks where the hands felt best. The [speed test](test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
+This layout has not been tried on a headset yet. The [guided try-out](https://github.com/niclasj79/TwinT9/blob/2878a646cc/docs/test-plan.md#try-out-of-the-two-layouts) compares it with the floating panel and asks where the hands felt best. The [speed test](https://github.com/niclasj79/TwinT9/blob/2878a646cc/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
