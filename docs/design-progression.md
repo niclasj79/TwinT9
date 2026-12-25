@@ -11,6 +11,7 @@ TwinT9 types with two thumbs in the air, using the letter groups of a phone keyp
 | [5. Three concepts](#5-the-wearers-idea-and-three-concepts-25-december) | Drawn at the hands, in three ways | The wearer missed the feeling of a phone keypad in the hands |
 | [6. Thumb wheels](#6-thumb-wheels-as-built-25-december) | A wheel at each thumb | The concept closest to what the wearer described |
 | [7. Turning ring](#7-the-pinch-becomes-a-turning-ring-25-december) | Unchanged | Switching between thumb and pinch failed on the headset |
+| [8. Tech wheel](#8-tech-for-letters-magic-for-choices-25-december) | Unchanged, drawn as a machine | The wearer wanted the letters to match the ring |
 
 ## 1. One panel in front, 19 December
 
@@ -133,6 +134,24 @@ The new check runs on the keyboard itself. Every prompt needs a switch, and the 
 
 The turn is measured in [dial.ts](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/src/dial.ts), the buffer is in [hand.ts](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/src/hand.ts), and the ring is drawn in [ring.ts](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/src/ring.ts).
 
+## 8. Tech for letters, magic for choices, 25 December
+
+The wearer liked the ring and wanted a cooler effect for the letters, too. The wish: something inspired by *Iron Man*, with the same level of detail but a feeling of tech instead of magic, and a neat change between the two.
+
+![Typing a word, breaking the wheel into the ring, and locking it together again](design/12-tech-to-magic.gif)
+
+![A swipe, the wheel breaking apart, splinters flying to the ring, and both looks side by side](design/12-tech-wheel.jpg)
+
+The gestures did not change. The two looks have a job, too:
+
+- **Blue machine:** the hand types letters. **Green magic:** the hand chooses.
+- **The core is a status light.** All twelve cells are lit only while swipes count. After a pinch, the last cell closes when the buffer from step 7 ends. The wearer can see when the hand is ready instead of guessing.
+- **The change takes no extra time.** The plates lock together while the buffer runs anyway.
+
+Swipes light up the plate in the hand's own color, and a bracket slides along the rail to the last direction. In the first drawing, the plates faded before anyone could see them move. Now they fly farther and stay visible longer.
+
+The wheel is drawn in [wheel.ts](https://github.com/niclasj79/TwinT9/blob/2205285182/src/wheel.ts). A [test](https://github.com/niclasj79/TwinT9/blob/2205285182/tests/webxr.test.mjs) compares its light with the real input on every frame.
+
 ## What is still open
 
-The turning ring has not been tried on a headset yet. The [switching check](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#two-minute-switching-check) shows whether the buffer around the pinch fits a real hand, because its times are estimates. The [speed test](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
+There are no headset results for the turning ring and the tech wheel yet. The [switching check](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#two-minute-switching-check) shows whether the buffer around the pinch fits a real hand, because its times are estimates. The [speed test](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
