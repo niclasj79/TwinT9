@@ -4,46 +4,38 @@
 
 The device tests below are planned. Record hardware, OS, browser version, build, lighting, handedness and test language per run. Use the same short phrases for each alternative. Count failures on the first attempt, even if a retry succeeds.
 
-## Four-minute gesture check
+## Two-minute switching check
 
-Do this first. It decides whether the pinch is usable. There is nothing to remember or count.
+Do this first. It decides whether the thumb and the pinch can share one hand. There is nothing to remember or count.
 
 1. Open the [test build](https://niclasj79.github.io/TwinT9/pinch/) on the headset and select **Start check**.
-2. Rest both hands on your lap. The check starts by itself.
-3. Do what the panel shows. It ends with **Pass**, **Repeat** or **Stop**, and says what to do next.
+2. Hold your hands as if around a phone. The check starts by itself.
+3. Do what the card between your hands says. It ends with **Pass**, **Repeat** or **Not yet**.
 
-The panel shows one gesture at a time, first as a moving picture. One dot fills per gesture, and the next gesture follows by itself. If the headset loses the hand or opens its menu, the check pauses and says how to hold the hand. Leaving VR keeps the finished gestures. The result stays on the page, where it can be copied.
+The check runs on the real keyboard. For each hand there are two practice rounds, then twelve prompts that alternate: a swipe or a tap, then a pinch that turns to an option. So every prompt needs a switch. A wrong input says what the headset saw, and the same prompt waits for the right one.
 
-| Part | Gestures | Why in this order |
-| --- | --- | --- |
-| 1 | 20 taps, then 20 pinches, left hand then right hand | These decide the result. If they fail, the check ends here. |
-| 2 | 10 swipes in each direction, left hand then right hand | A weak direction does not stop the test, but may change the letter map. |
+An earlier check asked for twenty taps in a row and then twenty pinches in a row. It passed with 79 of 80, but typing failed, because typing switches all the time. A pass in that check no longer counts.
 
 | Result | Rule | Decision |
 | --- | --- | --- |
-| Stop | More than 2 of a hand's 40 taps and pinches are seen as something else, or open the headset menu | Find another gesture for the next choice. |
-| Repeat | More than 4 of a hand's 40 are not seen, or a hand is lost more than 3 times | Raise the hands a little and repeat. If the panel says TwinT9 ignored them, the app is at fault. |
-| Pass | Anything else | Continue with the speed test. |
+| Pass | At most 2 of 24 prompts got a wrong input, or an accident just after the right one | Continue with the speed test. |
+| Not yet | More than that. Inputs from the resting hand count too | Copy the result. It names what went wrong. |
+| Repeat | A hand was lost more than 3 times | Raise the hands a little and repeat. |
 
-Three seconds without a gesture counts as one miss. A missed gesture that is repeated faster than that is not noticed, so the number of misses is a minimum. The rules are in [check.ts](../src/check.ts). Add `?check` to run it again after a pass.
+The last lines of the result help to tune the app:
 
-## Try-out of the two layouts
+| Line | What to decide from it |
+| --- | --- |
+| Just before a pinch | Times close to 200 ms mean that accidents may come even earlier. `BEFORE_MS` in [hand.ts](../src/hand.ts) is then too short. |
+| Just after one | Times close to 250 ms mean that `AFTER_MS` is too short. |
+| Wrong, with "just after it" | An accident that got through the filter. |
+| Another choice | The steps are too small, or letting go moves the wrist more than expected. |
 
-After a passed gesture check, the page first compares the wheels at the hands with the floating panel. Five short sentences, about five minutes, nothing is timed. One green button starts it, and each sentence says how to hold the hands.
-
-| Sentence | Layout | Hands |
-| --- | --- | --- |
-| 1 | Wheels | Raised, as if around a phone |
-| 2 | Wheels | Moving apart and together |
-| 3 | Wheels | On the lap |
-| 4 | Floating panel | Free |
-| 5 | Wheels | As the wearer likes best |
-
-Two questions follow: which layout to keep, and where the hands felt best. The page then uses that layout. Speed results of the two layouts are stored apart, and an earlier round on the floating panel is shown for comparison.
+Letting go of nothing is not a fault. Nine seconds without the right answer is. The rules are in [check.ts](../src/check.ts). Add `?check` to run it again after a pass.
 
 ## Speed test
 
-After the try-out, the same page leads through the speed test. Again there is nothing to remember, choose or note. One green button does the next step.
+After a passed switching check, the same page leads through the speed test. Again there is nothing to remember, choose or note. One green button does the next step.
 
 1. TwinT9 in VR: seven English sentences. Each starts by itself when both hands rest. The last one has a name and runs over two lines.
 2. VR closes by itself. The page asks for the same seven sentences with the Quest keyboard. Use hands, not controllers, and do not dictate.
@@ -57,7 +49,7 @@ One session takes about ten minutes. Every second session starts with the Quest 
 | Slower, but better to use | Four sessions without a pass, and TwinT9 is chosen at least three times on the same question | Decide whether the gain is worth the speed. |
 | Stop | Anything else after four sessions | Stop the project's input model. |
 
-Speed is the total over all sentences finished with both keyboards, in Strict mode, so mistakes and corrections count. The same sentences return every time, so both speeds are higher than for new text. The rules are in [speed.ts](../src/speed.ts). Results stay on the device. Add `?free` to the address to type freely.
+Speed is the total over all sentences finished with both keyboards, in Strict mode, so mistakes and corrections count. The same sentences return every time, so both speeds are higher than for new text. The rules are in [speed.ts](../src/speed.ts). Results stay on the device. Each way of typing has its own results, and an earlier round with the floating panel is shown for comparison. Add `?free` to the address to type freely.
 
 ## 1. Before wearing the headset
 
@@ -80,7 +72,9 @@ Open **Record a test session** on the page, or add `?trace=1`. Enter VR, run the
 | Dropped, with reasons | Whether the 120 ms swipe window or the pose limits in [hand.ts](../src/hand.ts) need to change. `tracking` means the hand was not visible. |
 | Accepted late | How often the swipe window saved a letter. Check these against letters nobody meant to type. |
 | Refused by the text rules | A recognized gesture on the wrong key, not a tracking miss. |
-| Recognized in order | Whether a tap is taken for a pinch or the reverse. Repeat one gesture and look for others in the run. |
+| Taken back before a pinch, short pinches | How often the headset reports accidents around a pinch. The full log has their times. |
+| Choices | How often a pinch was let go on nothing. Many of these mean that the first turn is too large. |
+| Recognized in order | Whether one gesture is taken for another. Repeat one and look for others in the run. |
 | Frame interval, interface redraws | Whether redrawing the panels costs frames. |
 
 The log holds no entered text, but the order of swipes can reveal it. Use synthetic phrases and keep saved logs out of Git.
@@ -94,17 +88,18 @@ Repeat each asymmetric case with left and right exchanged where applicable.
 | H01 | Close with ×, point at the field to reopen it, then curl both hands. Turn and move the head. | The panel stays in the room. No carried-over click. Both maps read Typing. |
 | H02 | Enter *hello*, tap left, then tap right. | *hello* gains one space, then reopens with its five groups. |
 | H03 | Point with the right hand while swiping left with the left. Hold the ray over × without clicking. | The left hand still types. Nothing closes. |
-| H04 | Enter `4663`, pinch right, pinch and hold, release, tap left. | *good*, *home*, *gone*, then exactly *gone* and one space. The hold counts once. |
-| H05 | Enter *home*, pinch left four times, then tap right. | . , ? ! in turn, then *home* reopens. |
+| H04 | Enter `4663`. Pinch right and hold for five seconds, let go. Pinch again, turn to the third word, let go. | Nothing, then exactly *gone* and one space. |
+| H05 | Enter *home*. Turn the left ring to each mark and back to the start, let go. Then enter a question mark and tap right. | Nothing, then *home?*, then *home* reopens. |
 | H06 | In SV enter *räksmörgås* and *smör* by swipes only. | Both words appear without pointing. |
 | H07 | Open 123 and ?!# in turn while the other hand types. Curl the pointing hand. | The typing hand keeps its map. The tray closes. No unsolicited edit. |
 | H08 | Start pointing with a pinch already held, wave across ×, release, then pinch ×. Reopen. | The first action does nothing. The deliberate close preserves the draft. |
 | H09 | Change pose mid-pinch, hide one hand, restore it, then open the headset menu. | No phantom space, deletion or mark. Recover without replay. |
-| H10 | Swipe with one hand while pinching with the other. | The swipe survives. A pinch for the old word is dropped. |
+| H10 | Hold the right ring on a word and swipe with the left hand. | The swipe survives. The ring goes back to nothing with the new words. |
+| H13 | Pinch and turn outward as far as is comfortable, with each hand. | The options open on that side. The headset menu stays closed. |
 | H11 | Enter a name, tap left, then point at each letter in Spell. | No invented word. The spelled name is accepted once. |
 | H12 | Turn away 90° and choose Recenter, or hold the headset's own button. | The panel returns ahead of you, level, with the text intact. |
 
-Check the visible labels in both languages. In Swedish verify that *far* and *får*, *bar* and *bär*, and *mor* and *mör* can each be reached with a right pinch.
+Check the visible labels in both languages. In Swedish verify that *far* and *får*, *bar* and *bär*, and *mor* and *mör* can each be reached with the right ring.
 
 ## 4. Decide whether to proceed
 
@@ -113,6 +108,6 @@ Use these provisional targets for the first prototype. Run 20 type → point →
 - **Safety of input** — zero accidental closes, double commits, cross-hand edits or tap/pinch substitutions. Investigate every occurrence before continuing.
 - **Continuity** — at least 19 of 20 clean first attempts per hand. A clean cycle selects the intended target once and accepts the first deliberate return gesture. Report both hands separately.
 - **Timing** — log the first frame meeting the pose criteria, the first visibly enabled frame, accepted pinch, return posture and first accepted swipe. Aim for p95 at or below 150 ms from pose evidence to a usable HUD in both directions. Report frame rate and sample count. This excludes the human motion before pose evidence.
-- **Effort** — compare the left pinch for a comma with the ?!# tray. Alternate trial order. Report extra actions, retries and median time to the next correct character. Ask beginners which hand was ready to type and which could click before explaining the indicators.
+- **Effort** — compare the left ring for a comma with the ?!# tray. Alternate trial order. Report extra actions, retries and median time to the next correct character. Ask beginners which hand was ready to type and which could click before explaining the indicators.
 
 Record each failed case with its ID, expected and actual output, event order and repro steps. Keep recordings, raw joint traces and personal text out of Git.

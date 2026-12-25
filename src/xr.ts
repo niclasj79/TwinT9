@@ -3,6 +3,7 @@ import { bindings, sides } from './composer.ts'
 import type { Side } from './composer.ts'
 import { HandGate, isQuestHand, measure, readButtons } from './hand.ts'
 import type { Evidence, Joints } from './hand.ts'
+import { palm } from './dial.ts'
 import { Hud, W, H } from './hud.ts'
 import { HandKeyboard } from './hand-keyboard.ts'
 import { colors } from './session.ts'
@@ -39,7 +40,7 @@ export function poseToPixel(uv:T.Vector2){return {x:uv.x*W,y:(1-uv.y)*H}}
 
 export class TrackedHand {
   side:Side
-  gate=new HandGate()
+  gate:HandGate
   caster=new T.Raycaster()
   dots:T.InstancedMesh
   bones:T.InstancedMesh
@@ -49,13 +50,14 @@ export class TrackedHand {
   samplePoints=Array.from({length:25},()=>new T.Vector3())
   contour?:HandContour
   rawButtons=0
-  /** The headset reported a gesture this frame that the gate did not accept. */
-  ignored=false
   private evidence:Evidence|null=null
+  /** Where the thumb and the middle of the palm were when a pinch began. */
+  private grip={thumb:new T.Vector3(),palm:new T.Vector3()}
   private priorTarget=''
   private rayReady=false
   constructor(scene:T.Scene, side:Side){
     this.side=side
+    this.gate=new HandGate(side)
     const color=colors[side]
     const mk=(opacity:number)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,depthTest:false})
     this.dots=new T.InstancedMesh(new T.SphereGeometry(1,8,6),mk(.62),25)
@@ -105,24 +107,24 @@ export class TrackedHand {
   frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session){
     this.hide()
     this.evidence=null
-    this.ignored=false
     const hand=this.side
     if(!src || !this.capture(frame,src,space)){
       this.reset()
       this.gate.sample(src?{source:src,pose:null,pressed:readButtons(src.gamepad),supported:true}:null,now)
-      s.setHand(hand,'lost')
+      s.setHand(hand,this.gate.mode)
       s.info[hand]=src?'No joint tracking':'No source'
       return null
     }
     const rayPose=frame.getPose(src.targetRaySpace,space)
     const pressed=readButtons(src.gamepad)
     const pose=this.evidence=measure(this.joints,hand,eye,!!rayPose)
-    const button=this.gate.sample({source:src,pose,pressed,supported:isQuestHand(src)},now)
+    this.gate.count=(s.dial[hand]?.options??s.options(hand)).length
+    const button=this.gate.sample({source:src,pose,pressed,supported:isQuestHand(src),palm:palm(this.joints)},now)
+    if(this.gate.event==='start'){this.thumbAt(this.grip.thumb);this.palmAt(this.grip.palm)}
     s.setHand(hand,this.gate.mode)
     const details=(src.profiles[0]||'unknown')+' · '+(src.gamepad?.buttons.length??0)+' buttons'
     if(s.info[hand]!==details){s.info[hand]=details;s.dirty()}
     if(button!==null){s.last[hand]=numberKeys[button]+' ('+button+')';s.dirty()}
-    this.ignored=!!this.gate.drop || (button===null && !!(pressed&~this.rawButtons&1))
     this.rawButtons=pressed
     if(pressed&1 && this.rayReady){
       this.ray.visible=true
@@ -137,13 +139,32 @@ export class TrackedHand {
   }
   /** Where the thumb meets the index finger, or null while this hand is lost or pointing. */
   thumbPlace(out:T.Vector3):T.Vector3|null{
+    // Turning the wrist swings the thumb around. Follow the palm instead, so the ring holds still.
+    if(this.gate.hold && this.palmAt(out))return out.sub(this.grip.palm).add(this.grip.thumb)
+    if(!this.evidence || this.gate.mode==='pointing')return null
+    return this.thumbAt(out)
+  }
+  private palmAt(out:T.Vector3):boolean{
+    if(!this.forearm(out,vec))return false
+    const i=this.joints['index-finger-phalanx-proximal']!, p=this.joints['pinky-finger-phalanx-proximal']!
+    out.multiplyScalar(.5).add(vec.set((i.x+p.x)/4,(i.y+p.y)/4,(i.z+p.z)/4))
+    return true
+  }
+  private thumbAt(out:T.Vector3):T.Vector3|null{
     const a=this.joints['index-finger-phalanx-intermediate'], b=this.joints['index-finger-phalanx-distal']
-    if(!this.evidence || this.gate.mode==='pointing' || !a || !b)return null
-    return out.set(a.x+(b.x-a.x)*.4,a.y+(b.y-a.y)*.4,a.z+(b.z-a.z)*.4)
+    return a&&b?out.set(a.x+(b.x-a.x)*.4,a.y+(b.y-a.y)*.4,a.z+(b.z-a.z)*.4):null
+  }
+  /** The wrist and the direction toward the knuckles, for the rings around the forearm. */
+  forearm(at:T.Vector3,along:T.Vector3):boolean{
+    const w=this.joints.wrist, i=this.joints['index-finger-phalanx-proximal'], p=this.joints['pinky-finger-phalanx-proximal']
+    if(!w||!i||!p)return false
+    at.set(w.x,w.y,w.z)
+    along.set((i.x+p.x)/2-w.x,(i.y+p.y)/2-w.y,(i.z+p.z)/2-w.z).normalize()
+    return true
   }
   /** This frame's measurements for the opt-in session log. */
   reading():HandReading{
-    return {mode:this.gate.mode,evidence:this.evidence,buttons:this.rawButtons}
+    return {mode:this.gate.mode,evidence:this.evidence,buttons:this.rawButtons,turn:this.gate.hold?.turn}
   }
   reset(){
     this.rawButtons=0
@@ -197,25 +218,44 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
   for(const side of sides){
     const src=blocked?undefined:sources.find(i=>i.handedness===side)
     const button=hands[side].frame(frame,src,ref,eye,now,s)
-    if(button!==null)presses.push({side,button,revision:s.c.revision,late:hands[side].gate.late,rest:hands[side].gate.rest})
+    if(button!==null)presses.push({side,button,revision:s.c.revision,late:hands[side].gate.late})
   }
   if(blocked)s.check?.menu()
   redraw()
   for(const side of sides){
     const hand=hands[side]
-    if(hand.ignored)s.check?.ignored(side)
     const target=hand.aim(panel,hud)
     s.setHover(side,target)
     const click=presses.find(p=>p.side===side&&p.button===0)
-    if(click && !click.rest)click.target=target
+    if(click)click.target=target
   }
   if(trace){
-    for(const side of sides)if(hands[side].gate.drop)trace.event(side,'dropped',hands[side].gate.drop)
+    for(const side of sides){
+      const {drop,since,event,stray,chosen}=hands[side].gate
+      if(drop)trace.event(side,'dropped',drop+(drop==='after pinch'?' '+Math.round(since)+' ms':''))
+      if(stray!==null)trace.event(side,'taken back',Math.round(stray)+' ms before a pinch')
+      // The number of the option only, never the word.
+      if(event==='let go')trace.event(side,'choice',String(chosen+1))
+      if(event==='short')trace.event(side,'short pinch')
+    }
     // Name the kind of target only. A suggestion's id would hold the word itself.
-    for(const p of presses)trace.event(p.side,p.button?p.late?'late swipe':'swipe':p.rest?'pinch':'ray pinch',
-      p.button||p.rest?numberKeys[p.button]:p.target?.split(':')[0]||'nothing')
+    for(const p of presses)trace.event(p.side,p.button?p.late?'late swipe':'swipe':'ray pinch',
+      p.button?numberKeys[p.button]:p.target?.split(':')[0]||'nothing')
   }
   if(presses.length)s.route(presses)
+  for(const side of sides){
+    const {gate}=hands[side], {event,stray,drop,hold}=gate
+    if(drop==='after pinch')s.check?.filtered('after',gate.since)
+    if(event==='start')s.grip(side)
+    if(event==='sure'){
+      if(stray!==null)s.check?.filtered('before',stray)
+      s.settle(side,stray!==null)
+    }
+    if(hold && !s.turn(side,hold.turn,hold.slot))gate.rezero()
+    if(event==='let go')s.letGo(side,gate.chosen)
+    if(event==='short')s.check?.filtered('short')
+    if(event==='short'||event==='cancelled')s.release(side)
+  }
 }
 
 export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void,
@@ -246,13 +286,13 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   const resetAnchor=()=>{pinned=false;keyboard.rig.reset()}
   const keyboard=new HandKeyboard(scene,s), thumbs={left:new T.Vector3(),right:new T.Vector3()}
   /** The keyboard at the hands holds only typing. Everything else needs the panel. */
-  const panelOnly=()=>s.layout==='panel'||!!s.check||s.guide||!s.focus||!!s.drill?.done||!!s.sprint?.native
+  const panelOnly=()=>s.check?s.check.phase==='ready'||s.check.phase==='result':s.layout==='panel'||s.guide||!s.focus||!!s.drill?.done||!!s.sprint?.native
   function showPanel(now:number){
     if(panelOnly()||s.pointer||!keyboard.ready)needed=now
     // A palm can waver while it closes. Don't let the panel flicker.
     const show=now-needed<(panelOnly()?1:250)
     if(!show){panel.visible=false;return}
-    if(!pinned || (!panel.visible && s.layout==='hands'))pinPanel(panel,eye,viewRot,bindings.hudDistanceMetres)
+    if(!pinned || (!panel.visible && (s.layout==='hands'||!!s.check)))pinPanel(panel,eye,viewRot,bindings.hudDistanceMetres)
     pinned=panel.visible=true
   }
   const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
@@ -303,6 +343,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
       hands[h].gate.reset()
       hands[h].reset()
       hands[h].hide()
+      s.release(h)
       s.setHand(h,'lost')
     }
   }
@@ -423,7 +464,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     if(ended||failed)return
     waitingAt('drawing the immersive frame')
     redraw()
-    keyboard.update(eye,{left:hands.left.thumbPlace(thumbs.left),right:hands.right.thumbPlace(thumbs.right)},now,!panelOnly(),!panel.visible)
+    keyboard.update(eye,{left:hands.left.thumbPlace(thumbs.left),right:hands.right.thumbPlace(thumbs.right)},now,!panelOnly(),!panel.visible,hands)
     if(presenter?.draw(scene,viewer.views)){
       if(!firstPaint){
         firstPaint=true;startup.painted()

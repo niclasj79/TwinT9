@@ -8,25 +8,21 @@ import { Trace } from './trace.ts'
 import { loadRuns, report, saveRun } from './results.ts'
 import type { Signal } from './session.ts'
 import { describe, loadCheck, saveCheck } from './check.ts'
-import { answers, describe as describeSpeed, Drill, loadSpeed, nextStep, pace, questions, saveAnswer, saveTime, sentences, SESSIONS } from './speed.ts'
+import { answers, describe as describeSpeed, Drill, loadSpeed, nextStep, pace, questions, saveAnswer, saveTime, sentences, SESSIONS, speedStore } from './speed.ts'
 import type { Answer } from './speed.ts'
-import { loadTry, nextTry, questions as choices, saveTry, speedStore, stages } from './tryout.ts'
-import type { Tryout } from './tryout.ts'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const state=new Session()
 const params=new URLSearchParams(location.search)
-// After a passed gesture check, the page leads through the speed test, one step per visit.
+// After a passed switching check, the page leads through the speed test, one step per visit.
 // Each step loads the page again, because the two keyboards set it up differently.
 const simulated=import.meta.env.DEV?params.get('trial'):null
-const guided=simulated!==null?simulated==='speed'||simulated==='try':
+const guided=simulated!==null?simulated==='speed':
   loadCheck()?.verdict==='pass' && !['native','check','free'].some(p=>params.has(p))
-/** First a look at both layouts, then the speed test on the one that was kept. */
-const trying=guided && simulated!=='speed'?nextTry(loadTry()):undefined
-const layout=params.has('panel')?'panel':loadTry().keep??'hands'
+const layout=params.has('panel')?'panel':'hands'
 state.layout=layout
 const box=speedStore(layout)
-const step=guided&&!trying?nextStep(loadSpeed(box)):undefined
+const step=guided?nextStep(loadSpeed(box)):undefined
 const typing=step?.kind==='type'?step:undefined
 const native=params.get('native')==='1' || typing?.keyboard==='system'
 const trial=simulated!==null
@@ -73,7 +69,7 @@ if(native){
 }
 let passed=false
 state.onCheck=result=>{saveCheck(result);passed=result.verdict==='pass';showCheck()}
-/** The gesture check comes first until it has been passed once. */
+/** The switching check comes first until it has been passed once. */
 const checkDue=()=>!native && !trial && !params.has('free') && loadCheck()?.verdict!=='pass'
 function showCheck(){
   const last=native||guided?undefined:loadCheck()
@@ -81,7 +77,7 @@ function showCheck(){
   el('check-text').textContent=last?describe(last):''
   // One instruction at a time: first the check, then how to type.
   el('check-note').hidden=!!last || !(wantCheck||checkDue())
-  el('keys-note').hidden=native || !!typing || !!trying || step?.kind==='ask' || !el('check-note').hidden
+  el('keys-note').hidden=native || !!typing || step?.kind==='ask' || !el('check-note').hidden
 }
 showCheck()
 el('check-copy').onclick=async()=>{
@@ -105,17 +101,19 @@ function armSound(){
     if(audio.state==='suspended')void audio.resume().catch(()=>{})
   }catch{audio=undefined}
 }
-state.onSignal=(event:Signal)=>{
+state.onSignal=(event:Signal,at=0)=>{
   if(!state.sound || !audio || audio.state!=='running')return
   const ctx=audio
-  const tones=event==='finish'?[550,660,825]:[event==='key'?510:event==='erase'?245:690]
+  // Turning climbs a scale, one note per option. The lowest note is "nothing".
+  const turning=event==='turn', scale=[330,494,587,740,880]
+  const tones=event==='finish'?[550,660,825]:[turning?scale[Math.min(at,4)]:event==='key'?510:event==='erase'?245:690]
   tones.forEach((f,i)=>{
     const at=ctx.currentTime+i*.088
     const osc=ctx.createOscillator(), amp=ctx.createGain()
     osc.frequency.value=f
-    osc.frequency.exponentialRampToValueAtTime(f*.78,at+.08)
+    if(!turning)osc.frequency.exponentialRampToValueAtTime(f*.78,at+.08)
     amp.gain.setValueAtTime(.0001,at)
-    amp.gain.exponentialRampToValueAtTime(.068,at+.004)
+    amp.gain.exponentialRampToValueAtTime(turning?.036:.068,at+.004)
     amp.gain.exponentialRampToValueAtTime(.0001,at+.095)
     osc.connect(amp);amp.connect(ctx.destination);osc.start(at);osc.stop(at+.1)
   })
@@ -224,17 +222,15 @@ el('logSave').onclick=()=>{
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }
-/** Start or go on with the try-out or one half of the speed test. */
+/** Start or go on with one half of the speed test. */
 function startDrill(){
   if(state.drill && !state.drill.done)return
-  const attempt=trying&&nextTry(loadTry()), next=attempt?undefined:nextStep(loadSpeed(box))
-  if(attempt?attempt.kind!=='try':next!.kind!=='type')return
-  const drill=state.drill=new Drill(state.sprint!,state.c,attempt?.kind==='try'?
-    {keyboard:'twint9',session:0,left:stages.slice(attempt.from).map(s=>s.sentence),stages}:
-    next as Extract<typeof next,{kind:'type'}>)
+  const next=nextStep(loadSpeed(box))
+  if(next.kind!=='type')return
+  const drill=state.drill=new Drill(state.sprint!,state.c,next)
   state.practice=true
   drill.onStart=()=>{nativeField.value=''}
-  drill.onTime=(sentence,ms)=>attempt?saveTry({done:drill.number}):saveTime(drill.keyboard,sentence,ms,box)
+  drill.onTime=(sentence,ms)=>saveTime(drill.keyboard,sentence,ms,box)
   drill.onDone=()=>state.xr?state.exit():location.reload()
   state.dirty()
 }
@@ -255,21 +251,10 @@ function showGuide(){
   if(!guided)return
   const note=el('speed-note')
   note.hidden=false
-  if(trying?.kind==='try'){
-    note.innerHTML='<b>Try the new keyboard, in VR.</b> The letters now sit around your thumbs, and the text between your hands. Select the green button. '+
-      'The panel tells you what to do in each of '+stages.length+' short sentences. About 5 minutes, nothing is timed.'
-    el('switchTip').hidden=true
-    return
-  }
-  if(trying){
-    const {text,answers}=choices[trying.question]
-    ask(text,answers,value=>saveTry({[trying.question]:value} as Partial<Tryout>))
-    return
-  }
   if(!step)return
   if(step.kind==='ask'){ask(questions[step.question],answers,value=>saveAnswer(step.question,value as Answer,box));return}
   const before=layout==='hands'?pace(loadSpeed()):null
-  const text=[describeSpeed(loadSpeed(box)),before?'Earlier, with the floating panel: TwinT9 '+before.toFixed(1)+' words per minute.':''].filter(Boolean).join('\n')
+  const text=[describeSpeed(loadSpeed(box)),before?'Earlier, with the floating panel and the old pinch: TwinT9 '+before.toFixed(1)+' words per minute.':''].filter(Boolean).join('\n')
   el('check-result').hidden=!text
   el('check-text').textContent=text
   if(step.kind==='done'){note.innerHTML='<b>The speed test is finished.</b> Enter VR to type freely.';return}
@@ -284,8 +269,8 @@ function showGuide(){
 showGuide()
 function entryLabel(){
   entry.classList.toggle('flat',!!typing&&native)
-  if(typing||trying?.kind==='try'){
-    const begun=state.drill?.started || (typing?typing.left.length<sentences.length:loadTry().done>0)
+  if(typing){
+    const begun=state.drill?.started || typing.left.length<sentences.length
     entry.querySelector('span')!.textContent=begun?'Continue':'Start typing'
     return
   }
@@ -314,7 +299,7 @@ entry.onclick=async()=>{
     if(state.sprint!.phase==='ready' && state.nativeStart!())state.drill!.start()
     return
   }
-  if(typing||trying?.kind==='try')startDrill()
+  if(typing)startDrill()
   if(state.check?.phase==='result')state.check=undefined
   // A check that was left early goes on where it stopped.
   if(!state.check && (checkDue()||wantCheck))state.startCheck()
@@ -343,6 +328,6 @@ entry.onclick=async()=>{
 }
 
 // The emulation module is removed from production by Vite.
-if(import.meta.env.DEV && trial && !native && step?.kind!=='ask' && trying?.kind!=='ask'){
+if(import.meta.env.DEV && trial && !native && step?.kind!=='ask'){
   import('../tests/trial.js').then(m=>m.prepare(state,entry))
 }

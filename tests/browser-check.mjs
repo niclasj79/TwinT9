@@ -1,5 +1,5 @@
-// Runs the guided gesture check in a real browser with simulated hands. Needs Playwright.
-// Every left pinch is answered with a tap, so the check must end early with Stop.
+// Runs the guided switching check in a real browser with simulated hands. Needs Playwright.
+// Three prompts get a wrong answer first, so the check must end with Not yet.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -24,6 +24,9 @@ try{
   await page.goto(base+'/')
   assert.match(await page.locator('#enter').textContent(),/Start check/)
   assert.ok(await page.locator('#check-note').isVisible())
+  // A pass in the earlier check, which never tested switching, does not count.
+  await page.evaluate(()=>localStorage.setItem('twint9-check-v1','{"verdict":"pass","steps":[]}'));await page.reload()
+  assert.match(await page.locator('#enter').textContent(),/Start check/)
   assert.ok(!await page.locator('#check-result').isVisible())
   await page.goto(base+'/?native=1')
   assert.match(await page.locator('#enter').textContent(),/Enter VR/)
@@ -38,28 +41,29 @@ try{
     const image=await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>done(window.xrCanvas.toDataURL('image/jpeg',.92)))))
     await (await import('node:fs/promises')).writeFile(process.env.SHOTS+'/check-'+pattern.replace(/\W+/g,'-')+'.jpg',Buffer.from(image.split(',')[1],'base64'))
   }
-  for(const step of ['PASS check starts','PASS left tap','PASS left pinch','PASS right pinch','Trial passed'])await until(step)
+  for(const step of ['PASS check starts','PASS left right','PASS left choice','PASS right left','Trial passed'])await until(step)
   console.log((await text()).trim())
-  assert.match(await text(),/Result stop after 4 gestures/)
+  assert.match(await text(),/Result not yet/)
   await page.waitForFunction(()=>!document.querySelector('#check-result').hidden)
   const result=await page.locator('#check-text').textContent()
   console.log('\n'+result+'\n')
-  assert.match(result,/^Gesture check: STOP\.[^]*Left hand: tap 6\/6, pinch 0\/6 \(6 as tap\)\nRight hand: tap 6\/6, pinch 6\/6\n/)
+  assert.match(result,/^Switching check: NOT YET\. 21 of 24/)
+  assert.match(result,/Left hand: swipes and taps 3\/6, choices 6\/6\nRight hand: swipes and taps 6\/6, choices 6\/6\nWrong: /)
   // The result survives a reload, and the check is offered again until it is passed.
   await page.goto(base+'/')
   assert.equal(await page.locator('#check-text').textContent(),result)
   assert.match(await page.locator('#enter').textContent(),/Repeat check/)
-  await page.evaluate(()=>localStorage.setItem('twint9-check-v1',localStorage.getItem('twint9-check-v1').replace('"stop"','"pass"')))
+  await page.evaluate(()=>localStorage.setItem('twint9-check-v2',localStorage.getItem('twint9-check-v2').replace('"not yet"','"pass"')))
   await page.reload()
-  // A pass leads on to the try-out of both layouts.
+  // A pass leads on to the speed test.
   assert.match(await page.locator('#enter').textContent(),/Start typing/)
-  assert.match(await page.locator('#speed-note').textContent(),/^Try the new keyboard, in VR\./)
+  assert.match(await page.locator('#speed-note').textContent(),/^Speed test, session 1 of at most 4\. First TwinT9, in VR/)
   assert.ok(!await page.locator('#check-note').isVisible())
   await page.goto(base+'/?free')
   assert.match(await page.locator('#enter').textContent(),/Enter VR/)
   assert.ok(!await page.locator('#speed-note').isVisible())
   await page.goto(base+'/')
-  if(process.env.SHOTS){await page.evaluate(()=>localStorage.setItem('twint9-check-v1',localStorage.getItem('twint9-check-v1').replace('"pass"','"stop"')));await page.setViewportSize({width:1280,height:860});await page.reload();await page.waitForTimeout(400);await page.screenshot({path:process.env.SHOTS+'/check-page.png'})}
+  if(process.env.SHOTS){await page.evaluate(()=>localStorage.setItem('twint9-check-v2',localStorage.getItem('twint9-check-v2').replace('"pass"','"not yet"')));await page.setViewportSize({width:1280,height:860});await page.reload();await page.waitForTimeout(400);await page.screenshot({path:process.env.SHOTS+'/check-page.png'})}
   assert.deepEqual(errors,[])
   console.log('PASS guided check in the browser')
 }finally{

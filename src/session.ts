@@ -1,6 +1,6 @@
 import type { Sprint } from './sprint.ts'
-import { bindings, Composer, sides } from './composer.ts'
-import type {Side} from './composer.ts'
+import { bindings, Composer, marks, sides } from './composer.ts'
+import type {Side, State} from './composer.ts'
 import type {HandMode} from './hand.ts'
 import { Check } from './check.ts'
 import type { CheckResult } from './check.ts'
@@ -12,9 +12,11 @@ export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
 export type Layout='hands'|'panel'
 export type Board = 'ABC'|keyof typeof trays
 /** `late` marks a swipe the hand gate accepted just after the pose left typing.
- * `rest` marks a fingertip pinch made in the typing posture, without a ray target. */
+ * `rest` marks a click on a pinch key of the page. In VR, see `Dial`. */
 export type Press = {side:Side, button:number, target?:string, revision?:number, late?:boolean, rest?:boolean}
-export type Signal = 'key'|'click'|'erase'|'finish'
+/** A held pinch. Turning the wrist moves `slot` along the options, and letting go enters it. */
+export type Dial = {options:readonly string[], slot:number, turn:number, sure:boolean, revision:number}
+export type Signal = 'key'|'click'|'erase'|'finish'|'turn'
 export class Session {
   c = new Composer()
   sprint?:Sprint
@@ -27,6 +29,10 @@ export class Session {
   nativeStop?:()=>void
   mode: Record<Side,HandMode>={left:'typing',right:'typing'}
   hover:Record<Side,string>={left:'',right:''}
+  dial:Partial<Record<Side,Dial>>={}
+  /** How the last held pinch ended, for the picture at the hand. */
+  ended:Record<Side,string>={left:'',right:''}
+  private written:Partial<Record<Side,{state:State,revision:number}>>={}
   last:Record<Side,string>={left:'',right:''}
   flash:Record<Side,string>={left:'',right:''}
   strength:Record<Side,number>={left:1,right:1}
@@ -44,7 +50,8 @@ export class Session {
   messageEnd=0
   changes=0
   info: Record<Side,string>={left:'',right:''}
-  onSignal: (event:Signal)=>void=()=>{}
+  /** `step` raises the note of a turn, so the options can be told apart by ear. */
+  onSignal: (event:Signal,step?:number)=>void=()=>{}
   /** A recognized swipe or tap that the text rules refused. */
   onRefuse: (side:Side)=>void=()=>{}
   exit: ()=>void=()=>{}
@@ -80,8 +87,10 @@ export class Session {
     this.guide=false
     for(const side of sides){
       this.setHand(side,xr?'lost':'typing')
-      this.last[side]=this.info[side]=this.hover[side]=''
+      this.last[side]=this.info[side]=this.hover[side]=this.ended[side]=''
     }
+    this.dial={}
+    this.written={}
     this.message=''
     if(xr)this.check?.resume()
     this.dirty()
@@ -95,11 +104,10 @@ export class Session {
     if(this.sprint?.tick())this.dirty()
     if(this.xr && this.check?.tick(time,this.mode))this.dirty()
     if(this.drill && this.drill.system!==this.xr && this.drill.tick(time,this.mode))this.dirty()
-    if(this.drill?.layout && this.drill.layout!==this.layout){this.layout=this.drill.layout;this.dirty()}
     for(const h of sides){
       const end=this.transition[h]
       if(!end)continue
-      const goal=this.mode[h]==='typing'?1:this.mode[h]==='pointing'?.38:.56
+      const goal=this.mode[h]==='typing'?1:this.mode[h]==='choosing'?0:this.mode[h]==='pointing'?.38:.56
       const blend=Math.max(0,Math.min(1,1-(end-time)/90))
       this.strength[h]+=(goal-this.strength[h])*blend
       if(time>=end)this.transition[h]=0
@@ -126,6 +134,7 @@ export class Session {
     if(!action)return false
     if(action==='backspace' && this.sprint?.phase==='running' && this.sprint.mode==='forgiving')return false
     this.message=''
+    const state=this.c.save()
     const write=()=>{
       if(action==='backspace') this.c.erase()
       else if(action==='confirmSpace'){if(!this.c.commit(true))return false}
@@ -136,11 +145,94 @@ export class Session {
       if(!this.sprint && action==='confirmSpace')this.board='ABC'
       return false
     }
+    this.written[side]={state,revision:this.c.revision}
     this.entered(side,side+button,this.finished()??(action==='backspace'?'erase':'key'))
     return true
   }
   private finished():Signal|undefined{return this.sprint?.phase==='result'?'finish':undefined}
-  /** Left pinch: next punctuation mark. Right pinch: next word choice. */
+  /** What a held pinch offers: marks on the left hand, words on the right. */
+  options(side:Side):readonly string[]{
+    if(this.check)return this.check.options(side)
+    if(this.drill?.done || this.sprint?.native || !this.focus || this.guide)return []
+    return side==='left'?marks:this.c.spelling?[]:this.c.matches
+  }
+  /** Fingertips meet. Nothing is chosen yet. */
+  grip(side:Side){
+    this.dial[side]={options:this.options(side),slot:-1,turn:0,sure:false,revision:this.c.revision}
+    this.dirty()
+  }
+  /** The pinch is meant. `stray` says that this hand's last swipe or tap was part of the movement. */
+  settle(side:Side,stray:boolean){
+    const dial=this.dial[side], last=this.written[side]
+    if(!dial)return
+    // Leave a finished sentence alone, and a text the other hand has changed since.
+    if(stray && this.check)this.check.takeBack()
+    else if(stray && last?.revision===this.c.revision && this.sprint?.phase!=='result')this.c.takeBack(last.state)
+    this.written[side]=undefined
+    this.message=''
+    this.dial[side]={...dial,options:this.options(side),sure:true,revision:this.c.revision}
+    this.dirty()
+  }
+  /** False when the options changed under a turned wrist, so that the turn must start again. */
+  turn(side:Side,turn:number,slot:number):boolean{
+    const dial=this.dial[side]
+    if(!dial)return true
+    if(side==='right' && dial.sure && dial.revision!==this.c.revision && !this.check){
+      this.dial[side]={...dial,options:this.options(side),slot:-1,turn:0,revision:this.c.revision}
+      this.dirty()
+      return false
+    }
+    dial.turn=turn
+    if(slot!==dial.slot){
+      dial.slot=slot
+      this.onSignal('turn',slot+1)
+      this.dirty()
+    }
+    return true
+  }
+  /** Fingertips part. Enter the option, if there is one. */
+  letGo(side:Side,slot:number){
+    const dial=this.dial[side], value=dial?.options[slot]
+    delete this.dial[side]
+    this.ended[side]=value??''
+    this.dirty()
+    if(this.check){if(dial)this.check.choose(side,slot);return}
+    if(!dial || value===undefined){
+      if(dial && !dial.options.length && side==='right' && !this.c.spelling)this.notify(this.c.tokens.length?'Unknown word. Open a palm to spell it.':'No word to choose yet. Swipe first.')
+      return
+    }
+    if(side==='left' && !this.c.display.trim()){this.notify('Type a word first.');this.onRefuse(side);return}
+    // With both hands turned, the text shows the right hand's word and this mark. Enter both.
+    const word=side==='left'?this.dial.right?.options[this.dial.right.slot]:undefined, {pick}=this.c
+    if(word!==undefined && this.c.matches.includes(word))this.c.pick=this.c.matches.indexOf(word)
+    const write=()=>side==='left'?this.c.mark(value):this.c.commit(true,value)
+    if(!(this.sprint?this.sprint.apply(this.c,write):write())){
+      this.ended[side]=''
+      this.c.pick=pick
+      if(this.c.spelling)this.notify('Unknown word. Open a palm to spell it.')
+      this.onRefuse(side)
+      return
+    }
+    this.entered(side,side+'0',this.finished()??'click')
+  }
+  /** The pinch was not meant, or the hand was lost. Nothing is entered. */
+  release(side:Side){
+    if(!this.dial[side])return
+    delete this.dial[side]
+    this.ended[side]=''
+    this.dirty()
+  }
+  /** The text as it would read if the wearer let go now. */
+  get view():{text:string,start:number,by?:Side}{
+    const c=this.c, plain={text:c.display,start:c.text.length}, {left,right}=this.dial
+    if(this.check)return plain
+    const word=right?.options[right.slot], mark=left?.options[left.slot]
+    if(word!==undefined)return {text:c.text+word+(mark??''),start:c.text.length,by:'right'}
+    if(mark===undefined || !plain.text.trim() || (c.tokens.length&&!c.shown))return c.pick===null?plain:{...plain,by:'right'}
+    const text=c.tokens.length?c.text+c.shown:c.autoSpace?c.text.slice(0,-1):c.text
+    return {text:text+mark,start:c.tokens.length?c.text.length:text.length,by:'left'}
+  }
+  /** On the page, a click steps through the marks or the words. */
   private pinch({side,revision}:Press):boolean{
     // The other hand just changed the text, so this pinch answers an old word.
     if(this.sprint?.native || !this.focus || this.guide || revision!==this.c.revision)return false
@@ -176,6 +268,7 @@ export class Session {
   private routeCheck(presses:Press[]){
     for(const {side,button,target,rest} of presses){
       if(button || rest){
+        this.entered(side,side+button,'key')
         if(this.check!.press(side,button)){this.check=undefined;break}
       }else if(target && this.mode[side]==='pointing'){
         this.entered(side,target,'click')

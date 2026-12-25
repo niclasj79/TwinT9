@@ -82,11 +82,25 @@ function setup(hz=90,sprint=false){
     hands[side].updatePinchValue(0)
     frame(5)
   }
+  /** Hold a pinch, turn the forearm by some degrees, and let go. Inward is positive. */
+  function choose(side,degrees,{before=()=>{},during=()=>{}}={}){
+    const hand=hands[side], sign=side==='right'?1:-1
+    const roll=d=>hand.quaternion.set(0,0,Math.sin(sign*d*Math.PI/360),Math.cos(d*Math.PI/360))
+    before()
+    for(const level of [.2,.5,.75,.93,1]){hand.updatePinchValue(level);frame(2)}
+    frame(6)
+    for(let i=1;i<=12;i++){roll(degrees*i/12);frame()}
+    frame(12);during()
+    hand.updatePinchValue(0);frame(8)
+    for(let i=11;i>=0;i--){roll(degrees*i/12);frame()}
+    frame(20)
+  }
   function type(side){
     hands[side].position.set(side==='left'?-.22:.22,-.184,-.42)
     hands[side].quaternion.set(0,0,0,1)
     hands[side].poseId='microgesture'
-    frame(10)
+    // A closing palm needs a moment before its swipes count.
+    frame(20)
     assert.equal(state.mode[side],'typing')
   }
   function gesture(side,action){
@@ -107,27 +121,31 @@ function setup(hz=90,sprint=false){
     }
   }
   type('left');type('right')
-  return {panel,eye,swipe,state,frame,hud,hands,tracked,point,pinch,type,gesture,advance:d=>{sprintNow+=d;state.tick(sprintNow);frame()}}
+  return {panel,eye,swipe,state,frame,hud,hands,tracked,point,pinch,choose,type,gesture,advance:d=>{sprintNow+=d;state.tick(sprintNow);frame()}}
 }
 
 for(const hz of [72,90]){
-  test('IWER '+hz+' Hz • Come home. • both hands stay at rest',()=>{
-    const {state:s,swipe,gesture,pinch,tracked,frame}=setup(hz)
+  test('IWER '+hz+' Hz • Come home? • switch between swipes and held pinches',()=>{
+    const {state:s,swipe,gesture,choose,tracked,frame}=setup(hz)
     swipe('come')
     gesture('left','tap')
     assert.equal(s.c.text,'Come ')
     swipe('home')
     assert.equal(s.c.draft,'good')
-    pinch('right')
-    assert.equal(s.c.display,'Come home')
-    gesture('left','tap')
+    choose('right',27,{during:()=>{
+      assert.equal(s.mode.right,'choosing')
+      assert.equal(s.view.text,'Come home')
+      assert.equal(s.c.display,'Come good')
+    }})
     assert.equal(s.c.text,'Come home ')
     gesture('right','tap')
-    assert.deepEqual([s.c.text,s.c.draft],['Come ','home'])
-    pinch('left')
-    assert.equal(s.c.text,'Come home. ')
-    pinch('left');pinch('left')
+    assert.deepEqual([s.c.text,s.c.tokens.length],['Come ',4])
+    choose('right',-27)
+    assert.equal(s.c.text,'Come home ','turning outward works too')
+    choose('left',37)
     assert.equal(s.c.text,'Come home? ')
+    choose('left',0);choose('right',0);choose('left',9)
+    assert.equal(s.c.text,'Come home? ','a pinch without a turn')
     frame(5)
     for(const side of ['left','right']){
       assert.equal(tracked[side].ray.visible,false)
@@ -136,28 +154,37 @@ for(const hz of [72,90]){
   })
 }
 
-test('IWER • fast, slow and held pinches count once, and a swipe follows cleanly',()=>{
-  const {state:s,hands,frame,swipe,gesture}=setup()
-  swipe('home')
-  const close=(...levels)=>{for(const level of levels){hands.right.updatePinchValue(level);frame()}}
-  close(1);frame(3);close(0);frame(8)
-  assert.equal(s.c.draft,'Home')
-  close(...Array.from({length:30},(_,i)=>(i+1)/30));frame(120)
-  assert.equal(s.c.draft,'Gone')
-  close(.6,.3,0);frame(8)
-  assert.equal(s.c.draft,'Gone')
-  gesture('right','swipe-left')
-  assert.equal(s.c.tokens.length,5)
-  assert.equal(s.c.pick,null)
+test('IWER • twenty switches between swipes, taps and choices, with a stray around every pinch',()=>{
+  const {state:s,hands,frame,choose,gesture}=setup()
+  const stray=(side,name)=>{hands[side].updateGestureButton(name,1);frame(2);hands[side].updateGestureButton(name,0)}
+  for(let i=0;i<20;i++){
+    s.c.clear();s.c.text='x '
+    for(const g of ['swipe-right'])gesture('left',g)
+    frame(25)
+    const side=i%2?'left':'right', name=['tap','swipe-left','swipe-right','swipe-forward'][i%4]
+    choose(side,17,{before:()=>{stray(side,name);frame(3)}})
+    assert.match(s.c.text,side==='left'?/^x \S+\. $/:/^x \S+ $/,i+' '+name)
+    gesture('left','swipe-right')
+    assert.equal(s.c.tokens.length,1,'a swipe after the pinch counts again')
+  }
 })
 
-test('IWER • taps and swipes are never taken for a pinch',()=>{
+test('IWER • taps and swipes are never taken for a choice',()=>{
   const {state:s,swipe,gesture}=setup()
   swipe('home')
-  const {pick}=s.c
   for(const side of ['left','right'])for(let i=0;i<5;i++)gesture(side,'tap')
-  assert.equal(pick,null)
   assert.ok(!/[.,?!]/.test(s.c.text))
+  assert.deepEqual(s.dial,{})
+})
+
+test('IWER • the thumb wheel holds still while the wrist turns',()=>{
+  const {tracked,choose}=setup(), {right}=tracked, at=()=>right.thumbPlace(new T.Vector3()), thumb=()=>right.joints['index-finger-phalanx-distal'].clone()
+  const from=at(), start=thumb()
+  choose('right',45,{during:()=>{
+    assert.ok(thumb().distanceTo(start)>.02,'thumb '+thumb().distanceTo(start))
+    // The simulated hand turns about a point beside the palm, not about the forearm, so allow for that.
+    assert.ok(at().distanceTo(from)<.022,'moved '+at().distanceTo(from))
+  }})
 })
 
 for(const [side,hz] of [['left',72],['right',90]]){
@@ -202,16 +229,18 @@ test('IWER • close and reopen preserve a draft',()=>{
 test('IWER • a lost hand, held pinch and menu cannot send extra input',()=>{
   const {state:s,hands,frame,swipe}=setup()
   swipe('home')
-  hands.left.updatePinchValue(1);frame(10)
-  assert.equal(s.c.text,'Good. ')
-  hands.left.connected=false;frame()
+  hands.left.updatePinchValue(1);frame(20)
+  assert.equal(s.mode.left,'choosing')
+  hands.left.quaternion.set(0,0,-.2,.98);frame(12)
+  assert.ok(s.dial.left.slot>=0)
+  hands.left.connected=false;frame(30)
   assert.equal(s.mode.left,'lost')
   hands.left.connected=true;frame(12)
-  assert.equal(s.c.text,'Good. ')
+  assert.deepEqual([s.dial.left,s.c.text],[undefined,''])
   hands.right.updateGestureButton('menu',1);frame()
   assert.deepEqual(s.mode,{left:'lost',right:'lost'})
   hands.right.updateGestureButton('menu',0);frame(10)
-  assert.equal(s.c.text,'Good. ')
+  assert.equal(s.c.text,'')
 })
 
 test('IWER • a held ray pinch keeps its first target while the hand drifts',()=>{
@@ -257,26 +286,24 @@ test('IWER • either hand can aim at every control, near or stretched',()=>{
   s.guide=true;s.dirty();sweep('help')
 })
 
-/** Do what the panel asks until it shows a result. */
-function follow(x,act=(side,gesture)=>gesture==='pinch'?x.pinch(side,3):x.gesture(side,{tap:'tap',left:'swipe-left',right:'swipe-right',forward:'swipe-forward',backward:'swipe-backward'}[gesture])){
+/** Do what the check asks until it shows a result. */
+const swipeFor={tap:'tap',left:'swipe-left',right:'swipe-right',forward:'swipe-forward',backward:'swipe-backward'}
+function follow(x,act=({side,thumb,slot})=>thumb?x.gesture(side,swipeFor[thumb]):x.choose(side,17+10*slot)){
   const {state:s,frame}=x
   s.startCheck()
   const saved=[]
   s.onCheck=r=>saved.push(r)
   for(let i=0;i<20000&&s.check.phase!=='result';i++){
-    const {phase,step,outcomes}=s.check
-    if(phase==='run' && outcomes.length<step.count)act(step.side,step.gesture)
+    if(s.check.phase==='run' && !s.check.done)act(s.check.prompt)
     else frame()
   }
   return saved
 }
-test('IWER • the guided check runs by itself, counts every gesture and leads on to typing',()=>{
+test('IWER • the guided check runs by itself, switches at every prompt and leads on to typing',()=>{
   const x=setup(), {state:s,gesture,frame}=x, saved=follow(x)
   assert.equal(saved.length,1)
-  assert.deepEqual(saved[0].steps.map(r=>[r.side,r.gesture,r.outcomes.filter(o=>o==='ok').length]),
-    saved[0].steps.map(r=>[r.side,r.gesture,r.count]))
-  assert.equal(saved[0].steps.length,12)
-  assert.equal(saved[0].verdict,'pass')
+  assert.deepEqual(saved[0].hands,{left:{thumb:[6,6],choice:[6,6]},right:{thumb:[6,6],choice:[6,6]}})
+  assert.deepEqual([saved[0].verdict,saved[0].wrong,saved[0].resting],['pass',[],0])
   // Nothing done in the check may reach the text. A stray tap must not skip the result.
   assert.equal(s.c.display,'')
   gesture('left','tap')
@@ -287,20 +314,14 @@ test('IWER • the guided check runs by itself, counts every gesture and leads o
   gesture('left','swipe-right')
   assert.equal(s.c.groups[0],'GHI')
 })
-test('IWER • taps reported as pinches end the check early',()=>{
-  const x=setup(), [r]=follow(x,side=>x.pinch(side,3))
-  assert.equal(r.verdict,'stop')
-  assert.equal(r.steps.length,4)
-  assert.ok(r.steps[0].outcomes.every(o=>o==='as pinch'))
-})
 test('IWER • the check waits while the hand is away and says why',()=>{
   const x=setup(), {state:s,hands,frame,type}=x
   s.startCheck();frame(120)
   assert.equal(s.check.phase,'lead')
-  frame(470)
+  frame(420)
   assert.equal(s.check.phase,'run')
   hands.left.connected=false;frame(900)
-  assert.deepEqual([s.check.paused,s.check.lost,s.check.outcomes.length],['lost',1,0])
+  assert.deepEqual([s.check.paused,s.check.lost,s.check.index],['lost',1,0])
   hands.left.connected=true;type('left')
   assert.equal(s.check.paused,'')
   hands.right.updateGestureButton('menu',1);frame(3)
@@ -321,8 +342,8 @@ test('IWER • either hand can aim at every control of the check',()=>{
     }
   }
   s.startCheck();s.dirty();sweep('start')
-  for(const verdict of ['pass','repeat','stop']){
-    s.check.phase='result';s.check.result={date:'',verdict,lost:0,steps:[]};s.dirty();sweep(verdict)
+  for(const verdict of ['pass','repeat','not yet']){
+    s.check.phase='result';s.check.result={date:'',verdict,lost:0,wrong:[],resting:0,strays:{before:[],after:[90],short:0},hands:{left:{thumb:[6,6],choice:[5,6]},right:{thumb:[6,6],choice:[6,6]}}};s.dirty();sweep(verdict)
   }
   point('right','check:again');pinch('right')
   assert.equal(s.check.phase,'ready')

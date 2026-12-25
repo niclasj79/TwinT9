@@ -8,7 +8,7 @@ import { Sprint } from '../src/sprint.ts'
 const curl={facing:.1,index:1.41,middle:1,thumb:.43,ray:true}
 const open={facing:.8,index:1.83,middle:1.92,thumb:1.3,ray:true}
 
-test('debounce holds, cross-pose pinches and overlapping tap/pinch signals',()=>{
+test('held taps count once, and a pinch that began while pointing needs a release first',()=>{
   const gate=new HandGate(), source={}
   let time=0
   const read=(pose,pressed=0)=>gate.sample({pose,source,pressed,supported:true},time+=55)
@@ -19,14 +19,10 @@ test('debounce holds, cross-pose pinches and overlapping tap/pinch signals',()=>
   read(curl)
   assert.equal(read(curl,1<<9),9)
   read(curl)
-  assert.equal(read(curl,513),null)
-  assert.equal(read(open,1),null)
-  assert.equal(read(open,1),null)
-  read(open)
+  read(open);read(open)
   assert.equal(read(open,1),0)
   assert.equal(read(open,1),null)
-  assert.equal(read(curl),null)
-  read(curl)
+  for(let i=0;i<5;i++)assert.equal(read(curl),null)
   assert.equal(read(curl,1<<7),7)
 })
 
@@ -44,7 +40,7 @@ test('a swipe survives a short pose disturbance and is typed once',()=>{
   }
 })
 
-test('the swipe window never outlives typing, a pinch, an overlap, a menu or lost tracking',()=>{
+test('the swipe window never outlives typing, an overlap, a menu or lost tracking',()=>{
   function run(steps){
     const gate=new HandGate(), source={}
     for(let t=0;t<=110;t+=11)gate.sample({source,pose:curl,pressed:0,supported:true},t)
@@ -54,9 +50,6 @@ test('the swipe window never outlives typing, a pinch, an overlap, a menu or los
   }
   const swipe=1<<5, tap=1<<9
   assert.deepEqual(run([[11,open,0],[SWIPE_GRACE_MS,open,swipe]]),[null,'pointing'])
-  assert.deepEqual(run([[11,open,1],[11,open,tap]]),[null,'changing'])
-  assert.deepEqual(run([[11,curl,1],[11,curl,tap]]),[null,'changing'])
-  assert.deepEqual(run([[11,open,swipe|1]]),[null,'overlap'])
   assert.deepEqual(run([[11,open,swipe|tap],[11,open,tap],[11,open,tap|swipe]]),[null,'changing'])
   assert.deepEqual(run([[11,curl,1<<4],[11,curl,swipe]]),[null,'unarmed'])
   assert.deepEqual(run([[11,null,0],[11,curl,swipe]]),[null,'unarmed'])
@@ -99,27 +92,6 @@ function english(text=''){
   return s
 }
 
-test('a pinch from rest counts once, and only from a settled typing hand',()=>{
-  const gate=new HandGate(), source={}
-  let time=0
-  const read=(pose,pressed=0,ms=11)=>[gate.sample({pose,source,pressed,supported:true},time+=ms),gate.rest]
-  const settle=pose=>{for(let i=0;i<8;i++)read(pose)}
-  settle(curl)
-  // The closing hand can leave the typing pose just before the button reports.
-  read({...curl,index:.7})
-  assert.deepEqual(read(curl,1),[0,true])
-  assert.deepEqual(read(curl,1),[null,false])
-  read(curl);assert.deepEqual(read(curl,1),[null,false],'a one-frame flicker')
-  settle(curl)
-  assert.deepEqual(read(curl,1),[0,true])
-  settle(curl)
-  assert.deepEqual(read(curl,1|1<<9),[null,false],'tap and pinch together')
-  settle(open)
-  assert.deepEqual(read(open,1),[0,false],'a pointing pinch belongs to the ray')
-  settle(open);read(curl)
-  assert.equal(read(curl,1)[1],false,'just back from pointing')
-})
-
 test('real word frequency ranks the choices',()=>{
   for(const [word,rival] of [['of','me'],['he','if'],['on','no']]){
     const {c}=english('x ')
@@ -136,7 +108,7 @@ test('real word frequency ranks the choices',()=>{
   }
 })
 
-test('right pinch steps through the choices and Accept commits the word on show',()=>{
+test('on the page, a right click steps through the choices and Accept commits the word on show',()=>{
   const s=english('Come ')
   enter(s.c,'home')
   assert.deepEqual(s.c.matches,['good','home','gone'])
@@ -186,7 +158,7 @@ test('Delete right after Accept reopens the word with its choice',()=>{
   assert.equal(s.c.text,'Come home')
 })
 
-test('left pinch steps through punctuation and Delete takes the whole step back',()=>{
+test('on the page, a left click steps through punctuation and Delete takes the whole step back',()=>{
   const s=english('Come ')
   enter(s.c,'home');pinch(s,'right')
   for(const mark of ['.',',','?','!','.']){

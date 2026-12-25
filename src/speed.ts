@@ -1,5 +1,6 @@
 import type { Composer, Side } from './composer.ts'
 import type { HandMode } from './hand.ts'
+import type { Layout } from './session.ts'
 import { levels } from './sprint.ts'
 import type { Sprint } from './sprint.ts'
 
@@ -92,6 +93,11 @@ export function describe(sessions:SpeedSession[]):string{
 const KEY='twint9-speed-v1'
 type Store=Pick<Storage,'getItem'|'setItem'>
 const local=()=>{try{return globalThis.localStorage}catch{return undefined}}
+/** Every change to how typing works gets its own results, or old and new speeds would mix.
+ * The floating panel, with a pinch that typed by itself, keeps the name it always had. */
+export function speedStore(layout:Layout,store:Store|undefined=local()):Store|undefined{
+  return layout==='panel'?store:store&&{getItem:k=>store.getItem(k+'-turn'),setItem:(k,v)=>store.setItem(k+'-turn',v)}
+}
 /** Times and answers stay on this device and hold no typed text. */
 export function loadSpeed(store:Store|undefined=local()):SpeedSession[]{
   try{
@@ -116,9 +122,7 @@ export function saveAnswer(question:Question,answer:Answer,store:Store|undefined
 }
 
 const SETTLE=1200, REST=2200, LEAVE=3200
-/** A sentence that also sets the layout and says how to hold the hands. */
-export type Stage={layout:'hands'|'panel',note:string}
-/** Runs sentences back to back: one half of a speed session, or the try-out. */
+/** Runs sentences back to back: one half of a speed session. */
 export class Drill {
   keyboard:Keyboard
   session:number
@@ -133,20 +137,16 @@ export class Drill {
   private last=NaN
   private reported=false
   private left0:number
-  private stages?:Stage[]
-  /** `stages` lists the whole try-out. `left` holds the sentences still to do. */
-  constructor(sprint:Sprint,c:Composer,{keyboard,session,left,stages}:{keyboard:Keyboard,session:number,left:number[],stages?:Stage[]}){
-    this.sprint=sprint;this.c=c;this.keyboard=keyboard;this.session=session;this.left=[...left];this.left0=left.length;this.stages=stages
+  /** `left` holds the sentences still to do. */
+  constructor(sprint:Sprint,c:Composer,{keyboard,session,left}:{keyboard:Keyboard,session:number,left:number[]}){
+    this.sprint=sprint;this.c=c;this.keyboard=keyboard;this.session=session;this.left=[...left];this.left0=left.length
     sprint.control('strict',c)
     this.load()
   }
   get system(){return this.keyboard==='system'}
-  get total(){return this.stages?.length??sentences.length}
+  get total(){return sentences.length}
   get number(){return Math.min(this.total,this.total-this.left.length+1)}
-  get label(){return (this.stages?'Try-out  ·  ':'Speed test  ·  Sentence ')+this.number+' of '+this.total}
-  private get stage(){return this.stages?.[this.number-1]}
-  get note(){return this.stage?.note}
-  get layout(){return this.stage?.layout}
+  get label(){return 'Speed test  ·  Sentence '+this.number+' of '+this.total}
   get started(){return this.left.length<this.left0}
   private load(){
     this.sprint.setLanguage(language)

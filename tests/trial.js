@@ -4,8 +4,8 @@ import { XRDevice, metaQuest3 } from 'iwer'
 import { Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import { Hud, W, H } from '../src/hud.ts'
 import { panelWidth, pinPanel } from '../src/xr.ts'
-import { bindings } from '../src/composer.ts'
-import { steps } from '../src/check.ts'
+import { bindings, marks } from '../src/composer.ts'
+import { prompts } from '../src/check.ts'
 
 export async function prepare(s,entry){
   const d=new XRDevice(metaQuest3,{stereoEnabled:false})
@@ -20,7 +20,8 @@ export async function prepare(s,entry){
     hand.position.set(d.position.x+p.x,d.position.y+p.y,d.position.z+p.z)
     hand.quaternion.set(q.x,q.y,q.z,q.w)
   }
-  const rest=side=>place(side,'microgesture',new Vector3(side==='left'?-.22:.22,-.184,-.42))
+  /** The typing pose, turned inward by some degrees. */
+  const rest=(side,turn=0)=>place(side,'microgesture',new Vector3(side==='left'?-.22:.22,-.184,-.42),new Quaternion().setFromAxisAngle(new Vector3(0,0,1),radians(side==='left'?-turn:turn)))
   function face(degrees){
     heading.setFromAxisAngle(up,radians(degrees))
     d.quaternion.set(heading.x,heading.y,heading.z,heading.w)
@@ -64,6 +65,21 @@ export async function prepare(s,entry){
     await wait(()=>d.hands[side].pinchValue===0,'release')
     await pause(150)
   }
+  /** Hold a pinch, turn to an option (0 is the first), and let go. */
+  async function choose(side,slot){
+    const goal=17+10*slot
+    for(let v=.1;v<1;v+=.1){d.hands[side].updatePinchValue(v);await pause(16)}
+    d.hands[side].updatePinchValue(1)
+    await wait(()=>s.dial[side]?.sure,'the ring')
+    for(let i=1;i<=10;i++){rest(side,goal*i/10);await pause(16)}
+    await wait(()=>s.dial[side]?.slot===slot,'option '+(slot+1))
+    await pause(150)
+    d.hands[side].updatePinchValue(0)
+    await wait(()=>!s.dial[side],'letting go')
+    rest(side)
+    await wait(()=>s.mode[side]==='typing','the hand back')
+    await pause(60)
+  }
   // Point the hand's forward axis at one control on the pinned panel.
   function aim(side,id){
     const hud=new Hud(document.createElement('canvas'),s)
@@ -91,43 +107,49 @@ export async function prepare(s,entry){
     await type('home')
     await wait(()=>s.c.draft==='good','first choice')
     await pause(200)
-    await pinch('right',()=>s.c.display==='Come home','next word by right pinch')
-    log('PASS right pinch / good to home in the sentence')
-    await swipe('left','tap')
-    await wait(()=>s.c.text==='Come home ','accepted choice')
+    await pinch('right',()=>s.dial.right?.sure,'a pinch without a turn')
+    if(s.c.display!=='Come good')throw Error('A pinch alone typed '+s.c.display)
+    log('PASS a pinch alone types nothing')
+    await wait(()=>s.mode.right==='typing','right hand back')
+    await choose('right',1)
+    await wait(()=>s.c.text==='Come home ','second word by a turn')
+    log('PASS right pinch, turn, let go / home')
     await swipe('right','tap')
-    await wait(()=>s.c.draft==='home' && s.c.text==='Come ','reopened word')
-    log('PASS Delete after Accept / home reopened')
-    await pause(200)
-    await pinch('left',()=>s.c.text==='Come home. ','period by left pinch')
-    await pinch('left',()=>s.c.text==='Come home, ','comma by second pinch')
-    log('PASS left pinch / period, then comma')
+    await wait(()=>s.c.tokens.length===4 && s.c.text==='Come ','reopened word')
+    log('PASS Delete takes the choice back')
+    await choose('right',1)
+    await choose('left',2)
+    await wait(()=>s.c.text==='Come home? ','question mark by a turn')
+    log('PASS left pinch, turn, let go / question mark')
     aim('right','mode:123')
     await wait(()=>s.mode.right==='pointing' && s.hover.right==='mode:123','ray on 123')
     await pinch('right',()=>s.board==='123','digits by ray')
     aim('right','char:7')
     await wait(()=>s.hover.right==='char:7','ray on 7')
-    await pinch('right',()=>s.c.text==='Come home, 7','digit by ray')
+    await pinch('right',()=>s.c.text==='Come home? 7','digit by ray')
     log('PASS palm out and ray / 7')
     log('Trial passed')
     // With ?trial&trace, leave VR so the page shows the session log.
     if(new URLSearchParams(location.search).has('trace'))s.exit()
   }
-  /** Follow the guided check, but answer every left pinch with a tap. It must end early with Stop. */
+  /** Follow the guided check, with three wrong answers on the left hand. It must say Not yet. */
   async function check(){
-    // Software rendering is slow, so count less. webxr.test.mjs runs the full length.
-    for(const step of steps)step.count=6
     await wait(()=>s.xr && s.check?.phase==='lead','the check to start by itself')
     log('PASS check starts without a button')
-    for(let i=0;s.check.phase!=='result';){
-      const c=s.check, {side,gesture,count}=c.step, before=c.outcomes.length
-      if(c.phase!=='run' || before>=count){await pause(20);continue}
-      if(gesture==='pinch' && side==='right')await pinch(side,()=>c.outcomes.length>before,'a counted pinch')
-      else await swipe(side,'tap')
-      await wait(()=>c.outcomes.length>before,'a counted gesture')
-      if(!(++i%6))log('PASS '+side+' '+gesture+' / '+c.outcomes.length+' counted')
+    const c=s.check
+    for(let shown=-1;c.phase!=='result';){
+      if(c.phase!=='run' || c.done || c.index===shown){await pause(20);continue}
+      const {side,thumb,slot}=prompts[shown=c.index]
+      if([4,6,10].includes(shown)){
+        await swipe(side,'swipe-left')
+        await wait(()=>c.slip,'the wrong answer to be seen')
+      }
+      if(thumb)await swipe(side,{tap:'tap',left:'swipe-left',right:'swipe-right',forward:'swipe-forward',backward:'swipe-backward'}[thumb])
+      else await choose(side,slot)
+      await wait(()=>c.done||c.index!==shown||c.phase==='result','an answer to prompt '+(shown+1))
+      if(shown===2||shown===3||shown===16)log('PASS '+side+' '+(thumb??'choice'))
     }
-    log('Result '+s.check.result.verdict+' after '+s.check.result.steps.length+' gestures')
+    log('Result '+c.result.verdict)
     await pause(300)
     aim('left','exit')
     await wait(()=>s.hover.left==='exit','ray on Exit VR')
@@ -143,17 +165,15 @@ export async function prepare(s,entry){
     for(const word of s.sprint.target.toLowerCase().match(/\p{L}+/gu)){
       await type(word)
       await wait(()=>c.tokens.length===word.length,'letters of '+word)
-      for(let i=0;i<2&&!same(word);i++){
-        const before=c.shown
-        await pause(150)
-        await pinch('right',()=>c.shown!==before,'another word for '+word)
-      }
-      if(!same(word))throw Error('No '+word+' in '+c.matches)
-      await swipe('left','tap')
+      const slot=c.matches.findIndex(m=>m.toLowerCase()===word)
+      if(slot<0)throw Error('No '+word+' in '+c.matches)
+      if(same(word))await swipe('left','tap')
+      else await choose('right',slot)
       await wait(()=>!c.tokens.length,'accepted '+word)
     }
     await pause(150)
-    await pinch('left',()=>s.sprint.phase==='result','the end of the sentence')
+    await choose('left',marks.indexOf(s.sprint.target.at(-1)))
+    await wait(()=>s.sprint.phase==='result','the end of the sentence')
     log('PASS typed / '+c.text)
     await wait(()=>s.sprint.phase==='countdown'||s.sprint.phase==='running','the next sentence by itself')
     aim('right','drill:skip')
@@ -161,21 +181,6 @@ export async function prepare(s,entry){
     await pinch('right',()=>s.drill.done,'skip')
     log('Trial passed')
   }
-  /** The try-out: one sentence on the floating panel, then the wheels come back by themselves. */
-  async function attempt(){
-    await wait(()=>s.xr && s.layout==='panel' && s.sprint.phase==='running','the floating panel stage')
-    log('PASS floating panel by itself / '+s.drill.note)
-    aim('right','drill:skip')
-    await wait(()=>s.hover.right==='drill:skip','ray on Skip sentence')
-    await pinch('right',()=>s.layout==='hands','the wheels')
-    rest('right')
-    await wait(()=>s.sprint.phase==='running' && s.mode.right==='typing','the last sentence')
-    log('PASS wheels by themselves / '+s.drill.note)
-    aim('left','drill:skip')
-    await wait(()=>s.hover.left==='drill:skip','the panel for an open palm')
-    await pinch('left',()=>s.drill.done,'skip')
-    log('Trial passed')
-  }
-  const trials={check,speed,try:attempt,none:async()=>{}}
+  const trials={check,speed,none:async()=>{}}
   entry.addEventListener('click',()=>(trials[new URLSearchParams(location.search).get('trial')]??run)().catch(e=>log('FAIL '+e.message)),{once:true})
 }

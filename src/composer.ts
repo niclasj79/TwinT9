@@ -57,7 +57,7 @@ function candidates(tokens:string[],lang:Language){
 }
 
 type Token = string // A single T9 digit or an exact Unicode letter.
-type State = Pick<Composer,'text'|'tokens'|'autoSpace'|'spelling'|'pick'|'revision'|'undo'|'cycle'>
+export type State = Pick<Composer,'text'|'tokens'|'autoSpace'|'spelling'|'pick'|'revision'|'undo'|'cycle'>
 export const marks = map.pinch.marks
 const group = (t: Token, lang: Language) =>
   (map.alphabets[lang] as Record<string,string>)[t] ?? t.toUpperCase()
@@ -71,12 +71,12 @@ export class Composer {
   tokens: Token[] = []
   autoSpace = false
   spelling = false
-  /** The word chosen by pinching. Null shows the best match so far. */
+  /** The word chosen by clicking. Null shows the best match so far. */
   pick: number|null = null
   revision = 0
   /** The state before the last accepted step. Any later edit makes it stale. */
   undo?: {revision:number,to:State}
-  /** The mark inserted by the last pinch, which the next pinch replaces. */
+  /** The mark entered by the last click, which the next click replaces. */
   cycle?: {revision:number,index:number}
 
   save(): State {
@@ -84,6 +84,11 @@ export class Composer {
     return {text,tokens:[...this.tokens],autoSpace,spelling,pick,revision,undo,cycle}
   }
   restore(state: State) { Object.assign(this,state) }
+  /** Undo a step that was never meant, as if it had not happened. */
+  takeBack(state: State) {
+    const revision = this.revision+1, still = <T extends {revision:number}>(v?:T) => v && v.revision === state.revision ? {...v,revision} : v
+    this.restore({...state,tokens:[...state.tokens],revision,undo:still(state.undo),cycle:still(state.cycle)})
+  }
   clear() {
     this.text = ''
     this.tokens = []
@@ -97,7 +102,7 @@ export class Composer {
     this.pick = null
     this.revision++
   }
-  /** True while the next left pinch would replace the mark just entered. */
+  /** True while the next click on the marks would replace the one just entered. */
   get cycling() { return this.cycle?.revision === this.revision }
   get groups() { return this.tokens.map(t => group(t,this.language)) }
   get spellIndex() { return this.tokens.findIndex(ambiguous) }
@@ -149,7 +154,7 @@ export class Composer {
     this.tokens.push(t)
     this.revision++
   }
-  /** Show the next choice for this word. Nothing is committed. */
+  /** Show the next choice for this word. Nothing is committed. Only the page uses this. */
   nextWord(): boolean {
     const count = this.matches.length
     if (this.spelling || !count) return false
@@ -209,7 +214,7 @@ export class Composer {
     this.undo = {revision:++this.revision,to:before}
     return true
   }
-  /** Enter the first mark, or replace the one the last pinch entered. */
+  /** Enter the first mark, or replace the one the last click entered. Only the page uses this. */
   nextMark(): boolean {
     if (!this.cycling) {
       if (!this.display.trim() || !this.mark(marks[0])) return false

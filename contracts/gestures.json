@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "hudDistanceMetres": 1.1,
   "quest": {
     "profile": "oculus-hand",
@@ -86,8 +86,14 @@
   "pinch": {
     "gesture": "index-pinch",
     "button": 0,
-    "left": "nextMark",
-    "right": "nextWord",
+    "input": "hold, turn the wrist, let go",
+    "turn": {
+      "startDegrees": 12,
+      "stepDegrees": 10,
+      "returnDegrees": 2.5
+    },
+    "left": "mark",
+    "right": "word",
     "marks": [
       ".",
       ",",

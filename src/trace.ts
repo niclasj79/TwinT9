@@ -3,12 +3,12 @@ import type { Side } from './composer.ts'
 import type { Evidence, HandMode } from './hand.ts'
 
 /** What one hand measured in one frame. */
-export type HandReading={mode:HandMode,evidence:Evidence|null,buttons:number}
-type Kind='swipe'|'late swipe'|'dropped'|'refused'|'pinch'|'ray pinch'|'paused'
+export type HandReading={mode:HandMode,evidence:Evidence|null,buttons:number,turn?:number}
+type Kind='swipe'|'late swipe'|'dropped'|'refused'|'choice'|'short pinch'|'taken back'|'ray pinch'|'paused'
 type Event={t:number,side:Side|'',kind:Kind,detail:string}
 
-const modes:HandMode[]=['lost','unsupported','changing','typing','pointing']
-const perHand=['mode','facing','index','middle','thumb','gap','buttons']
+const modes:HandMode[]=['lost','unsupported','changing','typing','pointing','choosing']
+const perHand=['mode','facing','index','middle','thumb','gap','buttons','turn']
 const columns=['t','dt','cpu','paint',...sides.flatMap(h=>perHand.map(c=>h+'.'+c))]
 const at=(name:string)=>columns.indexOf(name)
 const WIDTH=columns.length, MAX_EVENTS=20000, ORDER_LIMIT=40
@@ -64,7 +64,7 @@ export class Trace {
       const h=hands[side], e=h.evidence
       r[i++]=modes.indexOf(h.mode)
       r[i++]=e?e.facing:NaN;r[i++]=e?e.index:NaN;r[i++]=e?e.middle:NaN;r[i++]=e?e.thumb:NaN
-      r[i++]=e?.gap??NaN;r[i++]=h.buttons
+      r[i++]=e?.gap??NaN;r[i++]=h.buttons;r[i++]=h.turn??NaN
     }
   }
   private value(row:number,column:number){
@@ -76,9 +76,10 @@ export class Trace {
   private order(side:Side){
     const runs:[string,number][]=[]
     for(const {side:s,kind,detail} of this.events){
-      if(s!==side || !['swipe','late swipe','pinch'].includes(kind))continue
-      if(runs.at(-1)?.[0]===detail)runs.at(-1)![1]++
-      else runs.push([detail,1])
+      if(s!==side || !['swipe','late swipe','choice'].includes(kind))continue
+      const name=kind==='choice'?detail==='0'?'no choice':'choice '+detail:detail
+      if(runs.at(-1)?.[0]===name)runs.at(-1)![1]++
+      else runs.push([name,1])
     }
     return (runs.length>ORDER_LIMIT?'… ':'')+(runs.slice(-ORDER_LIMIT).map(([k,n])=>k+' ×'+n).join(', ')||'nothing')
   }
@@ -96,20 +97,22 @@ export class Trace {
     for(const side of sides){
       const own=this.events.filter(e=>e.side===side), count=(...k:Kind[])=>own.filter(e=>k.includes(e.kind)).length
       const why=new Map<string,number>()
-      for(const e of own)if(e.kind==='dropped')why.set(e.detail,(why.get(e.detail)??0)+1)
+      for(const e of own)if(e.kind==='dropped'){const w=e.detail.replace(/ \d+ ms$/,'');why.set(w,(why.get(w)??0)+1)}
+      const none=own.filter(e=>e.kind==='choice'&&e.detail==='0').length
       const mode=this.column(side+'.mode')
       const enters=(v:number[],code:number)=>v.filter((x,i)=>i>0 && x===code && v[i-1]!==code).length
       lines.push('',side.toUpperCase(),
         'Swipes and taps: '+count('swipe','late swipe')+' accepted, '+count('late swipe')+' of them late · '+count('refused')+' refused by the text rules',
         'Dropped: '+count('dropped')+(why.size?' ('+[...why].map(([k,v])=>k+' '+v).join(', ')+')':''),
-        'Pinches: '+count('pinch')+' at rest, '+count('ray pinch')+' ray · tracking lost '+enters(mode,modes.indexOf('lost'))+'×',
+        'Taken back before a pinch: '+count('taken back')+' · short pinches: '+count('short pinch'),
+        'Choices: '+(count('choice')-none)+' entered, '+none+' let go on nothing · ray pinches: '+count('ray pinch')+' · tracking lost '+enters(mode,modes.indexOf('lost'))+'×',
         'Recognized in order: '+this.order(side))
     }
     return lines.join('\n')
   }
   export(){
     const round=(v:number)=>Number.isFinite(v)?Math.round(v*1000)/1000:null
-    return JSON.stringify({format:'twint9-trace',version:2,...this.meta,modes,columns,
+    return JSON.stringify({format:'twint9-trace',version:3,...this.meta,modes,columns,
       frames:Array.from({length:this.frames},(_,i)=>columns.map((_c,c)=>round(this.value(i,c)))),events:this.events})
   }
 }

@@ -19,7 +19,10 @@ test('Quest inputs keep the four swipes, side tap, click and menu separate', () 
   assert.equal(quest.reservedMenuIndex, 4)
   assert.equal(pointing.button, 0)
   assert.equal(pointing.gesture, 'index-pinch')
-  assert.deepEqual([pinch.button, pinch.gesture, pinch.left, pinch.right], [0, 'index-pinch', 'nextMark', 'nextWord'])
+  assert.deepEqual([pinch.button, pinch.gesture, pinch.left, pinch.right], [0, 'index-pinch', 'mark', 'word'])
+  // A step of 3 degrees was too fine for a wrist. Starting must take more than one step.
+  assert.ok(pinch.turn.stepDegrees >= 10 && pinch.turn.startDegrees > pinch.turn.stepDegrees)
+  assert.ok(pinch.turn.startDegrees + 3 * pinch.turn.stepDegrees <= 45, 'the last mark stays within easy reach')
   assert.deepEqual(pinch.marks, ['.', ',', '?', '!'])
   assert.deepEqual(pointing.modes, ['ABC', '123', '?!#'])
   for (const target of ['mode', 'suggestion', 'spell', 'close']) {

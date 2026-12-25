@@ -16,8 +16,11 @@ test('the summary counts inputs, reasons and slow frames, and lists what was rec
     if(f===30)t.event('left','dropped','pointing')
     if(f===31)t.event('left','dropped','tracking')
     if(f===32)t.event('right','refused')
-    // Twenty taps, of which the headset took one for a pinch.
-    if(f>=60&&f<80)t.event('right',f===72?'pinch':'swipe',f===72?'pinch':'tap')
+    // Taps with one held pinch between them, which entered the second option.
+    if(f>=60&&f<80)t.event('right',f===72?'choice':'swipe',f===72?'2':'tap')
+    if(f===81)t.event('right','choice','0')
+    if(f===82)t.event('right','dropped','after pinch 90 ms')
+    if(f===83)t.event('right','taken back','60 ms before a pinch')
     if(f===85)t.event('right','ray pinch','mode')
     t.frame(2,f%10===0,both({mode:f===40?'lost':'typing',evidence:f===40?null:typing}))
   }
@@ -28,8 +31,8 @@ test('the summary counts inputs, reasons and slow frames, and lists what was rec
   assert.match(s,/Dropped: 2 \(pointing 1, tracking 1\)/)
   assert.match(s,/tracking lost 1×/)
   assert.match(s,/RIGHT\nSwipes and taps: 19 accepted, 0 of them late · 1 refused/)
-  assert.match(s,/Pinches: 1 at rest, 1 ray/)
-  assert.match(s,/LEFT[^]*in order: up ×1, left ×1\n[^]*RIGHT[^]*in order: tap ×12, pinch ×1, tap ×7/)
+  assert.match(s,/RIGHT[^]*Dropped: 1 \(after pinch 1\)\nTaken back before a pinch: 1 · short pinches: 0\nChoices: 1 entered, 1 let go on nothing · ray pinches: 1/)
+  assert.match(s,/LEFT[^]*in order: up ×1, left ×1\n[^]*RIGHT[^]*in order: tap ×12, choice 2 ×1, tap ×7, no choice ×1/)
 })
 
 test('the log keeps the newest frames, ignores pauses, exports gaps as null and restarts clean',()=>{
