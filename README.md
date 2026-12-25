@@ -4,7 +4,7 @@
 
 ## Pinch test build
 
-This branch tests one simple set of gestures against the headset's own keyboard. It is not published yet. The [published build](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
+This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. It has not been tried on a headset yet. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
 
 | Gesture | Left hand | Right hand |
 | --- | --- | --- |
