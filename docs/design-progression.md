@@ -12,6 +12,7 @@ TwinT9 types with two thumbs in the air, using the letter groups of a phone keyp
 | [6. Thumb wheels](#6-thumb-wheels-as-built-25-december) | A wheel at each thumb | The concept closest to what the wearer described |
 | [7. Turning ring](#7-the-pinch-becomes-a-turning-ring-25-december) | Unchanged | Switching between thumb and pinch failed on the headset |
 | [8. Tech wheel](#8-tech-for-letters-magic-for-choices-25-december) | Unchanged, drawn as a machine | The wearer wanted the letters to match the ring |
+| [9. Calm look](#9-a-calm-look-and-any-name-25-december) | Unchanged, and single letters while spelling | A name that could not be written, and a look that was fun but too loud |
 
 ## 1. One panel in front, 19 December
 
@@ -152,6 +153,32 @@ Swipes light up the plate in the hand's own color, and a bracket slides along th
 
 The wheel is drawn in [wheel.ts](https://github.com/niclasj79/TwinT9/blob/2205285182/src/wheel.ts). A [test](https://github.com/niclasj79/TwinT9/blob/2205285182/tests/webxr.test.mjs) compares its light with the real input on every frame.
 
+## 9. A calm look and any name, 25 December
+
+The wearer got stuck on a practice sentence: *"I don't understand how to write Maja."*
+
+It was impossible with the thumbs. The English list did not have the name, so TwinT9 suggested the start of other words. The only way was to open a palm, aim at Spell and point at four letters, and nothing on the keyboard said so. The automated test had passed, because it spelled the name by pointing without a complaint.
+
+![Swiping a new name, turning to Spell, picking each letter with a swipe, and accepting](design/13-spell.gif)
+
+- **Spell… is the last option of the right ring.** The wheel then shows single letters, and one swipe picks each one. No pointing.
+- **A spelled word is remembered,** with the capital that was chosen. It stays in the browser.
+- **Common first names are included.** They move almost no everyday word from its place.
+- **A new test writes every practice sentence** with swipes, taps and pinches only.
+
+The superhero look of step 8 was fun, but too loud for every day. It is now an easter egg, behind a star and the word *superhero*. The default is calm: dark glass, white letters and the color of each hand.
+
+![The calm wheels, the calm ring, spelling, and the superhero look](design/13-calm-look.jpg)
+
+| Moving part | Superhero | Calm |
+| --- | --- | --- |
+| Status light | Twelve glowing cells | A thin circle that closes |
+| Last swipe | A bracket on a rail and a bolt | A short line |
+| Opening the ring | Plates twist off, splinters fly | Plates slide apart by 1 cm |
+| Turning | Magic signs, echoes, forearm bands | Tick marks and a faint echo |
+
+Both looks share one behavior. A look holds only [drawings and numbers](https://github.com/niclasj79/TwinT9/blob/ef3b0c179d/src/look.ts), so a louder superhero can't disturb typing.
+
 ## What is still open
 
-There are no headset results for the turning ring and the tech wheel yet. The [switching check](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#two-minute-switching-check) shows whether the buffer around the pinch fits a real hand, because its times are estimates. The [speed test](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
+There are no headset results for the turning ring yet. The [switching check](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#two-minute-switching-check) shows whether the buffer around the pinch fits a real hand, because its times are estimates. The [speed test](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
