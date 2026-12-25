@@ -10,6 +10,7 @@ TwinT9 types with two thumbs in the air, using the letter groups of a phone keyp
 | [4. Guided tests](#4-tests-that-guide-themselves-25-december) | Unchanged | The first wearer could not remember the test script |
 | [5. Three concepts](#5-the-wearers-idea-and-three-concepts-25-december) | Drawn at the hands, in three ways | The wearer missed the feeling of a phone keypad in the hands |
 | [6. Thumb wheels](#6-thumb-wheels-as-built-25-december) | A wheel at each thumb | The concept closest to what the wearer described |
+| [7. Turning ring](#7-the-pinch-becomes-a-turning-ring-25-december) | Unchanged | Switching between thumb and pinch failed on the headset |
 
 ## 1. One panel in front, 19 December
 
@@ -98,6 +99,40 @@ The first working version already let the letters float above resting hands. Wit
 
 The rules are in [rig.ts](https://github.com/niclasj79/TwinT9/blob/2878a646cc/src/rig.ts) and the drawing in [hand-keyboard.ts](https://github.com/niclasj79/TwinT9/blob/2878a646cc/src/hand-keyboard.ts).
 
+## 7. The pinch becomes a turning ring, 25 December
+
+The wheels were tried on a headset. The wearer liked this look best of all so far, but switching between the thumb and the pinch failed so often that typing was frustrating. Letters nobody meant were typed, and pinches were lost.
+
+Two things were wrong, and one of them was the test:
+
+- **The pinch typed at once.** Every misread pinch became a word or a mark. The thumb also brushes the index finger on its way to the fingertip and back, and the headset can report that as a tap or a swipe.
+- **The gesture check never tested switching.** It asked for twenty taps in a row, then twenty pinches in a row. That passed with 79 of 80. Real typing switches all the time.
+
+The wearer brought back the wrist from [step 2](#2-wrist-rolls-and-more-panels-20-to-22-december), with a twist: a pinch does nothing by itself. Hold it, turn the wrist to choose, and let go to enter. The start position is *nothing*. The look should recall the green time magic in *Doctor Strange*.
+
+![Turning to a word, turning to a mark, and turning back to nothing](design/10-turning-ring.gif)
+
+![The ring for words, for marks, on both hands, and with hands on the lap](design/10-turning-ring.jpg)
+
+| Then, in step 2 | Now | Reason |
+| --- | --- | --- |
+| Rolling the wrist was always live | Only while a pinch is held | The hand can move freely while typing |
+| 3° between symbols | 12° to start, then 10° for each option | A step must be larger than trembling |
+| A list beside the hand | A ring around the thumb, with the choice in its middle | One place to look |
+| A pinch confirmed the choice | Letting go confirms it | One movement instead of two |
+
+Turning leaves echoes of light behind it, and letting go of nothing winds the ring back. In the first drawing, the signs on the ring looked like letters. They became moons, dots, waves and diamonds.
+
+A buffer around every pinch keeps accidents out of the text. The [headset notes](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/webxr.md#keep-the-pinch-and-the-thumb-apart) list its rules.
+
+The wearer also asked what a tap does, so the middle of each wheel now says it: ✓ accepts the word, ␣ adds a space, ⌫ deletes.
+
+![The new check, on the keyboard itself](design/11-switching-check.jpg)
+
+The new check runs on the keyboard itself. Every prompt needs a switch, and the result names each accident and its timing.
+
+The turn is measured in [dial.ts](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/src/dial.ts), the buffer is in [hand.ts](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/src/hand.ts), and the ring is drawn in [ring.ts](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/src/ring.ts).
+
 ## What is still open
 
-This layout has not been tried on a headset yet. The [guided try-out](https://github.com/niclasj79/TwinT9/blob/2878a646cc/docs/test-plan.md#try-out-of-the-two-layouts) compares it with the floating panel and asks where the hands felt best. The [speed test](https://github.com/niclasj79/TwinT9/blob/2878a646cc/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
+The turning ring has not been tried on a headset yet. The [switching check](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#two-minute-switching-check) shows whether the buffer around the pinch fits a real hand, because its times are estimates. The [speed test](https://github.com/niclasj79/TwinT9/blob/0be18a3d21/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
