@@ -15,7 +15,7 @@
 
 Prove the two hand transitions on real hardware before investing in a large dictionary. Use TypeScript, Vite, Three.js and WebXR types. Bundle locally for the device trial, serve over HTTPS and request an `immersive-vr` session from a user action with `hand-tracking` required. Handle denied access, unavailable immersive sessions and missing hand support with an explanatory screen and a retry. Keep the desktop test harness visibly separate.
 
-Use `WebGLRenderer.xr` and `setAnimationLoop`. Each frame, place the HUD at the midpoint viewer transform multiplied by a local translation of (0, 0, −0.90) metres. The first build uses a width of 0.675 m. Check legibility in the headset. Use a single panel mesh with a CanvasTexture or equivalent, and the same rectangle data for drawing and hit testing. Transform a ray from `targetRaySpace` along local −Z into the same reference space. Use `THREE.Raycaster` against the panel and map the hit UV into the UI, accounting for the texture's vertical axis. Ignore hidden and disabled controls.
+Use `WebGLRenderer.xr` and `setAnimationLoop`. Pin the panel once, on the first tracked frame, 1.1 m ahead of the viewer at a drop of 12°. Keep it level and facing the viewer, 0.825 m wide. Pin it again only on Recenter or when the reference space resets. Check legibility in the headset. Use a single panel mesh with a CanvasTexture or equivalent, and the same rectangle data for drawing and hit testing. Transform a ray from `targetRaySpace` along local −Z into the same reference space. Use `THREE.Raycaster` against the panel and map the hit UV into the UI, accounting for the texture's vertical axis. Ignore hidden and disabled controls.
 
 ## Read the two hands
 
@@ -23,7 +23,7 @@ Work from `XRSession.inputSources` and match each `source.hand` by `handedness`,
 
 | Quest hand button | Role in TwinT9 |
 | --- | --- |
-| 0 | Index fingertip pinch, pointer only |
+| 0 | Index fingertip pinch. At rest: next mark (left) or next word (right). While pointing: select |
 | 1–3 | Unused |
 | 4 | Reserved for menu, never a keyboard action |
 | 5 / 6 | Left / right swipe |
@@ -39,14 +39,14 @@ Sample `buttons[i].pressed` every XR frame and consume the rising edge once. Kee
 1. Read wrist, index and little-finger metacarpophalangeal joints plus index, middle and thumb joints using `XRFrame.getJointPose`. Compute a handedness-correct palm normal from the wrist and the two knuckles. Check it against the viewer-to-hand direction. Verify normal signs with both palms. Normalize finger distances by palm width.
 2. **Typing evidence** is a loose curl with thumb near the side of the index. Allow the thumb to move throughout a swipe. **Pointing evidence** is a palm facing away from the wearer with fingers relaxed out of the typing curl and a valid target ray. Latch pointing during the actual pinch while palm orientation and tracking stay valid. A valid emulated ray can also exist while typing.
 3. Use separate entry and exit thresholds, with short time-based stabilization. The prototype allows 45 ms to stabilize a new pose and fades the pad over 90 ms. Tune from traces. The fade must never delay an enabled input. A tracking gap is not a transition gesture. Cancel that hand's pending input immediately and require a clean release before rearming.
-4. An ambiguous pose starts neither action. Quest reports a swipe as the thumb lifts, and that lift can briefly spoil the measured curl, so a swipe or side tap still counts for 120 ms after its hand was last settled in typing. A pinch, an overlapping signal, a menu or lost tracking closes that window at once. Otherwise ignore pinch in typing, and ignore side tap and swipes in pointing. Suppress conflicting simultaneous events on a single hand and require release. On pointing entry show the ray and controls immediately, then require an open sample before the first pinch. On return, preserve the first new swipe. Releasing a pinch is never a tap.
+4. An ambiguous pose starts neither action. Quest reports a swipe as the thumb lifts, and that lift can briefly spoil the measured curl, so a swipe or side tap still counts for 120 ms after its hand was last settled in typing. A pinch, an overlapping signal, a menu or lost tracking closes that window at once. A pinch alone also counts within that window, because closing the fingers bends the hand out of the typing pose. It then needs a release and a settled pose before the next one. Ignore side tap and swipes in pointing. Suppress conflicting simultaneous events on a single hand and require release. On pointing entry show the ray and controls immediately, then require an open sample before the first pinch. On return, preserve the first new swipe. Releasing a pinch is never a tap.
 5. Freeze input on session blur, system menu or session end. Clear all pressed states and targets, preserve text and rearm after valid tracking. Never turn a system gesture into a click.
 
 ## Share one composer
 
 Use separate input adapters and a pure text reducer. Keep one state per hand, one draft per field and one immutable list of visible targets per frame. Process events in observed time order. For an exact frame tie, take direct entries first, left then right, followed by pointer actions, left then right. Record ties because their physical order is unknowable. Deduplicate identical pointer hits on the same target in the same frame. Keep both independent direct entries.
 
-Bind suggestion IDs to the draft revision. Reject stale or hidden targets instead of picking a different word under a moving ray. If a click on × wins, stop routing to that field. The demo includes [example words](../contracts/examples.json) and a small set of alternatives. In the version 2 contract, each word’s `tokens` string mixes swipe digits with literal å, ä and ö. A step like `P·Å` means a fingertip pinch on that one pointer button. In both languages, the matcher checks the actual letter at that position. It never folds å or ä into a, or ö into o. Exact-length words rank first, with list order breaking ties. Later, load a licensed local frequency list per language, index words by T9 signature and support literal constraints at individual positions. Do not send hand data or entered text to a service.
+Bind suggestion IDs to the draft revision. Reject stale or hidden targets instead of picking a different word under a moving ray. If a click on × wins, stop routing to that field. The demo includes [example words](../contracts/examples.json) and a small set of alternatives. In the version 3 contract, each word’s `tokens` string holds one swipe digit per letter. In Swedish, å and ä belong to group 2 and ö to group 6. Spell replaces a digit with a literal letter, and the matcher then checks that exact letter. Exact-length words rank first, in word-frequency order. Do not send hand data or entered text to a service.
 
 ## References
 

@@ -26,31 +26,34 @@
       </button>
     </nav>
   </header>
-  <p class="sprint-switch">TwinT9 · <a href="https://twint9.niclasj.chatgpt.site/quest-ready/">Classic headset-tested build</a> · <a href="https://twint9.niclasj.chatgpt.site/sprint/?native=1">System keyboard comparison</a> · <a href="?trace=1">Record a test session</a> · <a href="%BASE_URL%THIRD-PARTY.txt">Data and asset credits</a></p>
+  <p class="sprint-switch">Pinch test build · <a href="./">TwinT9</a> · <a href="?native=1">System keyboard comparison</a> · <a href="?trace=1">Record a test session</a> · <a href="https://niclasj79.github.io/TwinT9/">Published build</a> · <a href="%BASE_URL%THIRD-PARTY.txt">Data and asset credits</a></p>
   <main>
     <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
-    <h1 class="sr">TwinT9 Sentence Sprint</h1>
-    <p id="wrist-note" hidden>Rest your arms. Roll the left wrist inward for symbols, and the right wrist inward for words. Pinch to choose. Reach forward to aim at 123; use the left wrist for digits.</p>
-    <p id="trace-note" hidden><b>Recording is on.</b> Enter VR, type test phrases, then exit to see the summary. Hand poses and timing stay on this device unless you save them. Don’t type anything private: the order of swipes can reveal it.</p>
+    <h1 class="sr">TwinT9 typing test</h1>
+    <p id="keys-note" class="note" hidden>Left hand A–L, right hand M–Z, clockwise from the left. Left tap accepts the word you see. Right pinch shows the next word. Left pinch adds punctuation.</p>
+    <p id="trace-note" class="note" hidden><b>Recording is on.</b> Enter VR, type test phrases, then exit to see the summary. Hand poses and timing stay on this device unless you save them. Don’t type anything private: the order of swipes can reveal it.</p>
     <div id="surface" role="group" aria-label="Two-hand practice keyboard">
       <canvas id="hud" aria-hidden="true"></canvas>
       <div id="targets"></div>
       <output id="text" class="sr" aria-live="polite"></output>
     </div>
+    <p id="results" class="note"></p>
     <div id="switchTip"><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg> Select a hand label to switch between typing and pointing.</div>
   </main>
   <dialog id="guide" aria-labelledby="guideTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close guide">×</button></form>
     <h2 id="guideTitle">How to type</h2>
     <section>
-      <h3>Swipe for a letter</h3>
-      <p>Loosely curl your fingers. Slide your thumb along the side of your index finger and lift. Forward means up, back means down. Each swipe enters one letter group. Watch the word change as you go.</p>
-      <h3>Tap the side to confirm or delete</h3>
-      <p>Tap the side of the curled index finger with your thumb. <b class="l">Left</b> accepts the word and adds a space. <b class="r">Right</b> deletes one step.</p>
-      <h3>Pinch the fingertips to click</h3>
-      <p>Open either palm outward. Aim and pinch to choose a word, symbol, mode or ×. Å, Ä and Ö each have their own button. For “Hej, Åsa”, pinch the comma, release, then pinch Å with the same hand. Curl to resume typing.</p>
+      <h3>Swipe for a letter group</h3>
+      <p>Rest your hands and curl your fingers loosely. Slide your thumb along the side of your index finger and lift. Forward means up, back means down. The groups run clockwise from the left: <b class="l">A–L</b> on the left hand, <b class="r">M–Z</b> on the right. In Swedish, Å and Ä are with ABC, and Ö is with MNO.</p>
+      <h3>Tap the side to accept or delete</h3>
+      <p>Tap the side of the curled index finger with your thumb. <b class="l">Left</b> accepts the word you see and adds a space. <b class="r">Right</b> deletes one step. Right after Accept, it reopens the word.</p>
+      <h3>Pinch the fingertips for the next choice</h3>
+      <p>Keep your hands resting. A <b class="r">right</b> pinch shows the next word that fits. A <b class="l">left</b> pinch enters a period. Pinch again for a comma, a question mark or an exclamation mark.</p>
+      <h3>Point for everything else</h3>
+      <p>Open either palm outward. Aim and pinch to choose digits, Spell or settings. Use Spell for names. Curl your fingers to type again.</p>
       <h3>Practising on a screen?</h3>
-      <p>Select the glowing keys, then click either hand label to enable pointing. You can also use W A S D and Space on the left, arrow keys and Backspace on the right. Q and E switch hands independently.</p>
+      <p>Click the keys, or use W A S D and Space on the left, arrow keys and Backspace on the right. The period key is a left pinch and Enter is a right pinch. Q and E switch a hand to pointing.</p>
     </section>
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>

@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "hudDistanceMetres": 0.9,
+  "version": 3,
+  "hudDistanceMetres": 1.1,
   "quest": {
     "profile": "oculus-hand",
     "mapping": "xr-standard",
@@ -15,18 +15,18 @@
       "5": "JKL",
       "6": "MNO",
       "7": "PQRS",
-      "8": "TUVW",
-      "9": "XYZ"
+      "8": "TUV",
+      "9": "WXYZ"
     },
     "sv": {
-      "2": "ABC",
+      "2": "ABCÅÄ",
       "3": "DEF",
       "4": "GHI",
       "5": "JKL",
-      "6": "MNO",
+      "6": "MNOÖ",
       "7": "PQRS",
-      "8": "TUVW",
-      "9": "XYZ"
+      "8": "TUV",
+      "9": "WXYZ"
     }
   },
   "typing": [
@@ -35,28 +35,28 @@
       "button": 7,
       "arrow": "↑",
       "left": "3",
-      "right": "5"
+      "right": "7"
     },
     {
       "gesture": "swipe-left",
       "button": 5,
       "arrow": "←",
       "left": "2",
-      "right": "4"
+      "right": "6"
     },
     {
       "gesture": "swipe-right",
       "button": 6,
       "arrow": "→",
-      "left": "7",
-      "right": "9"
+      "left": "4",
+      "right": "8"
     },
     {
       "gesture": "swipe-backward",
       "button": 8,
       "arrow": "↓",
-      "left": "6",
-      "right": "8"
+      "left": "5",
+      "right": "9"
     },
     {
       "gesture": "tap-thumb",
@@ -71,21 +71,28 @@
     "button": 0,
     "targets": [
       "suggestion",
+      "spell",
       "mode",
-      "quickCharacter",
       "panelCharacter",
+      "control",
       "close"
     ],
     "modes": [
       "ABC",
       "123",
       "?!#"
-    ],
-    "quickCharacters": [
+    ]
+  },
+  "pinch": {
+    "gesture": "index-pinch",
+    "button": 0,
+    "left": "nextMark",
+    "right": "nextWord",
+    "marks": [
+      ".",
       ",",
-      "å",
-      "ä",
-      "ö"
+      "?",
+      "!"
     ]
   }
 }

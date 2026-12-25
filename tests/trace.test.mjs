@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Trace } from '../src/trace.ts'
 
-const typing={facing:.1,index:1.4,middle:1,thumb:.4,ray:true}
-const hand=(o={})=>({mode:'typing',evidence:typing,buttons:0,wrist:'rest',roll:0,reach:0,gap:.7,recenters:0,...o})
+const typing={facing:.1,index:1.4,middle:1,thumb:.4,ray:true,gap:.7}
+const hand=(o={})=>({mode:'typing',evidence:typing,buttons:0,...o})
 const both=(left={},right={})=>({left:hand(left),right:hand(right)})
 
-test('the summary counts inputs, reasons, slow frames and roll before a pinch',()=>{
+test('the summary counts inputs, reasons and slow frames, and lists what was recognized in order',()=>{
   const t=new Trace()
   t.begin({started:'2026-01-01T00:00:00.000Z'})
   for(let f=0;f<100;f++){
@@ -16,9 +16,10 @@ test('the summary counts inputs, reasons, slow frames and roll before a pinch',(
     if(f===30)t.event('left','dropped','pointing')
     if(f===31)t.event('left','dropped','tracking')
     if(f===32)t.event('right','refused')
-    // Rolls from 6 to 9 degrees while the fingers close, then the pinch arrives.
-    const roll=f<60?6:Math.min(9,6+(f-60)*.3), pinch=f>=75&&f<80
-    t.frame(2,f%10===0,both({mode:f===40?'lost':'typing',evidence:f===40?null:typing},{wrist:'engaged',roll,buttons:pinch?1:0,recenters:f>90?1:0}))
+    // Twenty taps, of which the headset took one for a pinch.
+    if(f>=60&&f<80)t.event('right',f===72?'pinch':'swipe',f===72?'pinch':'tap')
+    if(f===85)t.event('right','ray pinch','mode')
+    t.frame(2,f%10===0,both({mode:f===40?'lost':'typing',evidence:f===40?null:typing}))
   }
   const s=t.summary()
   assert.match(s,/100 frames/)
@@ -26,9 +27,9 @@ test('the summary counts inputs, reasons, slow frames and roll before a pinch',(
   assert.match(s,/LEFT\nSwipes and taps: 2 accepted, 1 of them late/)
   assert.match(s,/Dropped: 2 \(pointing 1, tracking 1\)/)
   assert.match(s,/tracking lost 1×/)
-  assert.match(s,/RIGHT\nSwipes and taps: 0 accepted, 0 of them late · 1 refused/)
-  assert.match(s,/before a pinch: median 3\.0° · p95 3\.0° \(1\)/)
-  assert.match(s,/recentered 1×/)
+  assert.match(s,/RIGHT\nSwipes and taps: 19 accepted, 0 of them late · 1 refused/)
+  assert.match(s,/Pinches: 1 at rest, 1 ray/)
+  assert.match(s,/LEFT[^]*in order: up ×1, left ×1\n[^]*RIGHT[^]*in order: tap ×12, pinch ×1, tap ×7/)
 })
 
 test('the log keeps the newest frames, ignores pauses, exports gaps as null and restarts clean',()=>{
@@ -37,7 +38,7 @@ test('the log keeps the newest frames, ignores pauses, exports gaps as null and 
   for(let f=0;f<80;f++){
     if(f===60){t.pause();t.pause()}
     t.tick(f*10+(f>=60?9000:0))
-    t.frame(1,false,both(f===79?{mode:'lost',evidence:null,gap:NaN}:{}))
+    t.frame(1,false,both(f===79?{mode:'lost',evidence:null}:{}))
   }
   assert.equal(t.frames,50)
   assert.match(t.summary(),/oldest frames dropped/)

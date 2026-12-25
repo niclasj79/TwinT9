@@ -7,11 +7,7 @@ import { Hud, W, H } from './hud.ts'
 import { colors } from './session.ts'
 import { firstFrameGuard, nativeStartupFrame } from './xr-startup.ts'
 import { clearNativeStartup, makeBaseLayerPresenter } from './xr-layer.ts'
-import type { WristTarget } from './wrist.ts'
 import type { HandContour } from './hand-contour.ts'
-import { atlasUV, XRPanelRig } from './xr-panels.ts'
-import { bodyFrame, WristNavigator, WristPinch, wristPose } from './wrist.ts'
-import type { BodyFrame } from './wrist.ts'
 import type { HandReading, Trace } from './trace.ts'
 import type { Session, Press } from './session.ts'
 
@@ -51,17 +47,12 @@ export class TrackedHand {
   joints:Joints={}
   samplePoints=Array.from({length:25},()=>new T.Vector3())
   contour?:HandContour
-  wrist?:WristNavigator
-  wristPinch=new WristPinch()
-  wristCommit?:WristTarget
   rawButtons=0
   private evidence:Evidence|null=null
-  private pinchHeld=false
   private priorTarget=''
   private rayReady=false
-  constructor(scene:T.Scene, side:Side, wrist=false){
+  constructor(scene:T.Scene, side:Side){
     this.side=side
-    if(wrist)this.wrist=new WristNavigator(side)
     const color=colors[side]
     const mk=(opacity:number)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,depthTest:false})
     this.dots=new T.InstancedMesh(new T.SphereGeometry(1,8,6),mk(.62),25)
@@ -108,12 +99,12 @@ export class TrackedHand {
     this.dots.visible=this.bones.visible=!contourReady
     return true
   }
-  frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session,body?:BodyFrame){
+  frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session){
     this.hide()
     this.evidence=null
     const hand=this.side
     if(!src || !this.capture(frame,src,space)){
-      this.resetWrist()
+      this.reset()
       this.gate.sample(src?{source:src,pose:null,pressed:readButtons(src.gamepad),supported:true}:null,now)
       s.setHand(hand,'lost')
       s.info[hand]=src?'No joint tracking':'No source'
@@ -128,21 +119,9 @@ export class TrackedHand {
     if(s.info[hand]!==details){s.info[hand]=details;s.dirty()}
     if(button!==null){s.last[hand]=numberKeys[button]+' ('+button+')';s.dirty()}
     this.rawButtons=pressed
-    this.wristCommit=undefined
-    if(this.wrist){
-      this.pinchHeld=!!(pressed&1)
-      if(!pose || !isQuestHand(src))this.resetWrist()
-      else{
-        const count=Math.max(1,s.wristTargets(this.side).length)
-        const step=this.side==='right'?7:s.board==='123'?4:3
-        if(!this.pinchHeld)this.wrist.configure(count,step)
-        this.wrist.sample(wristPose(this.joints),src,this.pinchHeld,now,body,this.gate.mode==='pointing')
-      }
-    }
-    const useRay=!this.wrist || this.wrist.choice?.kind==='ray'
-    if(this.wrist && this.pinchHeld && this.rayReady && useRay){
+    if(pressed&1 && this.rayReady){
       this.ray.visible=true
-    }else if(rayPose && this.gate.mode==='pointing' && useRay){
+    }else if(rayPose && this.gate.mode==='pointing'){
       const {position:p,orientation:q}=rayPose.transform
       this.caster.ray.origin.set(p.x,p.y,p.z)
       this.caster.ray.direction.set(0,0,-1).applyQuaternion(transform.quaternion.set(q.x,q.y,q.z,q.w)).normalize()
@@ -153,50 +132,28 @@ export class TrackedHand {
   }
   /** This frame's measurements for the opt-in session log. */
   reading():HandReading{
-    const w=this.wrist, kind=w?.choice?.kind
-    return {mode:this.gate.mode,evidence:this.evidence,buttons:this.rawButtons,
-      wrist:!kind?'none':kind==='ray'?'ray':w!.engaged?'engaged':'rest',
-      roll:w?.angle??0,reach:w?.reach??0,gap:w?wristPose(this.joints)?.pinchGap??NaN:NaN,recenters:w?.recenters??0}
+    return {mode:this.gate.mode,evidence:this.evidence,buttons:this.rawButtons}
   }
-  resetWrist(){
-    this.wrist?.reset()
-    this.wristPinch.reset()
-    this.wristCommit=undefined
+  reset(){
     this.rawButtons=0
-    this.pinchHeld=false
     this.priorTarget=''
     this.rayReady=false
   }
-  aim(panel:T.Mesh|XRPanelRig,hud:Hud){
-    if(!this.wrist)return this.rayAim(panel,hud)
-    const choice=this.wrist.choice
-    const s=hud.s
-    if(choice?.kind!=='wrist'){
-      this.wristPinch.reset()
-      const current=this.rayAim(panel,hud)
-      if(this.pinchHeld)return this.ray.visible?this.priorTarget:''
-      this.priorTarget=current
-      return current
-    }
-    const id=s.wristTargets(this.side)[choice.slot]??''
-    const stable=this.gate.mode!=='lost' && this.gate.mode!=='unsupported' && this.wrist.engaged
-    const target=id && stable?{id,revision:s.c.revision,board:s.board}:undefined
-    this.wristCommit=this.wristPinch.update(this.rawButtons,target)
-    this.priorTarget=''
-    if(this.pinchHeld)return this.wristPinch.locked?.id??''
-    return target?.id??''
+  /** Hold the target of a pinch in progress, even if the hand drifts. */
+  aim(panel:T.Mesh,hud:Hud){
+    if(this.rawButtons&1)return this.ray.visible?this.priorTarget:''
+    return this.priorTarget=this.rayAim(panel,hud)
   }
-
-  private rayAim(panel:T.Mesh|XRPanelRig,hud:Hud){
+  private rayAim(panel:T.Mesh,hud:Hud){
     if(!this.ray.visible)return ''
     const {origin,direction}=this.caster.ray
-    const hit=(panel instanceof XRPanelRig?this.caster.intersectObjects(panel.targets(),false):this.caster.intersectObject(panel,false))[0]
+    const hit=this.caster.intersectObject(panel,false)[0]
     const distance=hit?.distance??1.3
     this.ray.position.copy(origin).addScaledVector(direction,distance/2)
     this.ray.scale.y=distance
     this.ray.quaternion.setFromUnitVectors(axis,direction)
     if(!hit?.uv)return ''
-    const pixel={x:hit.uv.x*hud.canvasWidth,y:(1-hit.uv.y)*H}
+    const pixel=poseToPixel(hit.uv)
     const id=hud.target(pixel.x,pixel.y)
     this.cursor.visible=true
     this.cursor.position.copy(hit.point).addScaledVector(direction,-.003)
@@ -206,24 +163,30 @@ export class TrackedHand {
   }
 }
 
-export const panelWidth=.675
+export const panelWidth=.825
+// Slightly below eye level. The text sits near the top edge, the maps lower down.
+const PANEL_DROP=12*Math.PI/180
+/** Pin the panel in the room, level and facing the viewer. It then stays put until recentered. */
+export function pinPanel(panel:T.Mesh,eye:T.Vector3,rot:T.Quaternion,distance:number){
+  const ahead=new T.Vector3(0,0,-1).applyQuaternion(rot), rise=Math.sign(ahead.y)
+  // Looking straight up or down has no heading of its own, so use the top of the head.
+  if(ahead.setY(0).lengthSq()<.01)ahead.set(0,-rise,0).applyQuaternion(rot).setY(0)
+  ahead.normalize()
+  panel.position.copy(eye).addScaledVector(ahead,distance*Math.cos(PANEL_DROP))
+  panel.position.y-=distance*Math.sin(PANEL_DROP)
+  panel.lookAt(eye)
+  panel.updateMatrixWorld(true)
+}
 export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRReferenceSpace,eye:T.Vector3,now:number,
-  hands:Record<Side,TrackedHand>,hud:Hud,panel:T.Mesh|XRPanelRig,redraw:()=>void,head?:T.Quaternion,trace?:Trace){
-  const s=hud.s, body=head&&bodyFrame(eye,head)
+  hands:Record<Side,TrackedHand>,hud:Hud,panel:T.Mesh,redraw:()=>void,trace?:Trace){
+  const s=hud.s
   const sources=Array.from(inputs).filter(i=>i.hand)
   const blocked=sources.some(i=>(readButtons(i.gamepad)&16)!==0)
   const presses:Press[]=[]
   for(const side of sides){
     const src=blocked?undefined:sources.find(i=>i.handedness===side)
-    const button=hands[side].frame(frame,src,ref,eye,now,s,body)
-    if(button!==null)presses.push({side,button,revision:s.c.revision,late:hands[side].gate.late})
-  }
-  for(const side of sides){
-    const hand=hands[side]
-    if(hand.wrist){
-      const wheel=hand.wrist.choice?.kind
-      hud.setWristMode(side,wheel==='wrist' && (!hand.wrist.engaged || !s.wristTargets(side).length)?undefined:wheel)
-    }
+    const button=hands[side].frame(frame,src,ref,eye,now,s)
+    if(button!==null)presses.push({side,button,revision:s.c.revision,late:hands[side].gate.late,rest:hands[side].gate.rest})
   }
   redraw()
   for(const side of sides){
@@ -231,22 +194,18 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
     const target=hand.aim(panel,hud)
     s.setHover(side,target)
     const click=presses.find(p=>p.side===side&&p.button===0)
-    if(hand.wristCommit){
-      if(click)presses.splice(presses.indexOf(click),1)
-      const p=hand.wristCommit
-      presses.push({side,button:0,target:p.id,revision:p.revision,wrist:true,board:p.board})
-    }else if(click && hand.wrist?.choice?.kind!=='wrist')click.target=target
+    if(click && !click.rest)click.target=target
   }
   if(trace){
     for(const side of sides)if(hands[side].gate.drop)trace.event(side,'dropped',hands[side].gate.drop)
     // Name the kind of target only. A suggestion's id would hold the word itself.
-    for(const p of presses)trace.event(p.side,p.button?p.late?'late swipe':'swipe':p.wrist?'wrist pinch':'ray pinch',
-      p.button?numberKeys[p.button]:p.target?.split(':')[0]||'nothing')
+    for(const p of presses)trace.event(p.side,p.button?p.late?'late swipe':'swipe':p.rest?'pinch':'ray pinch',
+      p.button||p.rest?numberKeys[p.button]:p.target?.split(':')[0]||'nothing')
   }
   if(presses.length)s.route(presses)
 }
 
-export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void,wrist=false,
+export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailure:(detail:string)=>void,
   {trace,emulated=false}:{trace?:Trace,emulated?:boolean}={}) {
   const canvas=document.createElement('canvas')
   const context=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,xrCompatible:true})
@@ -256,29 +215,22 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   let layer:XRWebGLLayer
   const submitStartup=nativeStartupFrame()
   const scene=new T.Scene()
-  const hud=new Hud(document.createElement('canvas'),s,s.integrated)
-  hud.resize(1.45)
-  hud.wristExperiment=wrist
-  s.wristExperiment=wrist
+  const hud=new Hud(document.createElement('canvas'),s)
+  hud.resize(1.7)
   const texture=new T.CanvasTexture(hud.panel)
   texture.colorSpace=T.SRGBColorSpace
   texture.generateMipmaps=false
   texture.minFilter=T.LinearFilter
-  const width=panelWidth*hud.legacyWidth/W
-  const panel=new T.Mesh(new T.PlaneGeometry(width,panelWidth*H/W),
+  const panel=new T.Mesh(new T.PlaneGeometry(panelWidth,panelWidth*H/W),
     new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.FrontSide}))
-  if(hud.legacyWidth!==hud.canvasWidth)atlasUV(panel,0,0,hud.legacyWidth,H,hud.canvasWidth,H)
+  panel.visible=false
   const sky=skyDome()
   panel.renderOrder=1
   scene.add(sky,panel)
-  const rig=s.integrated?new XRPanelRig(scene,texture):undefined
   const viewRot=new T.Quaternion()
-  // The headset moved its origin, so poses remembered in the room no longer apply.
-  const resetAnchor=()=>{
-    rig?.resetAnchor()
-    for(const h of sides)hands[h].resetWrist()
-  }
-  const hands={left:new TrackedHand(scene,'left',wrist),right:new TrackedHand(scene,'right',wrist)}
+  // Pin again on the next frame, after a Recenter or a move of the headset's origin.
+  const resetAnchor=()=>{panel.visible=false}
+  const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
   const eye=new T.Vector3()
   let painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false, painting=false
   let requestID:number|undefined
@@ -318,8 +270,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     trace?.pause()
     for(const h of sides){
       hands[h].gate.reset()
-      hands[h].resetWrist()
-      if(wrist)hud.setWristMode(h,undefined)
+      hands[h].reset()
       hands[h].hide()
       s.setHand(h,'lost')
     }
@@ -346,9 +297,8 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     })
     for(const map of maps)map.dispose()
     renderer?.dispose()
-    s.exit=()=>{}
+    s.exit=s.recenter=()=>{}
     s.onRefuse=()=>{}
-    s.wristExperiment=false
     if(s.sprint?.invalidate())s.dirty()
     s.setXR(false)
     onEnd()
@@ -375,6 +325,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   if(s.sprint?.invalidate())s.dirty()
   s.setXR(true)
   s.exit=()=>{void session.end().catch(finish)}
+  s.recenter=resetAnchor
   if(trace)s.onRefuse=side=>trace.event(side,'refused')
   session.addEventListener('visibilitychange',suspend)
   session.addEventListener('end',onSessionEnd)
@@ -431,31 +382,23 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     eye.set(p.x,p.y,p.z)
     sky.position.copy(eye)
     viewRot.set(q.x,q.y,q.z,q.w)
-    const layout=()=>{
-      const parts=rig?hud.xrParts():[]
-      panel.visible=!parts.length
-      if(parts.length)rig!.update(parts,eye,viewRot,now,hud.canvasWidth,H,bindings.hudDistanceMetres)
-      else{
-        rig?.hide()
-        panel.position.copy(eye);panel.quaternion.copy(viewRot)
-        panel.translateX(-(width-panelWidth)/2);panel.translateZ(-bindings.hudDistanceMetres)
-        panel.updateMatrixWorld(true)
-      }
+    if(!panel.visible){
+      pinPanel(panel,eye,viewRot,bindings.hudDistanceMetres)
+      panel.visible=true
     }
     s.tick(performance.now())
     // Draw both eyes even while the permission overlay temporarily blurs input.
     if(firstPaint && session.visibilityState==='visible'){
       waitingAt('sampling hands')
-      readHands(frame,session.inputSources,ref,eye,now,hands,hud,rig&&hud.xrParts().length?rig:panel,()=>{redraw();layout()},viewRot,trace)
+      readHands(frame,session.inputSources,ref,eye,now,hands,hud,panel,redraw,trace)
     }else suspend()
     if(ended||failed)return
     waitingAt('drawing the immersive frame')
     redraw()
-    layout()
     if(presenter?.draw(scene,viewer.views)){
       if(!firstPaint){
         firstPaint=true;startup.painted()
-        if(s.integrated)void loadContours()
+        void loadContours()
       }
       if(session.visibilityState==='visible')trace?.frame(performance.now()-begun,painting,{left:hands.left.reading(),right:hands.right.reading()})
     }else waitingAt('waiting for headset views')

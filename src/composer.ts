@@ -6,8 +6,8 @@ export type Language = 'sv' | 'en'
 export type Side = 'left' | 'right'
 export const sides: Side[] = ['left', 'right']
 export const bindings = map
-// Hand-picked words for the practice build. Order breaks ties within a rank.
-// Keep proper names as written. Å, Ä and Ö are separate letters in Swedish.
+// Hand-picked words. They supply capitals for names and fill gaps in the ranked lists,
+// but never outrank real word frequency.
 const words = {
   sv: `hej hel helt heja hejsan Åsa Åse bra där är på smör blåbär räksmörgås kaffe fika
     hallå god morgon tack så mycket snälla hur mår du jag vi mig det för en ett äpple
@@ -27,6 +27,9 @@ const words = {
     ready for one two three go get hi from welcome right left near nice screen want
     friend Sweden lake star sky light play water way tea coffee some`
 }
+// The ranked lists come from books and news, which put ii before hi, ml before ok and
+// hel before hej. Lift only these everyday words, whose rivals are rarely wanted.
+const everyday={sv:['hej'],en:['hi','ok']}
 type Entry={word:string,upper:string}
 const starter=(lang:Language)=>[...new Set(words[lang].split(/\s+/))]
 const keyMaps=Object.fromEntries((['sv','en'] as const).map(lang=>[
@@ -39,8 +42,7 @@ function candidates(tokens:string[],lang:Language){
   if(!index){
     index=indexes[lang]=new Map()
     const originals=starter(lang), caseMap=new Map(originals.map(word=>[word.toLowerCase(),word]))
-    const teaching=['hej','åsa','år','smör','far','bar','mor','får','bär','mör','blåbär','räksmörgås']
-    const ranked=new Set(lang==='en'?[...caseMap.keys(),...englishBooks]:[...teaching,...flex,...caseMap.keys()])
+    const ranked=new Set([...everyday[lang],...(lang==='en'?englishBooks:flex),...caseMap.keys()])
     for(const lower of ranked){
       const word=caseMap.get(lower)??lower, upper=word.toUpperCase()
       const entry={word,upper}, first=keyFor(upper[0],lang)
@@ -55,6 +57,8 @@ function candidates(tokens:string[],lang:Language){
 }
 
 type Token = string // A single T9 digit or an exact Unicode letter.
+type State = Pick<Composer,'text'|'tokens'|'autoSpace'|'spelling'|'pick'|'revision'|'undo'|'cycle'>
+export const marks = map.pinch.marks
 const group = (t: Token, lang: Language) =>
   (map.alphabets[lang] as Record<string,string>)[t] ?? t.toUpperCase()
 const ambiguous = (t: Token) => /^[2-9]$/.test(t)
@@ -67,19 +71,34 @@ export class Composer {
   tokens: Token[] = []
   autoSpace = false
   spelling = false
+  /** The word chosen by pinching. Null shows the best match so far. */
+  pick: number|null = null
   revision = 0
+  /** The state before the last accepted step. Any later edit makes it stale. */
+  undo?: {revision:number,to:State}
+  /** The mark inserted by the last pinch, which the next pinch replaces. */
+  cycle?: {revision:number,index:number}
 
+  save(): State {
+    const {text,autoSpace,spelling,pick,revision,undo,cycle}=this
+    return {text,tokens:[...this.tokens],autoSpace,spelling,pick,revision,undo,cycle}
+  }
+  restore(state: State) { Object.assign(this,state) }
   clear() {
     this.text = ''
     this.tokens = []
     this.autoSpace = this.spelling = false
+    this.pick = null
     this.revision++
   }
   setLanguage(lang: Language) {
     this.language = lang
     this.spelling = false
+    this.pick = null
     this.revision++
   }
+  /** True while the next left pinch would replace the mark just entered. */
+  get cycling() { return this.cycle?.revision === this.revision }
   get groups() { return this.tokens.map(t => group(t,this.language)) }
   get spellIndex() { return this.tokens.findIndex(ambiguous) }
   get spellingOptions() { return [...(this.groups[this.spellIndex] ?? '')] }
@@ -109,8 +128,14 @@ export class Composer {
     const first = this.matches[0]
     return first && first.length === this.tokens.length ? first : ''
   }
+  /** The word that Accept commits. Always the same word the draft shows. */
+  get shown() {
+    if (this.spelling && this.spellIndex !== -1) return ''
+    return this.pick === null ? this.exact : this.matches[this.pick] ?? ''
+  }
   get draft() {
     if (!this.spelling) {
+      if (this.pick !== null) return this.shown
       const match = this.matches[0]
       if (match) return match.slice(0,this.tokens.length)
     }
@@ -120,8 +145,19 @@ export class Composer {
   get display() { return this.text+this.draft }
   add(t: Token) {
     this.spelling = false
+    this.pick = null
     this.tokens.push(t)
     this.revision++
+  }
+  /** Show the next choice for this word. Nothing is committed. */
+  nextWord(): boolean {
+    const count = this.matches.length
+    if (this.spelling || !count) return false
+    const from = this.pick ?? (this.exact ? 0 : -1), to = (from+1)%count
+    if (to === from) return false
+    this.pick = to
+    this.revision++
+    return true
   }
   resolve(letter:string) {
     if (!this.spelling || !this.spellingOptions.includes(letter)) return
@@ -129,7 +165,15 @@ export class Composer {
     this.spelling = this.spellIndex !== -1
     this.revision++
   }
+  // Directly after an accepted step, take that whole step back. A word reopens
+  // with its groups and choice. Otherwise remove one group or one character.
   erase() {
+    const last = this.undo
+    if (last?.revision === this.revision) {
+      this.restore({...last.to,tokens:[...last.to.tokens],revision:this.revision+1})
+      return
+    }
+    this.pick = null
     if (this.tokens.length) {
       this.tokens.pop()
       if (this.spellIndex === -1) this.spelling = false
@@ -142,7 +186,7 @@ export class Composer {
   // With no exact word, the draft stays intact for a deliberate literal choice.
   commit(space:boolean, chosen?:string): boolean {
     if (chosen && !this.matches.includes(chosen)) return false
-    const word = chosen || this.exact
+    const word = chosen || this.shown, before = this.before()
     if (this.tokens.length && !word) {
       this.spelling = true
       return false
@@ -151,32 +195,32 @@ export class Composer {
     this.autoSpace = space && !!word
     this.tokens = []
     this.spelling = false
-    this.revision++
+    this.pick = null
+    this.undo = {revision:++this.revision,to:before}
     return true
   }
+  private before(): State { return {...this.save(),undo:undefined,cycle:undefined} }
   mark(char: string): boolean {
-    const trimSpace = this.autoSpace && !this.tokens.length && /^[,.:;?!]$/.test(char)
+    const before = this.before(), trimSpace = this.autoSpace && !this.tokens.length && /^[,.:;?!]$/.test(char)
     if (!this.commit(false)) return false
     if (trimSpace) this.text = this.text.slice(0,-1)
     this.autoSpace = /^[,.:;?!]$/.test(char)
     this.text += char + (this.autoSpace ? ' ' : '')
-    this.revision++
+    this.undo = {revision:++this.revision,to:before}
     return true
   }
-}
-
-export const lesson:readonly (readonly [Side,5|6|7|8|9,string]|readonly ['pointer',0,string])[] = [
-  ['right',5,'H'], ['left',7,'e'], ['right',7,'j'], ['pointer',0,','],
-  ['pointer',0,'Å'], ['left',6,'s'], ['left',5,'a'], ['left',9,'space']
-] as const
-
-export function progress(c:Composer):number {
-  if(c.language !== 'sv') return -1
-  const canBe = (word:string) => c.groups.length<=word.length &&
-    c.groups.every((g,i)=>g.includes(word[i]))
-  if(!c.text && canBe('HEJ')) return c.tokens.length
-  if(c.text==='Hej ' && !c.tokens.length) return 3
-  if(c.text==='Hej, ' && canBe('ÅSA')) return 4+c.tokens.length
-  if(c.text.trim()==='Hej, Åsa' && !c.tokens.length) return 8
-  return -1
+  /** Enter the first mark, or replace the one the last pinch entered. */
+  nextMark(): boolean {
+    if (!this.cycling) {
+      if (!this.display.trim() || !this.mark(marks[0])) return false
+      this.cycle = {revision:this.revision,index:0}
+      return true
+    }
+    const index = (this.cycle!.index+1)%marks.length
+    this.text = this.text.slice(0,-2)+marks[index]+' '
+    this.revision++
+    this.cycle = {revision:this.revision,index}
+    if (this.undo) this.undo = {...this.undo,revision:this.revision}
+    return true
+  }
 }

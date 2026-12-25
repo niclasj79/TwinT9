@@ -4,6 +4,30 @@
 
 The device tests below are planned. Record hardware, OS, browser version, build, lighting, handedness and test language per run. Use the same short phrases for each alternative. Count failures on the first attempt, even if a retry succeeds.
 
+## Five-minute gesture check
+
+Do this first. It decides whether the pinch is usable. Open the page with `?trace=1`, enter VR and rest your forearms on your lap.
+
+1. With the left hand only, tap 20 times, then pinch 20 times.
+2. Swipe left 10 times, then forward, right and backward 10 times each.
+3. Repeat both steps with the right hand. Exit VR.
+
+Read **Recognized in order** for each hand. A perfect hand reads `tap ×20, pinch ×20, left ×10, up ×10, right ×10, down ×10`. Something like `tap ×12, pinch ×1, tap ×7` means one tap was taken for a pinch.
+
+| Result | Decision |
+| --- | --- |
+| At most 1 of 20 taps or pinches is confused, on each hand | Continue with the speed test. |
+| More than 1 of 20 is confused | Stop. Find another gesture for the next choice. |
+| A pinch opens the Quest menu | Your palm faces you too much. Turn the thumb up, as if holding a remote control, and repeat. If it still happens at rest, stop as above. |
+| Many are missing or **Dropped** as `tracking` | Raise the hands a little and repeat. Note that lap height did not work. |
+| Forward or backward is clearly worse than left and right | Continue, and record it. The letter map may need to change. |
+
+## Speed test
+
+Type for four 15-minute sessions, on different days if possible. In each session use both the test build and `?native=1`, in **Strict**, with the same sentences. Swap which one goes first each time. Include sentence 7, which has a name and runs over several lines.
+
+The page shows the speed of TwinT9 in percent of the system keyboard. **Stop the project's input model if it stays below 80% and offers no clear gain in comfort or in keeping your eyes on the text.** After each session, write one line about tired thumbs, sore wrists and how often you looked at the maps.
+
 ## 1. Before wearing the headset
 
 - With Node 22.18+ or 24, run `npm ci`, `npm test` and `npm run build` from the repository root. The tests cover the bindings, alphabet, composer, pose gate and XR input.
@@ -12,7 +36,7 @@ The device tests below are planned. Record hardware, OS, browser version, build,
 
 ## 2. Establish that this browser can run the demo
 
-On a Quest 3 or 3S, enable hand tracking, open [TwinT9](https://twint9.niclasj.chatgpt.site/) and choose **Enter VR**. Allow hand access. Point at ⓘ and pinch to display each profile, button count and last accepted button. Hide diagnostics again to see suggestions. For each hand, perform left, right, forward, backward, side tap and fingertip pinch ten times each. Record the observed button and any extra signals. Expect 5, 6, 7, 8, 9 and 0 respectively. Verify that menu input never edits text.
+On a Quest 3 or 3S, enable hand tracking, open [TwinT9](https://twint9.niclasj.chatgpt.site/) and choose **Enter VR**. Allow hand access. Add `?trace=1` to record what each hand is recognized as. For each hand, perform left, right, forward, backward, side tap and fingertip pinch ten times each. Record the observed button and any extra signals. Expect 5, 6, 7, 8, 9 and 0 respectively. Verify that menu input never edits text.
 
 If a hand lacks required buttons or they do not follow the expected mapping, stop the typing trial on that configuration. Report the profile and raw observations. Never count an emulation pass as device support.
 
@@ -25,8 +49,7 @@ Open **Record a test session** on the page, or add `?trace=1`. Enter VR, run the
 | Dropped, with reasons | Whether the 120 ms swipe window or the pose limits in [hand.ts](../src/hand.ts) need to change. `tracking` means the hand was not visible. |
 | Accepted late | How often the swipe window saved a letter. Check these against letters nobody meant to type. |
 | Refused by the text rules | A recognized gesture on the wrong key, not a tracking miss. |
-| Roll in the 150 ms before a pinch | The smallest safe step for wrist selection. A step below twice the p95 value can pick a neighbour. |
-| Ray opened, recentered | Whether the resting pose in [wrist.ts](../src/wrist.ts) moves when nobody asked it to. |
+| Recognized in order | Whether a tap is taken for a pinch or the reverse. Repeat one gesture and look for others in the run. |
 | Frame interval, interface redraws | Whether redrawing the panels costs frames. |
 
 The log holds no entered text, but the order of swipes can reveal it. Use synthetic phrases and keep saved logs out of Git.
@@ -37,28 +60,28 @@ Repeat each asymmetric case with left and right exchanged where applicable.
 
 | ID | Action | Expected observation |
 | --- | --- | --- |
-| H01 | The demo starts focused. Close it with ×, pinch the field to refocus, then curl both hands. Turn and translate the head. | HUD appears once and follows at about 90 cm. No carried-over click. Both pads read Typing. No × or enabled pointer targets. |
-| H02 | Switch to EN. Enter `43556`, including two separate L→ swipes. Tap left, then right. | *hello* gains exactly one space then loses only that space. No cursor navigation. |
-| H03 | Point with the right while swiping L←. Hold the ray over × without clicking. | Left still enters 4. Only the right status changes. Ray, controls and × appear before pinch. No close or repeat input. |
-| H04 | Type `4663` with *good* ranked first. Point at *home*, pinch and hold, then release and curl. | Exactly *home* and one space. No deletion, second choice or lost first returning gesture. |
-| H05 | In SV compose *Hej*. Point and pinch comma. Release, keep pointing and pinch the adjacent Å. With the left hand typing, swipe ↓ ↑ and side tap. Repeat with the opposite pointer and after accepting *Hej* with a left tap. | Each path produces *Hej, Åsa* with one space after the comma. Dragging a held pinch from comma to Å does nothing until released and pinched again. |
-| H06 | Enter *räksmörgås* using [the Swedish example](../contracts/examples.json). Type *smör* with the Ö button. Repeat with MNO in place of Ö. | Seven swipes and three pointed letters (Ä, Ö, Å) produce the first word. Only explicit Ö matches *smör*. There is no space inside either word. |
-| H07 | Open 123 and ?!# in turn. Check the three individual Å, Ä and Ö buttons. Use the opposite hand to type. Withdraw the pointer. | Tray opens only by pinch. Typing hand keeps its mapping. Last pointer leaving hides × and disables hit areas. No unsolicited edit. |
-| H08 | Enter pointing with a pinch already held, wave across ×, release, deliberately pinch ×. Refocus. | First action does nothing. Deliberate close preserves the draft. Refocus restores it. Session stays active. |
-| H09 | Switch pose mid-pinch, occlude one hand, restore it, then invoke the headset menu. | No phantom space, deletion or click. Only the lost hand pauses until system UI takes focus. Recover without replay. |
-| H10 | Two simultaneous swipes, then two pointers on one suggestion. Also test a suggestion changing as the other hand types. | Both swipes survive. One suggestion commits once. A stale selection never commits a different word. |
-| H11 | Enter an unknown name, choose Spell and resolve letters. Correct a composed Swedish character. | No invented completion or digits leak into the field. One delete removes one grapheme. |
-| H12 | Alternate pointing hands, letting both point for a moment. Go back to typing one at a time. | Two distinct reticles. × persists until the last pointer exits. No layout jump or global reset. |
+| H01 | Close with ×, point at the field to reopen it, then curl both hands. Turn and move the head. | The panel stays in the room. No carried-over click. Both maps read Typing. |
+| H02 | Enter *hello*, tap left, then tap right. | *hello* gains one space, then reopens with its five groups. |
+| H03 | Point with the right hand while swiping left with the left. Hold the ray over × without clicking. | The left hand still types. Nothing closes. |
+| H04 | Enter `4663`, pinch right, pinch and hold, release, tap left. | *good*, *home*, *gone*, then exactly *gone* and one space. The hold counts once. |
+| H05 | Enter *home*, pinch left four times, then tap right. | . , ? ! in turn, then *home* reopens. |
+| H06 | In SV enter *räksmörgås* and *smör* by swipes only. | Both words appear without pointing. |
+| H07 | Open 123 and ?!# in turn while the other hand types. Curl the pointing hand. | The typing hand keeps its map. The tray closes. No unsolicited edit. |
+| H08 | Start pointing with a pinch already held, wave across ×, release, then pinch ×. Reopen. | The first action does nothing. The deliberate close preserves the draft. |
+| H09 | Change pose mid-pinch, hide one hand, restore it, then open the headset menu. | No phantom space, deletion or mark. Recover without replay. |
+| H10 | Swipe with one hand while pinching with the other. | The swipe survives. A pinch for the old word is dropped. |
+| H11 | Enter a name, tap left, then point at each letter in Spell. | No invented word. The spelled name is accepted once. |
+| H12 | Turn away 90° and choose Recenter, or hold the headset's own button. | The panel returns ahead of you, level, with the text intact. |
 
-Check the visible swipe labels in both languages, including **ABC** and **MNO**. In Swedish verify *far* against *får*, *bar* against *bär* and *mor* against *mör*. Each pair differs in the second input. Entering a plain A or O group must exclude the corresponding word with Å, Ä or Ö. Spell must offer only the letters printed on the selected swipe group.
+Check the visible labels in both languages. In Swedish verify that *far* and *får*, *bar* and *bär*, and *mor* and *mör* can each be reached with a right pinch.
 
 ## 4. Decide whether to proceed
 
-Use these provisional targets for the first prototype. Run 20 type → point → type cycles per hand per participant. Split them between commas and alternative words. Include at least one first-time user. Keep timing traces local and use synthetic text.
+Use these provisional targets for the first prototype. Run 20 type → point → type cycles per hand per participant. Split them between digits and Spell. Include at least one first-time user. Keep timing traces local and use synthetic text.
 
 - **Safety of input** — zero accidental closes, double commits, cross-hand edits or tap/pinch substitutions. Investigate every occurrence before continuing.
 - **Continuity** — at least 19 of 20 clean first attempts per hand. A clean cycle selects the intended target once and accepts the first deliberate return gesture. Report both hands separately.
 - **Timing** — log the first frame meeting the pose criteria, the first visibly enabled frame, accepted pinch, return posture and first accepted swipe. Aim for p95 at or below 150 ms from pose evidence to a usable HUD in both directions. Report frame rate and sample count. This excludes the human motion before pose evidence.
-- **Effort** — compare a direct comma with the punctuation tray, then try comma and Å in a single pointing pose. Alternate trial order. Report extra actions, retries and median time to the next correct character. Ask beginners which hand was ready to type and which could click before explaining the indicators.
+- **Effort** — compare the left pinch for a comma with the ?!# tray. Alternate trial order. Report extra actions, retries and median time to the next correct character. Ask beginners which hand was ready to type and which could click before explaining the indicators.
 
 Record each failed case with its ID, expected and actual output, event order and repro steps. Keep recordings, raw joint traces and personal text out of Git.

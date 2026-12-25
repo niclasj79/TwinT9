@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Session } from '../src/session.ts'
 import { HandGate, SWIPE_GRACE_MS } from '../src/hand.ts'
-import { Composer } from '../src/composer.ts'
+import { bindings, Composer } from '../src/composer.ts'
+import { Sprint } from '../src/sprint.ts'
 
 const curl={facing:.1,index:1.41,middle:1,thumb:.43,ray:true}
 const open={facing:.8,index:1.83,middle:1.92,thumb:1.3,ray:true}
@@ -54,7 +55,7 @@ test('the swipe window never outlives typing, a pinch, an overlap, a menu or los
   const swipe=1<<5, tap=1<<9
   assert.deepEqual(run([[11,open,0],[SWIPE_GRACE_MS,open,swipe]]),[null,'pointing'])
   assert.deepEqual(run([[11,open,1],[11,open,tap]]),[null,'changing'])
-  assert.deepEqual(run([[11,curl,1],[11,curl,tap]]),[null,'unarmed'])
+  assert.deepEqual(run([[11,curl,1],[11,curl,tap]]),[null,'changing'])
   assert.deepEqual(run([[11,open,swipe|1]]),[null,'overlap'])
   assert.deepEqual(run([[11,open,swipe|tap],[11,open,tap],[11,open,tap|swipe]]),[null,'changing'])
   assert.deepEqual(run([[11,curl,1<<4],[11,curl,swipe]]),[null,'unarmed'])
@@ -85,38 +86,186 @@ test('hand ray alone does not imply pointing or enable clicks',()=>{
   assert.equal(gate.mode,'lost')
 })
 
+/** Enter a word by its groups, as swipes do. */
+const enter=(c,word)=>{
+  for(const l of word.toUpperCase())c.add(Object.keys(bindings.alphabets[c.language]).find(k=>bindings.alphabets[c.language][k].includes(l)))
+}
+const pinch=(s,side,revision=s.c.revision)=>s.route([{side,button:0,rest:true,revision}])
+const tap=(s,side)=>s.route([{side,button:9}])
+function english(text=''){
+  const s=new Session()
+  s.c.setLanguage('en')
+  s.c.text=text
+  return s
+}
+
+test('a pinch from rest counts once, and only from a settled typing hand',()=>{
+  const gate=new HandGate(), source={}
+  let time=0
+  const read=(pose,pressed=0,ms=11)=>[gate.sample({pose,source,pressed,supported:true},time+=ms),gate.rest]
+  const settle=pose=>{for(let i=0;i<8;i++)read(pose)}
+  settle(curl)
+  // The closing hand can leave the typing pose just before the button reports.
+  read({...curl,index:.7})
+  assert.deepEqual(read(curl,1),[0,true])
+  assert.deepEqual(read(curl,1),[null,false])
+  read(curl);assert.deepEqual(read(curl,1),[null,false],'a one-frame flicker')
+  settle(curl)
+  assert.deepEqual(read(curl,1),[0,true])
+  settle(curl)
+  assert.deepEqual(read(curl,1|1<<9),[null,false],'tap and pinch together')
+  settle(open)
+  assert.deepEqual(read(open,1),[0,false],'a pointing pinch belongs to the ray')
+  settle(open);read(curl)
+  assert.equal(read(curl,1)[1],false,'just back from pointing')
+})
+
+test('real word frequency ranks the choices',()=>{
+  for(const [word,rival] of [['of','me'],['he','if'],['on','no']]){
+    const {c}=english('x ')
+    enter(c,word)
+    assert.ok(c.matches.includes(word)&&c.matches.includes(rival),word+' '+c.matches)
+  }
+  const {c}=english('x ')
+  enter(c,'of');assert.equal(c.draft,'of')
+  c.clear();c.text='x ';enter(c,'he');assert.equal(c.draft,'he')
+  // The standard TUV and WXYZ groups keep these common pairs apart.
+  for(const [word,rival] of [['when','then'],['what','that']]){
+    c.clear();c.text='x ';enter(c,word)
+    assert.ok(c.draft===word&&!c.matches.includes(rival))
+  }
+})
+
+test('right pinch steps through the choices and Accept commits the word on show',()=>{
+  const s=english('Come ')
+  enter(s.c,'home')
+  assert.deepEqual(s.c.matches,['good','home','gone'])
+  for(const word of ['home','gone','good','home']){
+    pinch(s,'right')
+    assert.equal(s.c.display,'Come '+word)
+    assert.equal(s.c.text,'Come ')
+  }
+  tap(s,'left')
+  assert.equal(s.c.text,'Come home ')
+  // Another swipe starts from the groups again, not from the earlier choice.
+  enter(s.c,'hom');pinch(s,'right');enter(s.c,'e')
+  assert.equal(s.c.draft,'good')
+})
+
+test('a pinch can show a longer word, and Accept never commits a word the draft does not show',()=>{
+  const s=english('See you '), refused=[]
+  s.onRefuse=side=>refused.push(side)
+  enter(s.c,'tomorr')
+  assert.equal(s.c.draft,'tomorr')
+  tap(s,'left')
+  assert.equal(s.c.text,'See you ')
+  s.c.spelling=false
+  pinch(s,'right')
+  assert.equal(s.c.draft,'tomorrow')
+  tap(s,'left')
+  assert.equal(s.c.text,'See you tomorrow ')
+  enter(s.c,'home');s.c.spelling=true
+  tap(s,'left')
+  assert.equal(s.c.text,'See you tomorrow ','an unfinished spelling')
+  s.c.clear()
+  pinch(s,'right')
+  assert.deepEqual(refused,['left','left','right'])
+})
+
+test('Delete right after Accept reopens the word with its choice',()=>{
+  const s=english('Come ')
+  enter(s.c,'home');pinch(s,'right');tap(s,'left')
+  tap(s,'right')
+  assert.deepEqual([s.c.text,s.c.draft,s.c.tokens.length],['Come ','home',4])
+  pinch(s,'right');tap(s,'left')
+  assert.equal(s.c.text,'Come gone ')
+  tap(s,'right');tap(s,'right')
+  assert.equal(s.c.tokens.length,3,'the second Delete removes one group')
+  // After any other edit, Delete works one character at a time.
+  s.c.clear();s.c.text='Come home ';tap(s,'right')
+  assert.equal(s.c.text,'Come home')
+})
+
+test('left pinch steps through punctuation and Delete takes the whole step back',()=>{
+  const s=english('Come ')
+  enter(s.c,'home');pinch(s,'right')
+  for(const mark of ['.',',','?','!','.']){
+    pinch(s,'left')
+    assert.equal(s.c.text,'Come home'+mark+' ')
+  }
+  tap(s,'right')
+  assert.deepEqual([s.c.text,s.c.draft],['Come ','home'])
+  tap(s,'left');pinch(s,'left')
+  assert.equal(s.c.text,'Come home. ','an accepted word gives up its automatic space')
+  enter(s.c,'of');tap(s,'left');pinch(s,'left')
+  assert.equal(s.c.text,'Come home. Of. ','typing starts a new mark')
+  const empty=english();pinch(empty,'left')
+  assert.equal(empty.c.display,'')
+})
+
+test('a pinch is dropped when the other hand changed the word in the same frame',()=>{
+  const s=english('x ')
+  enter(s.c,'home')
+  const revision=s.c.revision
+  s.route([{side:'right',button:0,rest:true,revision},{side:'left',button:7}])
+  assert.equal(s.c.pick,null)
+  assert.equal(s.c.tokens.length,5)
+  s.c.clear();s.c.text='x ';enter(s.c,'home')
+  s.route(['left','right'].map(side=>({side,button:0,rest:true,revision:s.c.revision})))
+  assert.equal(s.c.text,'x good. ')
+})
+
+test('Swedish letters sit in the ABC and MNO groups',()=>{
+  const c=new Composer()
+  c.text='x '
+  for(const word of ['smör','blåbär','räksmörgås','på','är','för']){
+    enter(c,word)
+    for(let i=0;i<3&&c.draft!==word;i++)c.nextWord()
+    assert.equal(c.draft,word)
+    c.tokens=[];c.pick=null;c.revision++
+  }
+  enter(c,'åö');c.spelling=true
+  assert.deepEqual(c.spellingOptions,['A','B','C','Å','Ä'])
+  c.resolve('Å')
+  assert.deepEqual(c.spellingOptions,['M','N','O','Ö'])
+})
+
+test('Spell enters a name, and grapheme deletion stays whole',()=>{
+  const {c}=english('Hi ')
+  enter(c,'maja')
+  assert.equal(c.commit(true),false)
+  for(const l of 'MAJA')c.resolve(l)
+  assert.equal(c.commit(true),true)
+  assert.equal(c.text,'Hi maja ')
+  c.clear()
+  c.text='a\u030a'
+  c.erase()
+  assert.equal(c.text,'')
+})
+
+test('language and practice controls keep the text in free writing',()=>{
+  const s=english('Hello ')
+  s.sprint=new Sprint('pinch',()=>0,'en')
+  s.desktop('practice');s.desktop('practice')
+  assert.equal(s.c.text,'Hello ')
+  s.desktop('language')
+  assert.deepEqual([s.c.text,s.c.language,s.sprint.language],['Hello ','sv','sv'])
+})
+
 test('both hands can enter a group in the same frame and invalidate a stale suggestion',()=>{
   const s=new Session()
   s.route([{side:'right',button:5},{side:'left',button:7}])
-  assert.equal(s.c.tokens.join(''),'34')
+  assert.equal(s.c.tokens.join(''),'36')
   s.c.clear()
-  s.desktop('right5');s.desktop('left7')
+  s.desktop('left6');s.desktop('left7')
   const revision=s.c.revision
-  s.setHand('left','pointing')
-  s.route([{side:'left',button:0,target:'word:Hej',revision},{side:'right',button:7}])
+  s.setHand('right','pointing')
+  s.route([{side:'right',button:0,target:'word:Hej',revision},{side:'left',button:8}])
   assert.equal(s.c.draft,'Hej')
   assert.equal(s.c.text,'')
-  s.setHand('right','pointing')
+  s.setHand('left','pointing')
   s.route(['left','right'].map(side=>({side,button:0,target:'word:Hej',revision:s.c.revision})))
   assert.equal(s.c.text,'Hej ')
-})
-
-test('comma replaces only automatic space and supports either pointing hand',()=>{
-  for(const hand of ['left','right']){
-    const s=new Session()
-    for(const key of ['right5','left7','right7','left9','hand:'+hand,'char:,'])s.desktop(key)
-    assert.equal(s.c.text,'Hej, ')
-    assert.equal(s.step,4)
-    s.desktop('char:å')
-    assert.equal(s.step,5)
-    assert.equal(s.mode[hand],'pointing')
-    if(hand==='left')s.desktop('hand:left')
-    for(const key of ['left6','left5','left9'])s.desktop(key)
-    assert.equal(s.c.text,'Hej, Åsa ')
-  }
-  const c=new Composer()
-  c.commit(true);c.mark(',')
-  assert.equal(c.text,' , ')
 })
 
 test('a tray keeps the opposite hand live, digits persist and punctuation closes',()=>{
@@ -132,105 +281,6 @@ test('a tray keeps the opposite hand live, digits persist and punctuation closes
   assert.equal(s.board,'ABC')
   assert.equal(s.c.text,'12! ')
   s.desktop('hand:right')
-  s.desktop('char:,')
+  s.desktop('char:1')
   assert.equal(s.c.text,'12! ')
-})
-
-test('literal Swedish letters, unknown names, completions, and grapheme deletion',()=>{
-  const c=new Composer()
-  for(const t of ['7','6','ö','7'])c.add(t)
-  assert.equal(c.exact,'Smör')
-  c.clear()
-  for(const t of '99999')c.add(t)
-  assert.equal(c.commit(true),false)
-  for(const l of 'ZYZYZ')c.resolve(l)
-  assert.equal(c.commit(true),true)
-  assert.equal(c.text,'Zyzyz ')
-  c.clear()
-  c.text='a\u030a'
-  c.erase()
-  assert.equal(c.text,'')
-  c.setLanguage('en')
-  for(const t of '4663')c.add(t)
-  assert.deepEqual(c.matches.slice(0,2),['Good','Home'])
-  assert.equal(c.commit(true,'Home'),true)
-  assert.equal(c.text,'Home ')
-  for(const t of '43556')c.add(t)
-  assert.equal(c.commit(true,'hello'),true)
-  assert.equal(c.text,'Home hello ')
-})
-
-test('A and O swipes never stand in for Swedish letters in prediction or Spell',()=>{
-  const c=new Composer()
-  for (const [sequence, excluded, expected] of [
-    ['327','Får','Far'],['227','Bär','Bar'],['667','Mör','Mor'],
-    ['272','Åsa'],['7667','Smör'],['252227','Blåbär']
-  ]){
-    c.clear()
-    for(const t of sequence)c.add(t)
-    assert.ok(!c.matches.includes(excluded))
-    assert.ok(!c.commit(true,excluded))
-    if(expected)assert.ok(c.matches.includes(expected))
-    c.spelling=true
-    for(let i=0;i<sequence.length;i++){
-      assert.ok(!c.spellingOptions.some(letter=>'ÅÄÖ'.includes(letter)))
-      c.resolve(c.spellingOptions[0])
-    }
-  }
-  for(const [sequence, expected] of [
-    ['3å7','Får'],['2ä7','Bär'],['6ö7','Mör'],['25å2ä7','Blåbär'],['7ä576ö74å7','Räksmörgås']
-  ]){
-    c.clear()
-    for(const t of sequence)c.add(t)
-    assert.ok(c.matches.includes(expected),sequence+' should match '+expected)
-  }
-})
-
-test('the three pointer keys insert exact letters in both languages and erase independently',()=>{
-  for(const lang of ['sv','en']){
-    const s=new Session()
-    s.c.setLanguage(lang)
-    for (const ch of 'åäö')s.desktop('char:'+ch)
-    assert.equal(s.c.display,'')
-    s.desktop('hand:left')
-    s.desktop('mode:ÅÄÖ')
-    assert.equal(s.board,'ABC')
-    for (const ch of 'åäö')s.desktop('char:'+ch)
-    assert.deepEqual(s.c.tokens,['å','ä','ö'])
-    assert.equal(s.c.display,'Åäö')
-    s.desktop('right9')
-    assert.equal(s.c.display,'Åä')
-    s.desktop('char:ö')
-    s.desktop('hand:left')
-    s.desktop('left9')
-    assert.equal(s.c.text,'Åäö ')
-  }
-})
-
-test('Diagonal keeps W on right down and XYZ on right right',()=>{
-  const s=new Session()
-  s.desktop('right8')
-  assert.deepEqual(s.c.groups,['TUVW'])
-  s.c.spelling=true
-  assert.ok(s.c.spellingOptions.includes('W'))
-  s.c.clear()
-  s.desktop('right6')
-  assert.deepEqual(s.c.groups,['XYZ'])
-  s.c.spelling=true
-  assert.ok(!s.c.spellingOptions.includes('W'))
-})
-test('wrist commits are isolated from default, stale text, and changed rows',()=>{
-  const s=new Session()
-  s.c.add('4');s.c.add('3');s.c.add('5')
-  const p={side:'right',button:0,target:'word:Hej',revision:s.c.revision,board:'ABC',wrist:true}
-  s.route([p]);assert.equal(s.c.text,'')
-  s.wristExperiment=true
-  s.c.add('3')
-  s.route([p]);assert.equal(s.c.text,'')
-  s.c.clear();s.board='123'
-  s.route([{side:'left',button:0,target:'char:å',revision:s.c.revision,board:'ABC',wrist:true}])
-  assert.equal(s.c.display,'')
-  s.route([{side:'left',button:0,target:'char:0',revision:s.c.revision,board:'123',wrist:true}])
-  assert.equal(s.c.text,'0')
-  assert.equal(s.board,'123')
 })

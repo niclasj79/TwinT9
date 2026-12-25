@@ -1,11 +1,15 @@
+import { marks } from './composer.ts'
 import type { Composer, Language } from './composer.ts'
 
 export const levels={
-  sv:['Vi ses snart.','Jag vill ha kaffe.','Hej, hur mår du?','Kan du köpa smör?','Elsa älskar blåbär.','Tack så mycket!'],
-  en:['I like coffee.','Can you help me?','Hello, my friend!','See you in the morning.','Come home now.','The quick brown fox jumps over the lazy dog.']
+  sv:['Vi ses snart.','Jag vill ha kaffe.','Hej, hur mår du?','Kan du köpa smör?','Elsa älskar blåbär.','Tack så mycket!',
+    'Hej Maja, jag är på väg hem nu. Kan du skicka den nya tiden för mötet i morgon?'],
+  en:['I like coffee.','Can you help me?','Hello, my friend!','See you in the morning.','Come home now.','The quick brown fox jumps over the lazy dog.',
+    'Hi Maja, I am on my way home now. Can you send me the new time for the meeting tomorrow?']
 }
-export type SprintLayout='v5'|'wrists'|'integrated'|'native-browser'|'native-vr'
+export type SprintLayout='pinch'|'native-browser'|'native-vr'
 export type SprintMode='forgiving'|'strict'
+export type Run={native:boolean,lang:Language,level:number,mode:SprintMode,wpm:number}
 type Phase='ready'|'countdown'|'running'|'result'
 const clean=(s:string)=>s.normalize('NFC').toLowerCase()
 export class Sprint{
@@ -20,14 +24,19 @@ export class Sprint{
   private startAt=0
   private visibleTick=-1
   layout:SprintLayout
+  /** Reports a finished run to whoever compares the methods. */
+  onResult:(run:Run)=>void=()=>{}
   private now:()=>number
-  constructor(layout:SprintLayout='v5',now=()=>performance.now(),language:Language='sv'){this.layout=layout;this.now=now;this.language=language;this.refreshBest()}
+  constructor(layout:SprintLayout='pinch',now=()=>performance.now(),language:Language='sv'){this.layout=layout;this.now=now;this.language=language;this.refreshBest()}
   get native(){return this.layout==='native-browser'||this.layout==='native-vr'}
+  setLanguage(language:Language){this.language=language;this.level=0;this.refreshBest()}
   setLayout(layout:SprintLayout){this.layout=layout;this.refreshBest()}
   get target(){return levels[this.language][this.level]}
   get label(){return (this.language==='sv'?'SV':'EN')+' · '+(this.level+1)+'/'+levels[this.language].length+' · '+(this.mode==='strict'?'Strict':'Forgiving')}
   get time(){return (this.elapsed/1000).toFixed(2)+' s'}
-  get key(){return ['twint9-sprint-v1',this.language,this.level,this.mode,this.layout,this.native?'system':this.layout==='integrated'?'large':'small'].join(':')}
+  /** Five characters count as one word, the usual typing measure. */
+  get wpm(){return this.elapsed?this.target.length/5/(this.elapsed/60000):0}
+  get key(){return ['twint9-sprint-v1',this.language,this.level,this.mode,this.layout,this.native?'system':'frequency'].join(':')}
   private refreshBest(){
     try{const b=Number(globalThis.localStorage?.getItem(this.key));this.best=b>0 && Number.isFinite(b)?b:null}
     catch{this.best=null}
@@ -37,7 +46,7 @@ export class Sprint{
       c.clear();c.setLanguage(this.language)
       this.phase='countdown';this.startAt=this.now()+3000;this.count=3;this.elapsed=0;this.visibleTick=-1;this.record=false
     }else{
-      if(id==='sv'||id==='en'){this.language=id;this.level=0}
+      if(id==='sv'||id==='en')this.setLanguage(id)
       if(id==='next')this.level=(this.level+1)%levels[this.language].length
       if(id==='prev')this.level=(this.level+levels[this.language].length-1)%levels[this.language].length
       if(id==='forgiving'||id==='strict')this.mode=id
@@ -65,6 +74,9 @@ export class Sprint{
   acceptable(c:Composer){
     const target=clean(this.target), raw=clean(c.text)
     if(raw.trimEnd()===target)return c.tokens.length===0
+    // Reaching ? or ! passes through the earlier marks. Allow them while pinching.
+    const at=raw.trimEnd().length-1
+    if(c.cycling && target.startsWith(raw.slice(0,at)) && marks.includes(target[at]))return true
     if(!target.startsWith(raw))return false
     if(!c.tokens.length)return true
     const next=target.slice(raw.length).match(/^\p{L}+/u)?.[0]
@@ -91,15 +103,16 @@ export class Sprint{
     this.tick()
     if(this.phase==='countdown'||this.phase==='result')return false
     if(this.phase!=='running')return action()
-    const before={text:c.text,tokens:[...c.tokens],autoSpace:c.autoSpace,spelling:c.spelling,revision:c.revision}
+    const before=c.save()
     const ok=action()
-    if(this.mode==='forgiving' && !this.acceptable(c)){Object.assign(c,before);return false}
+    if(this.mode==='forgiving' && !this.acceptable(c)){c.restore(before);return false}
     if(ok && c.tokens.length===0 && clean(c.text).trimEnd()===clean(this.target)){
       this.elapsed=Math.max(1,this.now()-this.startAt);this.phase='result'
       if(this.best===null || this.elapsed<this.best){
         this.best=this.elapsed;this.record=true
         try{globalThis.localStorage?.setItem(this.key,String(this.best))}catch{}
       }
+      this.onResult({native:this.native,lang:this.language,level:this.level,mode:this.mode,wpm:this.wpm})
     }
     return ok
   }

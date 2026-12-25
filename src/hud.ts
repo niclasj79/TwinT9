@@ -1,9 +1,8 @@
-import { bindings, lesson, sides } from './composer.ts'
+import { bindings, marks, sides } from './composer.ts'
 import type {Side} from './composer.ts'
 import { colors, Session, trays } from './session.ts'
 
 export const W=1000, H=930
-export type XRPart={kind:'left'|'right'|'left-selector'|'right-selector'|'sprint',x:number,y:number,width:number,height:number,active?:boolean}
 export type Hit={id:string,label:string,x:number,y:number,w:number,h:number,ray:boolean}
 const paper='#f6fbff', soft='#b8c8dd', mint=colors.left, lilac=colors.right
 const ic:Record<string,string>={
@@ -13,6 +12,7 @@ const ic:Record<string,string>={
   up:'M12 21V3M4.5 10.5L12 3l7.5 7.5',
   arrow:'M12 21V3M4.5 10.5L12 3l7.5 7.5',
   del:'M8 4h12q2 0 2 2v12q0 2-2 2H8L1 12z M11 9l6 6M17 9l-6 6',
+  pinch:'M5 21C4 13 6 8 12 6.5M19 21C20 13 18 8 12 6.5M12 3.2v.1',
   pointer:'M3 2l18 9-8 2-3 8z M14.5 14.5L21 21',
   check:'M3 13l6 6L21 5',
   space:'M3 9v8h18V9',
@@ -24,7 +24,7 @@ const ic:Record<string,string>={
   eye:'M2 12q10-16 20 0-10 16-20 0M9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0'
 }
 const rotate:Record<number,number>={5:-90,6:90,7:0,8:180}
-const names:Record<number,string>={5:'left',6:'right',7:'forward',8:'backward',9:'tap'}
+const names:Record<number,string>={0:'pinch',5:'left',6:'right',7:'forward',8:'backward',9:'tap'}
 const modes={typing:'Typing',pointing:'Pointing',lost:'No hand',changing:'Ready?',unsupported:'Check XR'}
 const typeface='"DM Sans",Arial,sans-serif'
 
@@ -32,38 +32,26 @@ export class Hud {
   panel:HTMLCanvasElement
   g:CanvasRenderingContext2D
   hits:Hit[]=[]
-  wristExperiment=false
-  wristModes:Partial<Record<Side,'wrist'|'ray'>>={}
-  setWristMode(side:Side,mode:'wrist'|'ray'|undefined){
-    if(this.wristModes[side]===mode)return
-    this.wristModes[side]=mode
-    this.s.dirty()
-  }
   s:Session
   small=false
-  private offset=0
-  get legacyWidth(){return W+(this.s.sprint?380:0)}
-  get canvasWidth(){return this.spatial?1920:this.legacyWidth}
   mouseOver=''
-  readonly spatial:boolean
-  constructor(canvas:HTMLCanvasElement, state:Session, spatial=false){
+  constructor(canvas:HTMLCanvasElement, state:Session){
     this.panel=canvas
     this.g=canvas.getContext('2d',{alpha:true})!
     this.s=state
-    this.spatial=spatial
     this.resize(1.7)
   }
   resize(ratio:number){
-    this.panel.width=Math.round(this.canvasWidth*ratio)
+    this.panel.width=Math.round(W*ratio)
     this.panel.height=Math.round(H*ratio)
-    this.g.setTransform(this.panel.width/this.canvasWidth,0,0,this.panel.height/H,0,0)
+    this.g.setTransform(this.panel.width/W,0,0,this.panel.height/H,0,0)
     this.s.dirty()
   }
   target(x:number,y:number):string {
     return this.hits.find(t=>t.ray && x>=t.x && x<=t.x+t.w && y>=t.y && y<=t.y+t.h)?.id??''
   }
   hit(id:string,label:string,x:number,y:number,w:number,h:number,ray=true){
-    this.hits.push({id,label,x:x+this.offset,y,w,h,ray})
+    this.hits.push({id,label,x,y,w,h,ray})
   }
   rect(x:number,y:number,w:number,h:number,r:number,fill:string|CanvasGradient,stroke:string|CanvasGradient='',line=1.5){
     const g=this.g
@@ -108,398 +96,216 @@ export class Hud {
     if(icon) this.icon(icon,x+(label?29:w/2),y+h/2,27,high||paper)
     if(label) this.txt(label,x+w/2+(icon?14:0),y+h/2+1,this.small?31:24,active?mint:paper,620,w-(icon?48:12))
   }
-  heading(){
-    const s=this.s,step=s.step,g=this.g
-    g.save()
-    g.shadowColor='#030c22';g.shadowBlur=15
-    this.txt(s.sprint?'TwinT9 · Sprint Keyboard':step===8?'Hej, Åsa  ✓':step<0?'Free typing':'Type “Hej, Åsa”',500,42,this.small?58:47,paper,660,700)
-    g.restore()
-    if(s.sprint)return
-    if(step>=0 && step<8) {
-      lesson.forEach(([hand,button,char],i)=>{
-        const x=500+(i-3.5)*93, color=hand==='pointer'?paper:colors[hand]
-        const current=step===i
-        this.rect(x-40,86,80,48,14,current?color:step>i?'#133c47e8':'#0a142cc9',current?color:'#e4faff44',1.5)
-        const fg=current?'#07182c':step>i?mint:color
-        if(step>i) this.icon('check',x,110,24,fg)
-        else if(hand==='pointer'){
-          this.icon('pointer',x-11,110,22,fg)
-          this.txt(char,x+13,char===','?105:110,char===','?34:24,fg,750)
-        }else{
-          this.txt(hand[0].toUpperCase(),x-14,111,23,fg,700)
-          if(button===9){this.icon('tap',x+13,110,24,fg);this.dot(x+13,110,4,fg)}
-          else this.icon('arrow',x+13,110,22,fg,rotate[button])
-        }
-      })
-    }else{
-      this.rect(169,82,662,54,24,'#0b172bd9')
-      this.txt(step===8?'Phrase complete. Try the other hand next.':'Type a word or reset to practise again.',500,110,24,step===8?mint:soft,560,630)
+  /** Break text at spaces. Each line is a range of character positions. */
+  private wrap(text:string,width:number){
+    const lines:{from:number,to:number}[]=[{from:0,to:0}]
+    for(const {0:word,index} of text.matchAll(/\S+\s*|\s+/g)){
+      const line=lines.at(-1)!
+      if(index>line.from && this.g.measureText(text.slice(line.from,index)+word.trimEnd()).width>width)
+        lines.push({from:index,to:index+word.length})
+      else line.to=index+word.length
     }
+    return lines
   }
-  field(){
-    const s=this.s,c=s.c,open=!!s.pointer, g=this.g
-    this.rect(43,193,914,88,21,'#03102297','#b0d7ef45')
-    g.save()
-    g.beginPath();g.rect(62,202,625,72);g.clip()
-    const size=this.small?46:38
-    g.font='550 '+size+'px '+typeface
-    const word=c.draft
-    const textWidth=g.measureText(c.text).width, wordWidth=g.measureText(word).width
-    const x=Math.min(74,676-textWidth-wordWidth), caret=x+wordWidth+textWidth
-    this.txt(c.text,x,238,size,paper,550,100000,'left')
-    this.txt(word,x+textWidth,238,size,paper,550,100000,'left')
-    if(word)this.rect(x+textWidth,264,wordWidth,2.4,1,mint)
-    this.rect(caret+2,215,3.8,43,2,mint)
-    if(!c.display)this.txt('Start typing…',90,239,this.small?42:34,'#95a8c0',460,550,'left')
-    g.restore()
-    this.pill('language',c.language.toUpperCase(),697,205,107,64,false,
-      c.language==='sv'?'Swedish. Switch to English':'English. Switch to Swedish','globe')
-    this.pill('reset','',814,205,60,64,false,'Reset practice','reset')
-    if(open)this.pill('close','',884,205,60,64,false,'Close keyboard','close')
-    if(!open){
-      // Maintain the reset and language positions without leaving a stray target.
-      this.icon('hand',914,237,32,'#88a4be')
-    }
-  }
-  strip(){
-    const s=this.s, c=s.c
-    if(s.message) {this.txt(s.message,500,329,this.small?32:24,mint,520,890);return}
-    if(c.spelling && s.board==='ABC'){
-      const opts=c.spellingOptions
-      this.txt('Letter '+(c.spellIndex+1),108,329,24,soft,600,126)
-      const width=630/opts.length
-      opts.forEach((v,i)=>this.pill('spell:'+v,v,182+width*i,296,width-10,63,true,'Use '+v))
-      this.pill('spell','Back',817,296,140,63)
-    }else if(s.board!=='ABC'){
-      const chars=trays[s.board], w=924/chars.length
-      chars.forEach((v,i)=>this.pill('char:'+v,v,43+w*i,296,w-10,63,false,'Insert '+v))
-    }else if(c.tokens.length){
-      const matches=c.matches
-      if(!matches.length)this.txt('Choose Spell to enter each letter.',400,329,25,soft,520,650)
-      const w=753/Math.max(1,matches.length)
-      matches.forEach((word,i)=>this.pill('word:'+word,word,43+w*i,296,w-10,63,i===0&&!!c.exact,'Accept '+word))
-      if(c.spellIndex!==-1)this.pill('spell','Spell',796,296,161,63,!matches.length)
-    }else{
-      const text=s.step===8?'Use Reset to start again.':s.step===4?'Choose Å just to the right of the comma.':
-        s.xr?'Curl your fingers to type. Open your palm to point.':
-        'Select a key to practise, or enter VR to use your hands.'
-      this.txt(text,500,329,this.small?33:24,soft,500,892)
-    }
-  }
-  pad(hand:Side) {
-    const s=this.s,isLeft=hand==='left',x=isLeft?266:734, color=colors[hand],mode=s.mode[hand]
-    const typing=mode==='typing', pointing=mode==='pointing', title=isLeft?'Left hand':'Right hand'
-    const c=s.c
-    const step=this.s.sprint?undefined:lesson[s.step]
-    const hotHand=step && (step[0]==='pointer' ? !s.pointer : step[0]===hand && !typing)
-    if(!s.xr)this.hit('hand:'+hand,title+' · '+modes[mode]+'. Switch to '+(pointing?'typing':'pointing'),x-199,374,398,62,false)
-    const high=this.highlight('hand:'+hand)
-    if(high || hotHand)this.rect(x-198,374,396,62,20,color+'13',high||color+'80')
-    this.icon(pointing?'pointer':'hand',x-156,405,33,color,0,isLeft&&!pointing)
-    this.txt(title,x-65,407,this.small?31:26,paper,610,137)
-    this.rect(x+19,381,172,49,24,color+'18',pointing?color:color+'40')
-    this.dot(x+40,405,6,typing||pointing?color:soft)
-    this.txt(pointing&&this.wristModes[hand]?(this.wristModes[hand]==='ray'?'Ray':'Wrist'):modes[mode],x+(s.xr?111:100),407,this.small?26:21,color,660,s.xr?126:92)
-    if(!s.xr)this.icon('switch',x+165,405,21,color)
-    const padColor=isLeft?'#115052':'#41356a'
-    for(const item of bindings.typing){
-      const b=item.button, key=hand+b
-      const mx=x+(b===5?-146:b===6?146:0), my=593+(b===7?-99:b===8?99:0)
-      const label=b===9?(isLeft?'Space':'Delete'):(bindings.alphabets[c.language] as Record<string,string>)[item[hand]]
-      const next=typing&&step?.[0]===hand && step?.[1]===b
-      const hot=typing&&!!this.highlight(key), pressed=s.flash[hand]===key
-      const g=this.g
-      g.save()
-      g.globalAlpha=s.strength[hand]
-      if(typing&&(hot||next)) { g.shadowBlur=hot?23:16;g.shadowColor=color+'79' }
-      const fill=g.createLinearGradient(mx,my-44,mx,my+44)
-      fill.addColorStop(0, color+(b===9?'3a':'20')); fill.addColorStop(1,color+'08')
-      this.rect(mx-68,my-44,136,88,18,pressed?color:hot||next?padColor:fill,color+(next||hot?'ff':b===9?'be':'72'),next||hot?3.5:1.75)
-      g.shadowBlur=0
-      const ink=pressed?'#081526':color
-      if(b!==9)this.icon('arrow',mx,my-18,27,ink,rotate[b])
-      else if(isLeft) {this.icon('tap',mx,my-18,28,ink);this.dot(mx,my-18,5,ink)}
-      else this.icon('del',mx,my-18,29,ink)
-      this.txt(label,mx,my+17,this.small?33:27,pressed?'#081526':paper,660,121)
-      g.restore()
-      if(!s.xr)this.hit(key,title+' '+names[b]+' '+label,mx-68,my-44,136,88,false)
-    }
-  }
-  controlRow(){
-    const s=this.s, g=this.g, on=!!s.pointer
-    this.rect(43,760,914,1,0,'#95b1cc4d')
-    const {modes,quickCharacters}=bindings.pointing
-    const step=this.s.sprint?undefined:lesson[s.step]
-    if(this.wristExperiment && s.xr){
-      const ids=s.wristTargets('left'), width=914/Math.max(1,ids.length)
-      this.txt('LEFT WRIST',124,759,18,colors.left,660,165)
-      for(const [i,mode] of modes.entries()){
-        const x=327+i*119, key='mode:'+mode
-        this.hit(key,'Input mode '+mode,x,738,108,43,on)
-        this.rect(x,738,108,43,12,this.highlight(key)?'#759cee60':s.board===mode?'#6a8cc050':'#c0d3fd12','#c0d3fd55')
-        this.txt(mode,x+54,760,22,paper,630,92)
+  // One place to read and write. The text starts at a fixed left edge and never
+  // recentres, so accepted words hold still while the current word changes.
+  private field(){
+    const s=this.s,c=s.c,g=this.g
+    this.rect(60,196,880,176,21,'#031022b8','#b0d7ef45')
+    const size=this.small?44:40, left=88, width=752
+    g.font='600 '+size+'px '+typeface
+    const text=c.display, start=c.text.length, lines=this.wrap(text,width)
+    const shown=lines.slice(-3), picked=c.pick!==null
+    let wordX=left
+    shown.forEach(({from,to},i)=>{
+      const y=226+i*54, done=text.slice(from,Math.max(from,Math.min(to,start))), draft=text.slice(Math.max(from,start),to)
+      g.font='600 '+size+'px '+typeface
+      const x=left+g.measureText(done).width, w=g.measureText(draft).width
+      if(done)this.txt(done,left,y,size,paper,600,width+60,'left')
+      if(draft){
+        // A guess stays softer than accepted text. A pinched choice takes the hand's color.
+        this.txt(draft,x,y,size,picked?lilac:soft,600,width+60,'left')
+        this.rect(x,y+25,w,picked?4:2.4,1,picked?lilac:mint)
+        if(from<=start)wordX=x
       }
-      ids.forEach((key,i)=>{
-        const x=43+i*width, label=key.slice(5).toUpperCase(), highlight=this.highlight(key)
-        this.hit(key,'Insert '+label,x,786,width-5,70,on)
-        this.rect(x,786,width-5,70,12,highlight?highlight+'55':'#c0d3fd12',highlight||'#c0d3fd55',highlight?3:1.5)
-        this.txt(label,x+(width-5)/2,822,35,paper,650,width-13)
-      })
+      if(i===shown.length-1)this.rect(x+w+3,y-22,3.6,44,2,mint)
+    })
+    if(!text)this.txt('Start typing…',left+14,227,34,'#95a8c0',550,460,'left')
+    if(s.pointer)this.pill('close','',874,206,56,56,false,'Close keyboard','close')
+    this.groups(wordX)
+  }
+  /** Every group entered for this word. Later swipes add to the row and never rewrite it. */
+  private groups(x:number){
+    const c=this.s.c, n=c.tokens.length
+    if(!n)return
+    const step=Math.min(84,880/n), from=Math.max(60,Math.min(x-8,940-step*n))
+    c.tokens.forEach((token,i)=>{
+      const side=sides.find(h=>bindings.typing.some(t=>t[h]===token))
+      this.txt(c.groups[i],from+step*(i+.5),397,23,side?colors[side]:paper,700,step-8)
+    })
+  }
+  private choices(){
+    const s=this.s,c=s.c,y=420,h=52
+    if(s.message){this.txt(s.message,500,y+h/2,this.small?30:25,mint,560,890);return}
+    if(s.board!=='ABC'){
+      const chars=trays[s.board],w=880/chars.length
+      chars.forEach((v,i)=>this.pill('char:'+v,v,60+w*i,y,w-8,h,false,'Insert '+v))
       return
     }
-    for(const [i,t] of [...modes,...quickCharacters].entries()){
-      const mode=i<modes.length
-      const x=mode?43+i*140:495+(i-modes.length)*118
-      const w=mode?130:108
-      const key=(mode?'mode:':'char:')+t
-      const label=t.toUpperCase()
-      const highlight=this.highlight(key)
-      const next=on && !mode && step?.[0]==='pointer' && step[2]===label
-      const active=mode && s.board===t
-      g.save();g.globalAlpha=on?1:.63
-      this.hit(key,(mode?'Input mode ':'Insert ')+label,x,786,w,70,on)
-      this.rect(x,786,w,70,17,highlight&&on?highlight+'35':next?'#6cfed841':active?'#4c718960':'#c0d3fd12',
-        highlight|| (next?mint:active?'#acdbffb0':'#c0d3fd55'),next||highlight?3:1.5)
-      this.txt(label,x+w/2,t===','?814:822,t===','?50:!mode?34:this.small?33:26,paper,630,w-10)
-      g.restore()
+    if(c.spelling){
+      const opts=c.spellingOptions,w=620/opts.length
+      this.txt('Letter '+(c.spellIndex+1),66,y+h/2,24,soft,600,120,'left')
+      opts.forEach((v,i)=>this.pill('spell:'+v,v,190+w*i,y,w-8,h,true,'Use '+v))
+      this.pill('spell','Back',814,y,126,h)
+      return
     }
-    this.rect(474,794,1.5,53,0,'#c0d3fd49')
+    if(!c.tokens.length){
+      this.txt(this.hint(),500,y+h/2,this.small?30:24,soft,500,880)
+      return
+    }
+    const matches=c.matches, w=730/3, on=c.pick??(c.exact?0:-1)
+    if(!matches.length)this.txt('Unknown word. Point at Spell to pick letters.',66,y+h/2,24,soft,520,730,'left')
+    matches.forEach((word,i)=>this.pill('word:'+word,word,60+w*i,y,w-8,h,i===on,'Accept '+word))
+    if(c.spellIndex!==-1)this.pill('spell','Spell',800,y,140,h,!matches.length)
+  }
+  private pad(hand:Side) {
+    const s=this.s,isLeft=hand==='left',x=isLeft?266:734, color=colors[hand],mode=s.mode[hand]
+    const typing=mode==='typing', pointing=mode==='pointing', title=isLeft?'Left hand':'Right hand'
+    const top=542, mid=724, g=this.g
+    if(!s.xr)this.hit('hand:'+hand,title+' · '+modes[mode]+'. Switch to '+(pointing?'typing':'pointing'),x-206,top,412,44,false)
+    const high=this.highlight('hand:'+hand)
+    if(high)this.rect(x-206,top,412,44,16,color+'13',high)
+    this.icon(pointing?'pointer':'hand',x-178,top+22,29,color,0,isLeft&&!pointing)
+    this.txt(title,x-154,top+23,this.small?28:25,paper,610,150,'left')
+    this.rect(x+34,top+2,168,40,20,color+'18',pointing?color:color+'40')
+    this.dot(x+54,top+22,6,typing||pointing?color:soft)
+    this.txt(modes[mode],x+(s.xr?124:112),top+23,this.small?25:21,color,660,s.xr?126:92)
+    if(!s.xr)this.icon('switch',x+182,top+22,20,color)
+    const key=(b:number,mx:number,my:number,label:string)=>{
+      const id=hand+b, hot=typing&&!!this.highlight(id), pressed=s.flash[hand]===id, action=b===9||b===0
+      g.save()
+      g.globalAlpha=s.strength[hand]
+      if(hot){g.shadowBlur=23;g.shadowColor=color+'79'}
+      const fill=g.createLinearGradient(mx,my-42,mx,my+42)
+      fill.addColorStop(0,color+(action?'3a':'20'));fill.addColorStop(1,color+'08')
+      this.rect(mx-68,my-42,136,84,18,pressed?color:hot?(isLeft?'#115052':'#41356a'):fill,color+(hot?'ff':action?'be':'72'),hot?3.5:1.75)
+      g.shadowBlur=0
+      const ink=pressed?'#081526':color
+      if(b===0)this.icon('pinch',mx,my-17,28,ink)
+      else if(b!==9)this.icon('arrow',mx,my-17,26,ink,rotate[b])
+      else if(isLeft){this.icon('tap',mx,my-17,27,ink);this.dot(mx,my-17,5,ink)}
+      else this.icon('del',mx,my-17,28,ink)
+      this.txt(label,mx,my+18,b===0?22:this.small?32:27,pressed?'#081526':paper,660,124)
+      g.restore()
+      if(!s.xr)this.hit(id,title+' '+names[b]+' '+label,mx-68,my-42,136,84,false)
+    }
+    const alphabet=bindings.alphabets[s.c.language] as Record<string,string>
+    for(const item of bindings.typing){
+      const b=item.button
+      key(b,x+(b===5?-146:b===6?146:0),mid+(b===7?-92:b===8?92:0),b===9?(isLeft?'Accept':'Delete'):alphabet[item[hand]])
+    }
+    key(0,x+(isLeft?-146:146),mid+92,isLeft?marks.join('  '):'Next word')
+  }
+  // Keep ray targets high. Aiming far down turns the palm away and ends pointing.
+  private controls(){
+    const s=this.s, y=482, h=48, on=!!s.pointer||!s.xr
+    this.g.save();this.g.globalAlpha=on?1:.6
+    let x=60
+    const add=(id:string,label:string,w:number,active=false,accessible=label,icon?:string)=>{
+      this.pill(id,label,x,y,w,h,active,accessible,icon);x+=w+9
+    }
+    for(const mode of bindings.pointing.modes)add('mode:'+mode,mode,78,s.board===mode,'Input mode '+mode)
+    add('language',s.c.language.toUpperCase(),104,false,s.c.language==='sv'?'Swedish. Switch to English':'English. Switch to Swedish','globe')
+    if(s.sprint)add('practice','Practice',118,s.practice,s.practice?'Hide practice sentences':'Show practice sentences')
+    add('reset','',56,false,'Reset text','reset')
+    if(s.xr){
+      add('recenter','Recenter',122)
+      add('guide','',52,false,'How to type','help')
+      add('exit','Exit VR',113)
+    }
+    this.g.restore()
   }
   hint(){
-    const s=this.s, step=s.step, key=lesson[step]
-    if(s.message) return ''
-    if(s.sprint?.phase==='countdown')return 'Get ready…'
-    if(s.sprint?.phase==='result')return 'Run complete. Choose Retry or Next on the left.'
-    if(s.sprint?.phase==='running')return this.wristExperiment && s.xr?'Left roll picks symbols · Right roll picks words':'Choose punctuation in the ?!# row.'
+    const s=this.s
     if(s.xr){
       const a=s.mode.left,b=s.mode.right
       if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
       if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
     }
-    if(s.xr&&this.wristExperiment)return 'Left roll: symbols or digits. Right roll: words. Pinch to pick; reach forward to aim.'
-    if(step===8)return 'Keep typing to try your own words.'
-    if(!s.focus)return 'Point at the text field and pinch to reopen.'
-    if(s.c.spelling)return s.pointer?'Choose a letter to lock it in place.':'Start pointing to choose an exact letter.'
-    if(key?.[0]==='pointer'){
-      const label=key[2]===','?'the comma':key[2]
-      if(!s.pointer)return s.xr?'Open either palm outward to point at '+label+'.':'Click either hand label to switch to Pointing.'
-      if(key[2]==='Å')return s.xr?'Release, aim at Å and pinch again. Keep your palm open.':'Click Å with the same pointing hand.'
-      return s.xr?'Aim at the comma and pinch your fingertips.':'Click the comma once.'
-    }
-    if(key){
-      const [hand,b,char]=key
-      if(s.mode[hand]!=='typing')return s.xr?'Curl your '+hand+' hand to resume typing.':'Click the '+hand+' hand label to resume typing.'
-      if(b===9)return s.xr?'Tap the side of your left index finger to confirm.':'Choose Space on the left pad to confirm.'
-      const arrow=b===7?'up':b===8?'down':names[b]
-      return s.xr?'Swipe '+arrow+' with your '+hand+' thumb for “'+char+'”.':
-        'Use the '+hand+' pad’s '+arrow+' key for “'+char+'”.'
-    }
-    if(s.xr)return 'Tap the left index side for Space. Tap the right for Delete.'
-    return s.pointer?'Select a suggestion or a symbol. Switch back to resume typing.':'Switch either hand to Pointing for suggestions and symbols.'
+    if(s.sprint?.phase==='countdown')return 'Get ready…'
+    if(s.c.cycling)return 'Left pinch again for the next mark. Right tap takes it back.'
+    if(s.c.undo?.revision===s.c.revision)return 'Right tap reopens the last word.'
+    return s.xr?'Curl your fingers to type. Open a palm outward to point.':'Swipe with the arrow keys, or select a hand label to point.'
   }
-  sprintBox(){
-    const p=this.s.sprint!
-    const done=p.phase==='result', running=p.phase==='running' || p.phase==='countdown'
-    this.glass(13,161,352,720)
-    this.txt('TWIN T9  /  CHALLENGES',189,206,18,mint,700,315)
-    this.txt('Sentence Sprint',189,253,34,paper,720,315)
-    this.txt(p.label+' · '+(p.native?'System keyboard':p.layout==='integrated'?'TwinT9':p.layout==='wrists'?'Wrists':'v5'),189,296,22,soft,600,315)
-    const words=p.target.split(' ')
-    let lines:string[]=['']
-    const g=this.g
-    g.font='650 32px '+typeface
-    for(const word of words){
-      const last=lines.at(-1)!
-      const next=last?last+' '+word:word
-      if(last && g.measureText(next).width>302)lines.push(word)
-      else lines[lines.length-1]=next
-    }
-    const progress=p.progress(this.s.c)
-    let chars=0
-    lines.forEach((line,i)=>{
-      const x=38,y=351+i*39
-      this.txt(line,x,y,32,paper,650,302,'left')
-      const prefix=line.slice(0,Math.max(0,progress-chars))
-      if(running && prefix)this.txt(prefix,x,y,32,mint,650,302,'left')
-      if(running && progress>=chars && progress<chars+line.length){
-        const advance=Math.min(292,g.measureText(prefix).width)
-        const width=Math.min(300-advance,Math.max(6,g.measureText(line[prefix.length]??' ').width))
-        this.rect(x+advance,y+19,width,3,1,mint)
-      }
-      chars+=line.length+1
-    })
-    this.rect(38,527,301,6,3,'#c0d3fd22')
-    if(progress)this.rect(38,527,301*progress/p.target.length,6,3,mint)
-    const clock=p.phase==='countdown'?String(p.count):p.phase==='ready'?'Ready?':p.time
-    this.txt(clock,189,599,60,done?mint:paper,750,303)
-    this.txt(done?(p.record?'PERSONAL BEST':'SENTENCE COMPLETE'):p.best!==null?'Best '+(p.best/1000).toFixed(2)+' s':p.phase==='running'?'TIMER RUNNING':'',189,648,19,soft,650,306)
-    if(running){
-      this.pill('sprint:stop','Stop',38,755,302,70,false,'Stop this run')
-    }else if(done){
-      this.pill('sprint:retry','Retry',38,721,144,74,true)
-      this.pill('sprint:next','Next',195,721,144,74)
+  /** Practice prompt, directly above the text it asks for. */
+  private prompt(){
+    const p=this.s.sprint!, g=this.g, text=p.target
+    const running=p.phase==='running'||p.phase==='countdown', done=p.phase==='result'
+    const clock=p.phase==='countdown'?String(p.count):p.phase==='ready'?'':p.time
+    this.txt(p.label+(clock?'  ·  '+clock:'')+(done?'  ·  '+p.wpm.toFixed(1)+' wpm'+(p.record?'  ·  Best':''):''),64,40,25,done?mint:soft,650,running?700:480,'left')
+    if(running)this.pill('sprint:stop','Stop',820,16,120,48,false,'Stop this run')
+    else if(done){
+      this.pill('sprint:retry','Retry',670,16,130,48,true)
+      this.pill('sprint:next','Next',810,16,130,48)
     }else{
-      this.pill('sprint:sv','Svenska',38,671,144,49,p.language==='sv')
-      this.pill('sprint:en','English',195,671,144,49,p.language==='en')
-      this.pill('sprint:forgiving','Forgiving',38,727,144,49,p.mode==='forgiving')
-      this.pill('sprint:strict','Strict',195,727,144,49,p.mode==='strict')
-      this.pill('sprint:prev','‹',38,790,56,59,false,'Previous sentence')
-      this.pill('sprint:start','Start',105,790,165,59,true)
-      this.pill('sprint:next','›',281,790,58,59,false,'Next sentence')
+      this.pill('sprint:prev','‹',424,16,50,48,false,'Previous sentence')
+      this.pill('sprint:next','›',482,16,50,48,false,'Next sentence')
+      this.pill('sprint:forgiving','Forgiving',548,16,130,48,p.mode==='forgiving')
+      this.pill('sprint:strict','Strict',686,16,104,48,p.mode==='strict')
+      this.pill('sprint:start','Start',806,16,134,48,true)
     }
+    g.font='600 30px '+typeface
+    const progress=running||done?p.progress(this.s.c):0
+    this.wrap(text,870).forEach(({from,to},i)=>{
+      const y=92+i*37, line=text.slice(from,to)
+      this.txt(line,64,y,30,paper,600,890,'left')
+      if(progress>from)this.txt(text.slice(from,Math.min(to,progress)),64,y,30,mint,600,890,'left')
+    })
+  }
+  private help(){
+    this.glass(30,40,940,680)
+    this.txt('How to type',500,100,48,paper,700)
+    const lines:[string,string,string][]=[
+      ['Swipe for a letter group','Rest your hands and curl your fingers loosely. Slide a thumb along','the side of the index finger. Left hand A–L, right hand M–Z.'],
+      ['Tap the side of the index finger','Left tap accepts the word you see and adds a space.','Right tap deletes. Right after Accept, it reopens the word.'],
+      ['Pinch thumb and index fingertips','Right pinch shows the next word choice.','Left pinch enters a period. Pinch again for , ? and !'],
+      ['Open a palm outward to point','Aim and pinch for digits, Spell and settings.','Curl your fingers to type again.']
+    ]
+    lines.forEach(([a,b,c],i)=>{
+      this.txt(a,500,166+i*114,31,i%2?lilac:mint,650)
+      this.txt(b,500,205+i*114,25,paper,500,868)
+      this.txt(c,500,238+i*114,25,paper,500,868)
+    })
+    this.pill('guide','Back to typing',320,634,360,62,true)
   }
   draw(){
-    const g=this.g
-    g.clearRect(0,0,this.canvasWidth,H)
+    const s=this.s
+    this.g.clearRect(0,0,W,H)
     this.hits=[]
-    if(this.xrParts().length){this.drawIntegrated();return}
-    if(this.s.sprint)this.sprintBox()
-    this.offset=this.legacyWidth-W
-    g.save();g.translate(this.offset,0)
-    try{this.drawKeyboard()}finally{g.restore();this.offset=0}
-  }
-  xrParts():XRPart[]{
-    const s=this.s
-    if(!this.spatial||!s.focus||s.guide||s.sprint?.native)return []
-    return [
-      {kind:'left',x:0,y:0,width:480,height:930,active:this.wristModes.left==='wrist'},
-      {kind:'right',x:500,y:0,width:480,height:930,active:this.wristModes.right==='wrist'},
-      {kind:'left-selector',x:1000,y:0,width:210,height:720,active:this.wristModes.left==='wrist'},
-      {kind:'right-selector',x:1220,y:0,width:310,height:304,active:this.wristModes.right==='wrist'},
-      ...(s.sprint?[{kind:'sprint' as const,x:1540,y:145,width:380,height:751}]:[])
-    ]
-  }
-  private drawIntegrated(){
-    const s=this.s, g=this.g
-    const scope=(x:number,draw:()=>void)=>{
-      g.save();g.translate(x,0);this.offset=x
-      try{draw()}finally{g.restore();this.offset=0}
-    }
-    const paintPad=(side:Side,x:number)=>scope(x,()=>{
-      const left=side==='left', color=colors[side]
-      // An opaque front makes the recessed selector genuinely disappear behind it.
-      this.rect(5,119,470,701,34,'#0b172b',color+'95',2.2)
-      const glow=g.createLinearGradient(10,125,470,813)
-      glow.addColorStop(0,left?'#18484d':'#3e2d61')
-      glow.addColorStop(.52,'#102038');glow.addColorStop(1,'#0b172b')
-      this.rect(8,122,464,695,33,glow)
-      this.rect(31,157,25,4,2,color)
-      this.txt(left?'T W I N T 9':'C O N T R O L S',69,161,19,color,700,342,'left')
-      if(left){
-        this.rect(24,194,432,126,21,'#060e1e','#91eed735',1.5)
-        const display=s.c.display||'Start typing…'
-        const chunks=display.length>45?display.slice(-45):display
-        const short=chunks.length>22
-        this.txt(chunks.slice(0,short?Math.ceil(chunks.length/2):chunks.length),43,short?231:251,31,s.c.display?paper:soft,660,395,'left')
-        if(short)this.txt(chunks.slice(Math.ceil(chunks.length/2)),43,275,31,paper,660,395,'left')
-      }else{
-        this.pill('language',s.c.language.toUpperCase(),24,194,110,57,false,'Switch language','globe')
-        this.pill('reset','',145,194,61,57,false,'Reset typing','reset')
-        this.pill('guide','',216,194,61,57,false,'How to type','help')
-        this.pill('exit','Exit VR',290,194,165,57,false)
-        this.txt('Roll in to see predictions',240,283,24,soft,600,395)
-      }
-      g.save();g.translate(left?-26:-494,-28)
-      this.pad(side);g.restore()
-      const mode=s.board
-      if(left){
-        this.pill('mode:ABC','ABC',24,727,100,54,mode==='ABC')
-        this.pill('mode:123','123',135,727,100,54,mode==='123')
-        this.pill('mode:?!#','?!#',246,727,100,54,mode==='?!#')
-        if(s.pointer)this.pill('close','',357,727,91,54,false,'Close keyboard','close')
-      }else if(mode==='ABC'&&s.c.tokens.length&&s.c.spellIndex!==-1){
-        if(s.c.spelling){
-          const options=s.c.spellingOptions
-          this.pill('spell','Back',22,727,88,54)
-          options.forEach((v,i)=>this.pill('spell:'+v,v,117+i*83,727,78,54))
-        }else this.pill('spell','Spell',24,727,180,54)
-      }else if(mode==='?!#'){
-        const keys=trays[mode]
-        keys.forEach((v,i)=>this.pill('char:'+v,v,24+(i%6)*72,709+Math.floor(i/6)*47,64,43))
-      }
-      this.txt(left?'Roll left inward · symbols / digits':'Roll right inward · predicted words',240,851,21,soft,600,444)
-      if(left && s.message)this.txt(s.message,240,888,23,mint,650,451)
-    })
-    paintPad('left',0);paintPad('right',500)
-    for(const side of sides){
-      const left=side==='left', color=colors[side], width=left?210:310, height=left?720:304
-      scope(left?1000:1220,()=>{
-        const active=this.wristModes[side]==='wrist'
-        const ids=s.wristTargets(side)
-        this.rect(4,4,width-8,height-8,20,active?'#101b33':'#10182b',color+(active?'bb':'60'),active?3:2)
-        this.txt(left?(s.board==='123'?'NUMBERS':'SYMBOLS'):'PREDICTIONS',left?width-18:18,32,18,color,730,width-26,left?'right':'left')
-        if(!ids.length)this.txt('Type a letter',18,103,25,soft,550,width-31,'left')
-        ids.forEach((id,i)=>{
-          const label=id.slice(id.indexOf(':')+1)
-          const row=left?48:71, y=54+i*row
-          const lit=s.hover[side]===id||s.flash[side]===id
-          this.rect(11,y,width-22,row-6,9,lit?color+'44':'#e2edff0b',lit?color:'#d6e5ff16',lit?2.8:1)
-          this.txt(label,left?width-32:22,y+(row-6)/2,left?31:30,paper,lit?760:620,width-52,left?'right':'left')
-          if(active&&lit)this.dot(left?31:width-26,y+(row-6)/2,4,color)
-        })
-      })
-    }
-    if(s.sprint)scope(1540,()=>this.sprintBox())
-  }
-  private drawKeyboard(){
-    const s=this.s
-    if(s.guide){
-      this.glass(30,90,940,730)
-      this.txt('How to type',500,164,50,paper,700)
-      const help=[
-        ['Type with your thumbs','Curl your fingers loosely. Slide your thumb along','the side of the index finger, then lift. One swipe for A–Z.'],
-        ['Tap the side of your index finger','Left tap accepts a word and adds a space.','Right tap deletes one step.'],
-        ['Open either palm to point','Aim and pinch your fingertips. Pick the comma, then Å.','Å, Ä and Ö each have their own button. Curl to type again.']
-      ]
-      help.forEach(([a,b,c],i)=>{
-        this.txt(a,500,251+i*144,32,i===1?lilac:mint,650)
-        this.txt(b,500,296+i*144,26,paper,500,868)
-        this.txt(c,500,333+i*144,26,paper,500,868)
-      })
-      this.pill('guide','Back to typing',320,691,360,78,true)
-      return
-    }
-    if(!s.focus) {
+    if(s.guide){this.help();return}
+    if(!s.focus){
       this.glass(43,295,914,329)
       this.txt('TwinT9',500,362,43,paper,700)
       this.pill('open',s.c.display||'Select to type',101,416,798,100,true,'Reopen keyboard')
-      this.txt(s.xr?this.hint():'Select the field to continue typing.',500,570,25,soft)
+      this.txt(s.xr?'Point at the text field and pinch to reopen.':'Select the field to continue typing.',500,570,25,soft)
       if(s.xr)this.pill('exit','Exit VR',405,678,190,67)
       return
     }
+    const top=s.practice&&s.sprint?0:180
     if(s.sprint?.native){
-      this.glass(40,161,920,650)
-      this.txt('SYSTEM KEYBOARD',500,225,42,paper,730,860)
-      this.txt(s.xr?'Immersive · Quest Browser':'Browser comparison',500,292,27,soft,600,860)
-      const words=s.c.display.split(' ');const lines:string[]=['']
-      this.g.font='650 44px '+typeface
-      for(const word of words){
-        const next=lines.at(-1)!+(lines.at(-1)?' ':'')+word
-        if(lines.at(-1) && this.g.measureText(next).width>800)lines.push(word)
-        else lines[lines.length-1]=next
-      }
-      lines.slice(-4).forEach((line,i)=>this.txt(line,500,390+i*62,44,paper,650,800))
-      this.txt(s.message || (s.sprint.phase==='ready'?'Choose Start. Use point or direct touch, not dictation.':'Use the keyboard to enter the target sentence.'),500,690,25,soft,600,850)
-      if(s.xr)this.pill('exit','Exit VR',851,16,137,65)
+      this.glass(24,top,952,476)
+      this.prompt();this.field()
+      this.txt('System keyboard',500,404,25,mint,650,860)
+      this.txt(s.message || (s.sprint.phase==='ready'?'Choose Start. Point or tap the keys. Do not dictate.':'Enter the sentence above.'),500,445,25,soft,560,860)
+      if(s.xr)this.pill('exit','Exit VR',405,490,190,56)
       return
     }
-    this.heading()
-    this.glass(10,161,980,720)
+    this.glass(24,top,952,884-top)
+    if(!top)this.prompt()
     this.field()
-    this.strip()
+    this.choices()
+    this.rect(499.5,556,1,296,0,'#aac1e444')
     this.pad('left');this.pad('right')
-    this.rect(499.5,394,1,335,0,'#aac1e444')
-    this.controlRow()
-    this.txt(this.hint(),500,912,this.small?33:23,paper,560,948)
-    if(s.xr){
-      this.pill('guide','',12,16,68,65,false,'How to type','help')
-      this.pill('debug','',93,16,68,65,s.diagnostics,'Diagnostics','info')
-      this.pill('exit','Exit VR',851,16,137,65)
-      if(s.diagnostics || s.mode.left==='unsupported'||s.mode.right==='unsupported'){
-        this.hits=this.hits.filter(t=>t.y<286 || t.y>=366)
-        this.rect(29,286,942,80,14,'#071323')
-        sides.forEach((h,i)=>this.txt(h+'   '+s.info[h]+'   '+s.last[h],500,307+36*i,23,colors[h],550,916))
-      }
-    }
+    this.controls()
   }
 }

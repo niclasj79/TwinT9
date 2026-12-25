@@ -2,43 +2,40 @@
 
 [Open the public practice page](https://twint9.niclasj.chatgpt.site/) in **Quest Browser**, enable hand tracking and choose **Enter VR**. Allow hand access and set the controllers down. TwinT9 is a standalone WebXR keyboard built with Three.js. It runs inside this page and keeps the text and hand data local.
 
-## Experiments
+## Pinch test build
 
-Try [Default v5](https://twint9.niclasj.chatgpt.site/), [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1), or [Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). The two experiments are opt-in.
+This branch tests one simple set of gestures against the headset's own keyboard. It is not published yet. The [published build](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
 
-## Two-wrist experiment
+| Gesture | Left hand | Right hand |
+| --- | --- | --- |
+| Swipe ← ↑ → ↓ | ABC · DEF · GHI · JKL | MNO · PQRS · TUV · WXYZ |
+| Tap the side of the index finger | Accept the word you see, add a space | Delete. Right after Accept, reopen the word |
+| Pinch the fingertips | Period. Pinch again for , ? ! | Show the next word that fits |
 
-Open [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1). Roll the left wrist to choose among the top three visible word predictions, or use the normal thumb tap to accept the first. Roll the right wrist across the lower row: `.,?!”-_/()åäö`. Pinch once to select. Both hands can select from their resting typing posture, with the preview held steady through a pinch. A deliberate forward reach reveals the ray. Aim at **123** once for a persistent right-wrist 1–0 row; select **ABC** to return. The default v5 and dictionary are unchanged.
+In Swedish, Å and Ä are with ABC, and Ö is with MNO. Open a palm outward to aim at digits, Spell and settings.
 
-## Sentence Sprint
+## Try “Come home.”
 
-[Standard](https://twint9.niclasj.chatgpt.site/sprint/) and [Wrists](https://twint9.niclasj.chatgpt.site/sprint/?wrist=1) use the small v5 dictionary. Choose Swedish or English and a prompt, pick Forgiving or Strict, then select Start on the left card. Wrong inputs in Forgiving leave the text untouched while the timer keeps running. Strict uses normal edits and backspace. Finish with the correct punctuation. Local bests are keyed by phrase, language, mode, layout, and dictionary; nothing is sent to a leaderboard.
-
-## Try “Hej, Åsa”
-
-Leave **SV** selected. Loosely curl both hands until each pad reads **Typing**. Swipe along the side of your index finger and lift your thumb after each movement. ↑ means forward and ↓ means backward. The preview can change until the whole word is entered.
+Rest your hands and curl your fingers until each map reads **Typing**. Lift your thumb after each swipe.
 
 | Step | Gesture | What to look for |
 | --- | --- | --- |
-| Hej | Left ←, right ↑, left → | The preview settles on **Hej**. |
-| Comma | Turn either palm out, aim at **,** and pinch your fingertips once. | That pad shows **Pointing**. The comma adds one space. |
-| Å | Release the pinch, keep pointing and pinch **Å** one button to the right. | The word now starts with an exact å. No extra space is added. |
-| sa | With the left hand in **Typing**, swipe ↓ then ↑. | The preview may show *år* after the first swipe, then **Åsa** after the second. |
-| Finish | Tap the side of your curled left index finger with your thumb. | A check mark appears and a space is added. A right side tap deletes one step. |
-
-Point at **↺** to reset and repeat with the opposite pointing hand. Try leaving the right hand pointing while entering S and A with the left. The **×** appears only while pointing and preserves the draft. Point at the field to reopen it.
-
-![Concept drawing of the two states, with the right hand pointing at the comma while the left can still type.](docs/hand-states.svg)
+| Come | Left ←, right ←, right ←, left ↑ | The row under the word shows **ABC MNO MNO DEF**. It never changes the groups you entered. |
+| Accept | Left tap | The word turns white and a space follows. |
+| home | Left →, right ←, right ←, left ↑ | The sentence shows *good*, the more common word. |
+| Choose | Right pinch | The sentence changes to *home*. Nothing is committed yet. |
+| Period | Left pinch | **Come home.** The pinch accepts the word and adds the mark. |
+| Undo | Right tap | *home* opens again with its groups. |
 
 ## What works in this prototype
 
-- Four swipes and a side tap on each hand give ten direct inputs. A fingertip pinch selects a word, a symbol or a control while pointing.
-- The head-relative panel sits 90 cm from the viewer. Hand labels, rays and selection feedback are independent.
-- Swedish and English share the familiar ABC–WXYZ groups. **Å**, **Ä** and **Ö** each have one dedicated pointer button. Pinch to enter one exact letter without changing mode or inserting a space.
-- Small Swedish and English word lists demonstrate local prediction. Use **Spell** for unknown words. The spelling choices for ABC and MNO contain only the letters on those keys.
-- Without a headset, click the pads and hand labels. The keyboard equivalents are WASD and Space on the left, arrows and Backspace on the right. Q and E change the left and right hand pose independently.
+- The text, its letter groups, the word choices and both maps share one panel. It is pinned in the room about 1.1 m away, slightly below eye level. **Recenter** or the headset's own recenter moves it.
+- Accept always commits the word on show. On the right hand, a pinch only changes the shown word, so a tap misread as a pinch commits nothing. On the left, a misread tap adds a period, and one right tap undoes it.
+- Choices follow real word frequency. Use **Spell** for names and other unknown words.
+- **Practice** shows a sentence above the text and times it. The page compares Strict runs with the [system keyboard](#compare-with-the-system-keyboard). Results stay on the device.
+- Without a headset, click the keys. The keyboard equivalents are WASD, Space and period on the left, arrows, Backspace and Enter on the right. Q and E switch a hand to pointing.
 
-**Device check.** The automated suite drives the production hand reader with Meta IWER at 72 and 90 Hz. Physical gesture recognition, stereo rendering and comfort still need a Quest trial. If a pad says **Check XR**, note its reported profile and button count. The ⓘ control in VR shows the latest accepted gesture on each hand. The app requires Quest hand gamepads with microgesture buttons and never uses a fingertip pinch as a side tap.
+**Device check.** The automated suite drives the production hand reader with Meta IWER at 72 and 90 Hz. Physical gesture recognition, stereo rendering and comfort still need a Quest trial. If a pad says **Check XR**, note its reported profile and button count. The session log lists what each hand was recognized as. The app requires Quest hand gamepads with microgesture buttons and never uses a fingertip pinch as a side tap.
 
 ## Develop
 
@@ -57,28 +54,22 @@ To tune thresholds on real hands, open **Record a test session** (`?trace=1`), e
 
 | Reference | Contents |
 | --- | --- |
-| [Interaction design](docs/interaction.md) | Hand transitions, text rules and HUD behavior |
+| [Interaction design](docs/interaction.md) | Gestures, text rules and panel layout |
 | [Gesture map](contracts/gestures.json) · [Examples](contracts/examples.json) | Direct inputs, button IDs and letter groups |
 | [WebXR implementation](docs/webxr.md) | Device assumptions and event order |
 | [Quest test plan](docs/test-plan.md) | Hardware trial and acceptance criteria |
 | [Contract](tests/contract.test.mjs) · [Input](tests/input.test.mjs) · [Emulation](tests/webxr.test.mjs) | Automated checks |
 | [Third-party notices](public/THIRD-PARTY.txt) | Bundled software and font licenses |
 
-### System keyboard speed baseline
+### Compare with the system keyboard
 
-Open [System keyboard](https://twint9.niclasj.chatgpt.site/sprint/?native=1) in Quest Browser. Choose the same Sprint sentence and rules as TwinT9, then use Start to bring up the headset keyboard. Do not dictate or use a physical keyboard for the comparison. The browser and immersive runs have separate, local bests. In immersive mode the app uses the headset keyboard only if the browser reports support; exit VR and run the same comparison in the browser if the overlay is unavailable. Use the same Quest keyboard language for comparisons, and compare within the same mode.
+Add `?native=1` to the address of this build. Choose the same sentence, language and **Strict**, then select Start to bring up the headset keyboard. Do not dictate or use a physical keyboard. When both keyboards have typed the same sentence, the page shows how fast TwinT9 is in percent of the system keyboard. It uses the median of the latest three runs per sentence. Follow the [headset test](docs/test-plan.md#five-minute-gesture-check).
 
-## Combined XR build
-English is the entry default. Diagonal groups and the two ranked dictionaries
-are built in. Roll inward: left symbols/digits, right words; reach forward to aim.
-Sprint is anchored in the local reference space, while keyboard panels follow the
-viewer. Licensed hand meshes load only after the first full stereo scene.
-The previous headset-tested build remains an independent fallback. Do not
-promote the combined build before it presents the keyboard on physical Quest.
+## Before this build is published
 
-Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path
-simulation: provide Playwright and a Chromium binary, then run
-`CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`.
+The published build remains the fallback. Do not promote this one before it presents the panel on a physical Quest. Hand meshes load only after the first full stereo frame.
+
+Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path simulation: provide Playwright and a Chromium binary, then run `CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`.
 
 ## License
 

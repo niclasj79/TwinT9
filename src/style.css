@@ -23,9 +23,7 @@ nav button,.primary{height:46px;padding:0 19px}
 #enter:hover,.primary:hover{background:#a1ffeb;box-shadow:0 0 20px #39eac05c}
 #enter svg{width:25px;height:25px}
 main{flex:1;justify-content:center;flex-direction:column;gap:14px;padding:4px 0 clamp(16px,3.8vh,38px)}
-#surface{position:relative;width:min(96vw,880px,calc(93svh - 104px));min-width:min(96vw,560px);aspect-ratio:1000/930;isolation:isolate;user-select:none;-webkit-user-select:none}
-#surface:before{content:"";position:absolute;inset:17.45% 1.05% 5.4%;backdrop-filter:blur(25px);-webkit-backdrop-filter:blur(25px);border-radius:4.3% / 5.8%;box-shadow:0 20px 60px #01081754,0 0 2px #e5f4ff4f;z-index:-1}
-#surface.closed:before{inset:31.75% 4.4% 33%;border-radius:4.7%/13%}
+#surface{position:relative;width:min(96vw,880px,calc((100svh - 290px)*1.07));min-width:min(96vw,520px);aspect-ratio:1000/930;isolation:isolate;user-select:none;-webkit-user-select:none}
 #hud{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 3px #01091d59)}
 #targets{position:absolute;inset:0}
 #targets button{position:absolute;border-radius:12px;padding:0;cursor:pointer}
@@ -55,15 +53,10 @@ dialog p{margin:4px 0 18px;font-size:1rem}
 @media (max-height:670px) and (min-width:681px){header{height:62px}main{gap:6px}#switchTip{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
-/* Sprint is its own route; the game panel sits alongside the keyboard. */
-#surface{width:min(97vw,1180px,calc((93svh - 104px)*1.48));min-width:min(97vw,760px);aspect-ratio:1380/930}
-#surface:before{left:28.2%}
-#surface.closed:before{left:30.7%}
-@media(max-width:600px){#surface{width:98vw;min-width:0}}
-
 .sprint-switch{text-align:center;margin:0;color:#d0def5;font-size:.85rem}.sprint-switch a{color:#92f4de}
 
 #native-text:not([hidden]){display:block;width:min(94vw,620px);border:1px solid #a6d9d9;background:#152845;color:#f5fbff;border-radius:12px;padding:.65rem .85rem;font:inherit;font-size:16px;margin:6px auto}
 #native-text.xr-keyboard:not([hidden]){position:fixed;left:8px;top:8px;width:6px;height:6px;opacity:.01;padding:0;pointer-events:none}
-#trace-note{max-width:62ch;margin:4px auto 12px;text-align:center;color:#ffe2a8;font-size:.95rem}
+.note{max-width:66ch;margin:0 auto;padding:0 16px;text-align:center;color:#d8e4f7;font-size:.95rem;line-height:1.45}
+#trace-note{color:#ffe2a8}
 #logText{white-space:pre-wrap;overflow-wrap:anywhere;font:500 .875rem/1.5 ui-monospace,monospace;background:#020b1f80;border-radius:16px;padding:14px;margin:0 0 12px}

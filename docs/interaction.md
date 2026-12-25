@@ -1,51 +1,57 @@
 # How TwinT9 should feel
 
-A thumb swipe enters a letter group immediately. A thumb tap on the **side of the curled index finger** operates the center key. A **fingertip pinch** clicks a ray target only after that hand has switched to pointing.
+Keep your eyes on the sentence and your hands at rest. Thumb swipes enter letter groups, taps accept or delete, and a fingertip pinch asks for the next choice. Pointing is only for rare actions.
 
 ## What stays on screen
 
-Focus the demo text field by aiming and pinching. Consume that first pinch so it cannot click the new keyboard. Show a flat, translucent HUD about 90 cm ahead of the head. It moves and turns with the headset. Keep the text, candidate strip, two five-way pads and bottom control strip in fixed positions. Leave room for × at the top right. Hide it completely until a pointer is ready.
+One panel holds everything. It is pinned in the room about 1.1 m ahead, level, and about 12° below eye level at its center, so the text sits just under the line of sight. It does not follow the head. Recenter moves it.
 
-Show the current word underlined in the preview and up to three suggestions below it. The preview has no hit area. Keep both letter maps visible for beginners. Use teal on the left and violet on the right, with a hand label, status text and distinct icon on each pad. Flash only the key just entered. The static pads have no hover targets or traveling cursors.
+From top to bottom:
 
-![Typing and pointing, compared at the same scale](hand-states.svg)
+1. **Practice sentence**, only during practice.
+2. **Your text**, up to three lines. It starts at a fixed left edge. Centered text would shift every accepted word on each swipe.
+3. **Letter groups** entered for the current word, in the color of the hand that entered them. A guess can change with every swipe. This row only grows.
+4. **Choices** for the word, or a tray, or a short message.
+5. **Controls** for the ray, dimmed until a hand points. They sit above the maps because aiming far down turns the palm away and ends pointing.
+6. **Both letter maps**, with each hand's readiness.
 
-## Two hands, two independent states
+Accepted text is white. The current guess is softer and underlined in mint. A word chosen by pinching is violet, like the right hand.
 
-| Hand | Visible response | Accepted input from that hand |
-| --- | --- | --- |
-| Typing | Filled status dot and **Typing**. Full pad contrast. No ray. | Four swipes and a side tap. |
-| Changing pose | Fade that pad toward the new state without moving the layout. | Neither action while ambiguous. Never queue a click. |
-| Pointing | Pointer icon, **Pointing**, dimmed pad, matching ray and reticle. Outline the target under the ray. | One fresh fingertip pinch on an enabled target. |
-| Untracked | **Hand out of view**. Dim the pad and remove its ray. | None until tracked and rearmed. |
-
-- A relaxed curl with the thumb near the side of the index prepares typing. Opening the hand palm-out, ready to pinch, prepares pointing. Show the change **before** the user pinches. A ray alone does not establish intent.
-- If either hand points, brighten and enable the suggestions, input modes and shortcuts, and show ×. Only pointing hands can click. If the last pointer leaves, disable those hit areas and hide × immediately. Existing pad labels and the draft stay in place.
-- A pointing hand can choose a comma while the other types. If both point, both rays work. Never require the two hands to change pose together. Never turn a held pinch into a new click or a backspace.
-- The × hides this keyboard and preserves the draft in the same field. It neither sends the text nor exits VR. Losing both hands also preserves the draft and keeps the HUD open.
-
-## Direct input
+## Gestures
 
 | Thumb motion | Left hand | Right hand |
 | --- | --- | --- |
-| ↑ Forward | 2 · ABC | 3 · DEF |
-| ← Left | 4 · GHI | 8 · TUV |
-| → Right | 5 · JKL | 6 · MNO |
-| ↓ Backward | 7 · PQRS | 9 · WXYZ |
-| ● Tap and lift at the side of the index | Accept + space | Backspace |
+| ← Left | ABC (sv: ÅÄ) | MNO (sv: Ö) |
+| ↑ Forward | DEF | PQRS |
+| → Right | GHI | TUV |
+| ↓ Backward | JKL | WXYZ |
+| ● Tap the side of the index | Accept + space | Delete |
+| Pinch the fingertips | Next punctuation mark | Next word |
 
-This map stays identical in Swedish and English. Å, Ä and Ö are separate letters with three individual pointer buttons. Directions are from the wearer's perspective for both hands. The “knuckle tap” lands on the side of the middle segment of the bent index. Illustrate the thumb tip touching that segment. Reserve the fingertip-to-fingertip illustration for clicking.
+The groups run clockwise from the left, A–L on the left hand and M–Z on the right. The [binding file](../contracts/gestures.json) names the actions. The tap lands on the side of the middle segment of the bent index finger.
 
-## Text and shortcuts
+## Text rules
 
-The following are proposed starting rules for the first headset study. The [binding file](../contracts/gestures.json) names the actions.
+- **Accept commits what you see.** If the draft shows no complete word, Accept does nothing and offers Spell.
+- **A right pinch never commits.** It steps through up to three choices inside the sentence and wraps around. A longer word can be among them. Another swipe returns to the best guess.
+- **Delete right after Accept takes the whole step back.** The word reopens with its groups and its choice. After any other edit, Delete removes one group, then one character.
+- **A left pinch accepts the word and adds a period.** Pinch again to replace it with a comma, a question mark and an exclamation mark. Delete takes the mark back and reopens the word.
+- **Choices follow word frequency.** The lists come from books and news, so *hi*, *ok* and *hej* are lifted by hand.
+- **A pinch answers the text it was made for.** If the other hand changes the word in the same frame, the pinch is dropped.
 
-- **Words.** Keep language, committed text and the unfinished sequence separately. Rank exact-length words first, longer completions next. A left tap commits the highest-ranked exact word plus one space. With no draft it inserts a space. A pinch on any suggestion accepts that specific word plus one space. For `4663`, test *good* and *home* as distinct choices.
-- **Unknown words.** If the draft only has longer matches or no matches, never silently finish it. Offer *Spell* alongside the candidates. Let the pointer choose a literal for each unresolved group, preserving already fixed letters. Allow space once every position is resolved. Backspace removes one draft position first, then one committed grapheme, including a space.
-- **Comma.** Show a direct comma target as soon as a hand points. One pinch commits an exact draft, attaches the comma and adds a space. If the word was just accepted, replace its one automatic space. Keep intentional spaces. An unresolved draft needs a choice first.
-- **Å, Ä, Ö.** Put **, Å Ä Ö** side by side in both languages. Each letter has one pointer button. A pinch locks that exact letter into the current word without a space or dictionary switch. Keep literals even when a lookup fails. For *smör*, enter S, M, pinch Ö, then enter R. The Ö position remains fixed. For *mor*, use MNO for both M and O. A plain O swipe cannot produce *mör*. Preserve normal sentence and proper-name capitalization.
-- **Modes.** The three mode buttons are **ABC**, **123** and **?!#**. Use trays for digits and punctuation. The three Swedish letters stay directly accessible. Opening a tray never remaps the typing hand. ABC returns to predictions. Keep digits open for repeated entry. A digit commits any resolved word without adding a space, then inserts the digit. A draft with unresolved letters needs a choice first. Close a one-shot tray after insertion. Close any tray when the last pointer leaves. Preserve the word and language on every pose change. Select English or Swedish in the demo before focusing the field.
+## Hand states
 
-## Walkthrough
+| Hand | Visible response | Accepted input from that hand |
+| --- | --- | --- |
+| Typing | **Typing**, full map contrast, no ray | Swipes, side tap and fingertip pinch |
+| Changing pose | The map fades. The layout does not move. | A swipe or pinch within 120 ms of typing. Nothing else. |
+| Pointing | **Pointing**, dimmed map, ray and highlighted target | One fresh pinch on the highlighted target |
+| Untracked | **No hand** | None until tracked and settled |
 
-With Swedish selected, swipe **L← R↑ L→** to compose *Hej*. Open the right palm, aim at the comma and pinch once. The preview now reads **Hej,** followed by one space. Release the pinch, keep pointing, move one button right and pinch **Å**. Swipe **L↓ L↑** for S and A. A short exact match (*år*) may appear before the final swipe. Tap the side of the left index to accept *Åsa* with one trailing space. Repeat with the left hand pointing. Curl it again before entering S.
+The hands are independent. One can point at a digit while the other types. A held pinch counts once, even if the hand drifts.
+
+## Open questions for the headset
+
+- Does the headset tell a side tap from a fingertip pinch reliably? Everything here depends on it.
+- Is stepping through choices faster than reading and pointing?
+- Are the forward and backward swipes weaker than left and right? This map uses them for about 40% of letters.

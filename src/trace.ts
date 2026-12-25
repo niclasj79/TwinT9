@@ -3,17 +3,15 @@ import type { Side } from './composer.ts'
 import type { Evidence, HandMode } from './hand.ts'
 
 /** What one hand measured in one frame. */
-export type HandReading={mode:HandMode,evidence:Evidence|null,buttons:number,
-  wrist:'none'|'rest'|'engaged'|'ray',roll:number,reach:number,gap:number,recenters:number}
-type Kind='swipe'|'late swipe'|'dropped'|'refused'|'wrist pinch'|'ray pinch'|'recentered'|'paused'
+export type HandReading={mode:HandMode,evidence:Evidence|null,buttons:number}
+type Kind='swipe'|'late swipe'|'dropped'|'refused'|'pinch'|'ray pinch'|'paused'
 type Event={t:number,side:Side|'',kind:Kind,detail:string}
 
 const modes:HandMode[]=['lost','unsupported','changing','typing','pointing']
-const wrists:HandReading['wrist'][]=['none','rest','engaged','ray']
-const perHand=['mode','facing','index','middle','thumb','buttons','wrist','roll','reach','gap']
+const perHand=['mode','facing','index','middle','thumb','gap','buttons']
 const columns=['t','dt','cpu','paint',...sides.flatMap(h=>perHand.map(c=>h+'.'+c))]
 const at=(name:string)=>columns.indexOf(name)
-const WIDTH=columns.length, MAX_EVENTS=20000, PINCH_LOOKBACK_MS=150
+const WIDTH=columns.length, MAX_EVENTS=20000, ORDER_LIMIT=40
 
 function quantile(values:number[],q:number){
   const v=values.filter(Number.isFinite).sort((a,b)=>a-b)
@@ -31,7 +29,6 @@ export class Trace {
   private origin?:number
   private now=0
   private last=NaN
-  private recenters:Record<Side,number>={left:0,right:0}
   events:Event[]=[]
   meta:Record<string,unknown>={}
   constructor(capacity=54000){ // Ten minutes at 90 Hz.
@@ -42,7 +39,6 @@ export class Trace {
     this.written=this.now=0
     this.origin=undefined
     this.last=NaN
-    this.recenters={left:0,right:0}
     this.events=[]
     this.meta=meta
   }
@@ -68,10 +64,7 @@ export class Trace {
       const h=hands[side], e=h.evidence
       r[i++]=modes.indexOf(h.mode)
       r[i++]=e?e.facing:NaN;r[i++]=e?e.index:NaN;r[i++]=e?e.middle:NaN;r[i++]=e?e.thumb:NaN
-      r[i++]=h.buttons;r[i++]=wrists.indexOf(h.wrist)
-      r[i++]=h.roll;r[i++]=h.reach;r[i++]=h.gap
-      if(h.recenters>this.recenters[side])this.event(side,'recentered')
-      this.recenters[side]=h.recenters
+      r[i++]=e?.gap??NaN;r[i++]=h.buttons
     }
   }
   private value(row:number,column:number){
@@ -79,17 +72,15 @@ export class Trace {
     return this.rows[((first+row)%this.capacity)*WIDTH+column]
   }
   private column(name:string){const c=at(name);return Array.from({length:this.frames},(_,i)=>this.value(i,c))}
-  /** How far each wrist rolled just before its pinch was reported. */
-  private pinchRoll(side:Side){
-    const t=this.column('t'),roll=this.column(side+'.roll'),buttons=this.column(side+'.buttons'),wrist=this.column(side+'.wrist')
-    const rolls:number[]=[]
-    for(let i=1;i<t.length;i++){
-      if(!(buttons[i]&1) || (buttons[i-1]&1) || ![1,2].includes(wrist[i-1]))continue
-      let j=i-1
-      while(j>0 && t[i]-t[j]<PINCH_LOOKBACK_MS && [1,2].includes(wrist[j-1]))j--
-      rolls.push(Math.abs(roll[i-1]-roll[j]))
+  /** What the headset recognized, in order. Repeat one gesture to see what it was taken for. */
+  private order(side:Side){
+    const runs:[string,number][]=[]
+    for(const {side:s,kind,detail} of this.events){
+      if(s!==side || !['swipe','late swipe','pinch'].includes(kind))continue
+      if(runs.at(-1)?.[0]===detail)runs.at(-1)![1]++
+      else runs.push([detail,1])
     }
-    return rolls
+    return (runs.length>ORDER_LIMIT?'… ':'')+(runs.slice(-ORDER_LIMIT).map(([k,n])=>k+' ×'+n).join(', ')||'nothing')
   }
   summary():string{
     if(!this.frames)return 'No frames were recorded.'
@@ -106,21 +97,19 @@ export class Trace {
       const own=this.events.filter(e=>e.side===side), count=(...k:Kind[])=>own.filter(e=>k.includes(e.kind)).length
       const why=new Map<string,number>()
       for(const e of own)if(e.kind==='dropped')why.set(e.detail,(why.get(e.detail)??0)+1)
-      const mode=this.column(side+'.mode'), wrist=this.column(side+'.wrist')
+      const mode=this.column(side+'.mode')
       const enters=(v:number[],code:number)=>v.filter((x,i)=>i>0 && x===code && v[i-1]!==code).length
-      const rolls=this.pinchRoll(side)
       lines.push('',side.toUpperCase(),
         'Swipes and taps: '+count('swipe','late swipe')+' accepted, '+count('late swipe')+' of them late · '+count('refused')+' refused by the text rules',
         'Dropped: '+count('dropped')+(why.size?' ('+[...why].map(([k,v])=>k+' '+v).join(', ')+')':''),
-        'Pinches: '+count('wrist pinch')+' wrist, '+count('ray pinch')+' ray',
-        'Roll in the '+PINCH_LOOKBACK_MS+' ms before a pinch: median '+n(quantile(rolls,.5))+'° · p95 '+n(quantile(rolls,.95))+'° ('+rolls.length+')',
-        'Ray opened '+enters(wrist,wrists.indexOf('ray'))+'× · recentered '+count('recentered')+'× · tracking lost '+enters(mode,modes.indexOf('lost'))+'×')
+        'Pinches: '+count('pinch')+' at rest, '+count('ray pinch')+' ray · tracking lost '+enters(mode,modes.indexOf('lost'))+'×',
+        'Recognized in order: '+this.order(side))
     }
     return lines.join('\n')
   }
   export(){
     const round=(v:number)=>Number.isFinite(v)?Math.round(v*1000)/1000:null
-    return JSON.stringify({format:'twint9-trace',version:1,...this.meta,modes,wrists,columns,
+    return JSON.stringify({format:'twint9-trace',version:2,...this.meta,modes,columns,
       frames:Array.from({length:this.frames},(_,i)=>columns.map((_c,c)=>round(this.value(i,c)))),events:this.events})
   }
 }

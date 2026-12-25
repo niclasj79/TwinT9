@@ -1,7 +1,7 @@
 import type { Side } from './composer.ts'
 
 export type HandMode = 'typing' | 'pointing' | 'changing' | 'lost' | 'unsupported'
-export type Evidence = { facing:number, index:number, middle:number, thumb:number, ray:boolean }
+export type Evidence = { facing:number, index:number, middle:number, thumb:number, ray:boolean, gap?:number }
 type Point = { x:number, y:number, z:number }
 const delta=(a:Point,b:Point) => ({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z})
 const length=(a:Point) => Math.hypot(a.x,a.y,a.z)
@@ -21,7 +21,7 @@ export function measure(j:Joints, side:Side, eye:Point, ray:boolean):Evidence|nu
   if(scale<.015 || width<.015 || denom<.00001) return null
   const facing=(side==='right'?1:-1)*(n.x*d.x+n.y*d.y+n.z*d.z)/denom
   return {facing, index:distance(it,w)/scale, middle:distance(mt,w)/scale,
-    thumb:distance(thumb,ip)/width, ray}
+    thumb:distance(thumb,ip)/width, gap:distance(thumb,it)/width, ray}
 }
 
 export type HandSample = {
@@ -51,6 +51,8 @@ export class HandGate {
   mode:HandMode='lost'
   /** The swipe just returned arrived after the pose left typing. */
   late=false
+  /** The pinch just returned was made in the typing posture. It has no ray target. */
+  rest=false
   /** Why the last sample ignored a fresh swipe or tap. For the session log only. */
   drop:Drop=''
   private raw=0
@@ -95,7 +97,7 @@ export class HandGate {
   sample(s:HandSample|null, now:number):number|null {
     const fresh=!!s && !!(s.pressed & ~this.raw & microMask)
     this.raw=s?.pressed??0
-    this.late=false
+    this.late=this.rest=false
     this.drop=''
     if(!s || !s.pose || (s.pressed&menu)) {
       if(fresh) this.drop=s!.pressed&menu?'menu':'tracking'
@@ -116,8 +118,19 @@ export class HandGate {
     const mask=s.pressed & (microMask|1)
     const rising=mask & ~this.previous
     this.previous=mask
-    if(mask&1) this.typedAt=-Infinity
     const next=this.intent(s.pose,!!(mask&1))
+    // A pinch bends the hand out of the typing pose, so judge it by the pose just before.
+    const rest=mask===1 && rising===1 && next!=='pointing' && now-this.typedAt<=SWIPE_GRACE_MS
+    if(mask&1) this.typedAt=-Infinity
+    if(rest) {
+      this.candidate=next
+      this.since=now
+      // Settle again after release, so a flickering pinch counts once.
+      this.mode=this.stable='changing'
+      this.armed=false
+      this.rest=true
+      return 0
+    }
     if(next!==this.candidate) {
       this.candidate=next
       this.since=now

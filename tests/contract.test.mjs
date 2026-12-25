@@ -3,46 +3,41 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const load = name => JSON.parse(readFileSync(new URL('../contracts/' + name + '.json', import.meta.url), 'utf8'))
-const { typing, pointing, alphabets, quest } = load('gestures')
+const { typing, pinch, pointing, alphabets, quest } = load('gestures')
 const examples = load('examples')
 
 test('Quest inputs keep the four swipes, side tap, click and menu separate', () => {
   const gestures = Object.fromEntries(typing.map(t => [t.gesture, [t.button, t.arrow, t.left, t.right]]))
   assert.equal(typing.length, 5)
   assert.deepEqual(gestures, {
-    'swipe-left': [5, '←', '2', '4'],
-    'swipe-right': [6, '→', '7', '9'],
-    'swipe-forward': [7, '↑', '3', '5'],
-    'swipe-backward': [8, '↓', '6', '8'],
+    'swipe-left': [5, '←', '2', '6'],
+    'swipe-right': [6, '→', '4', '8'],
+    'swipe-forward': [7, '↑', '3', '7'],
+    'swipe-backward': [8, '↓', '5', '9'],
     'tap-thumb': [9, '●', 'confirmSpace', 'backspace']
   })
   assert.equal(quest.reservedMenuIndex, 4)
   assert.equal(pointing.button, 0)
   assert.equal(pointing.gesture, 'index-pinch')
-  assert.deepEqual(pointing.quickCharacters, [',', 'å', 'ä', 'ö'])
+  assert.deepEqual([pinch.button, pinch.gesture, pinch.left, pinch.right], [0, 'index-pinch', 'nextMark', 'nextWord'])
+  assert.deepEqual(pinch.marks, ['.', ',', '?', '!'])
   assert.deepEqual(pointing.modes, ['ABC', '123', '?!#'])
-  for (const target of ['mode', 'suggestion', 'quickCharacter', 'close']) {
+  for (const target of ['mode', 'suggestion', 'spell', 'close']) {
     assert.ok(pointing.targets.includes(target))
   }
 })
 
-test('both languages keep the same eight swipe groups and three separate Swedish buttons', () => {
-  const digits = typing.filter(t => t.button !== 9).flatMap(t => [t.left, t.right]).sort()
-  assert.equal(digits.join(''), '23456789')
-  for (const lang of ['en', 'sv']) {
-    const alphabet = alphabets[lang]
-    assert.deepEqual(Object.keys(alphabet).sort(), digits)
-    assert.deepEqual(Object.values(alphabet), ['ABC','DEF','GHI','JKL','MNO','PQRS','TUVW','XYZ'])
-    const letters = Object.values(alphabet).join('') + pointing.quickCharacters.slice(1).join('').toUpperCase()
-    assert.equal(letters,'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ')
-  }
+test('letters run clockwise from the left, A–L on the left hand and M–Z on the right', () => {
+  const clockwise = ['←', '↑', '→', '↓'].map(arrow => typing.find(t => t.arrow === arrow))
+  const order = lang => ['left', 'right'].map(hand => clockwise.map(t => alphabets[lang][t[hand]]).join(' '))
+  assert.deepEqual(order('en'), ['ABC DEF GHI JKL', 'MNO PQRS TUV WXYZ'])
+  assert.deepEqual(order('sv'), ['ABCÅÄ DEF GHI JKL', 'MNOÖ PQRS TUV WXYZ'])
 })
 
 const steps = new Map(typing.flatMap(t => [['L' + t.arrow, t.left], ['R' + t.arrow, t.right]]))
-for (const char of pointing.quickCharacters.slice(1)) steps.set('P·'+char.toUpperCase(), char)
 for (const example of examples) {
   const { word, tokens, lang } = example
-  test(lang + ' • ' + word + ' • one swipe or individual pinch per letter', () => {
+  test(lang + ' • ' + word + ' • one swipe per letter', () => {
     const alphabet = alphabets[lang]
     const chars = [...word.normalize('NFC').toLocaleUpperCase(lang)]
     assert.equal(example.steps.length, chars.length)
@@ -50,8 +45,7 @@ for (const example of examples) {
     for (const [i, char] of chars.entries()) {
       const token = steps.get(example.steps[i])
       assert.equal(token, tokens[i])
-      if ('ÅÄÖ'.includes(char)) assert.equal(example.steps[i],'P·'+char)
-      else assert.ok(alphabet[token].includes(char), example.steps[i] + ' must reach ' + char)
+      assert.ok(alphabet[token].includes(char), example.steps[i] + ' must reach ' + char)
     }
   })
 }
@@ -61,6 +55,6 @@ test('the prediction test includes a genuine ambiguity and the Swedish transitio
   assert.equal(words.good, '4663')
   assert.equal(words.home, words.good)
   assert.equal(words.Hej, '435')
-  assert.equal(words.Åsa, 'å72')
-  assert.equal(words.räksmörgås, '7ä576ö74å7')
+  assert.equal(words.Åsa, '272')
+  assert.equal(words.räksmörgås, '7257667427')
 })

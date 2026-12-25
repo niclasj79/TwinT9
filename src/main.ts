@@ -5,18 +5,21 @@ import { Session } from './session.ts'
 import { requestHandsSession } from './xr-startup.ts'
 import { beginXR } from './xr.ts'
 import { Trace } from './trace.ts'
+import { loadRuns, report, saveRun } from './results.ts'
 import type { Signal } from './session.ts'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const state=new Session()
 const params=new URLSearchParams(location.search)
 const native=params.get('native')==='1'
-const wrist=!native
 const trial=import.meta.env.DEV && params.has('trial')
 const trace=params.has('trace')?new Trace():undefined
-state.integrated=!native
 state.c.setLanguage('en')
-state.sprint=new Sprint(native?'native-browser':'integrated',undefined,'en')
+state.sprint=new Sprint(native?'native-browser':'pinch',undefined,'en')
+// Strict keeps every mistake, so both keyboards pay for their own corrections.
+state.sprint.control('strict',state.c)
+state.sprint.onResult=run=>{saveRun(run);showResults()}
+state.practice=native
 const nativeField=el<HTMLInputElement>('native-text')
 let immersiveKeyboard=false
 function nativeSetup(support:boolean){
@@ -49,6 +52,8 @@ if(native){
   nativeField.addEventListener('compositionend',()=>readNative())
   nativeField.addEventListener('blur',()=>{if(state.sprint?.invalidate())state.dirty()})
 }
+function showResults(){el('results').textContent=report(loadRuns())}
+showResults()
 const hud=new Hud(el<HTMLCanvasElement>('hud'),state)
 const targets=el('targets'), surface=el('surface'), entry=el<HTMLButtonElement>('enter')
 const guide=el<HTMLDialogElement>('guide'), issue=el<HTMLDialogElement>('issue'), log=el<HTMLDialogElement>('log')
@@ -87,7 +92,7 @@ function updateTargets(){
     button.type='button'
     button.dataset.action=t.id
     button.setAttribute('aria-label',t.label)
-    button.style.cssText='left:'+t.x/hud.canvasWidth*100+'%;top:'+t.y/H*100+'%;width:'+t.w/hud.canvasWidth*100+'%;height:'+t.h/H*100+'%'
+    button.style.cssText='left:'+t.x/W*100+'%;top:'+t.y/H*100+'%;width:'+t.w/W*100+'%;height:'+t.h/H*100+'%'
     return button
   })
   targets.replaceChildren(...buttons)
@@ -110,7 +115,7 @@ function screenLoop(){
 }
 const resize=()=>{
   hud.small=surface.clientWidth<540
-  hud.resize(Math.max(1.35,Math.min(2,surface.clientWidth/hud.canvasWidth*devicePixelRatio)))
+  hud.resize(Math.max(1.35,Math.min(2,surface.clientWidth/W*devicePixelRatio)))
   refresh()
 }
 new ResizeObserver(resize).observe(surface)
@@ -130,13 +135,13 @@ targets.addEventListener('click',e=>{
   state.desktop(id)
   refresh()
 })
-const short:Record<string,string>={w:'left7',a:'left5',s:'left8',d:'left6',' ':'left9',q:'hand:left',e:'hand:right',
-  arrowup:'right7',arrowdown:'right8',arrowleft:'right5',arrowright:'right6',backspace:'right9',',':'char:,',å:'char:å',ä:'char:ä',ö:'char:ö'}
+const short:Record<string,string>={w:'left7',a:'left5',s:'left8',d:'left6',' ':'left9','.':'left0',q:'hand:left',e:'hand:right',
+  arrowup:'right7',arrowdown:'right8',arrowleft:'right5',arrowright:'right6',backspace:'right9',enter:'right0'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && !state.xr && state.sprint?.invalidate())state.dirty()})
 window.addEventListener('keydown',e=>{
   if(native||guide.open||issue.open||log.open||state.xr||e.ctrlKey||e.altKey||e.metaKey)return
   const id=short[e.key.toLowerCase()]
-  if(!id || (e.key===' ' && document.activeElement?.matches('button:focus-visible')))return
+  if(!id || (/^( |Enter)$/.test(e.key) && document.activeElement?.matches('button:focus-visible')))return
   e.preventDefault()
   if(!e.repeat){armSound();state.desktop(id);refresh()}
 })
@@ -151,10 +156,7 @@ for(const dlg of [guide,issue,log])dlg.addEventListener('click',e=>{
   const rect=dlg.getBoundingClientRect()
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dlg.close()
 })
-if(wrist){
-  const note=el('wrist-note')
-  note.hidden=false
-}
+el('keys-note').hidden=native
 const url=window.location.origin+window.location.pathname+(native?'?native=1':trace?'?trace=1':'')
 el('address').textContent=url
 el('copy').onclick=async()=>{
@@ -204,7 +206,7 @@ entry.onclick=async()=>{
   try{
     // Request directly during the trusted click.
     session=await requestHandsSession(navigator.xr)
-    await beginXR(session,state,restore,detail=>problem(detail,'TwinT9 could not display VR'),wrist,{trace,emulated:trial})
+    await beginXR(session,state,restore,detail=>problem(detail,'TwinT9 could not display VR'),{trace,emulated:trial})
     if(native && state.xr)nativeSetup((session as XRSession & {isSystemKeyboardSupported?:boolean}).isSystemKeyboardSupported===true)
   }catch(e){
     if(session)await session.end().catch(()=>{})
