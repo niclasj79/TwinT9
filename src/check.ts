@@ -9,7 +9,8 @@ export type Outcome='ok'|'missed'|'ignored'|'menu'|`as ${Gesture}`
 export type Verdict='pass'|'repeat'|'stop'
 type Step={side:Side,gesture:Gesture,count:number}
 export type StepResult=Step&{outcomes:Outcome[]}
-export type CheckResult={date:string,verdict:Verdict,lost:number,steps:StepResult[]}
+/** `earlier` lists the verdicts of previous checks, so a retry never hides a failure. */
+export type CheckResult={date:string,verdict:Verdict,lost:number,steps:StepResult[],earlier?:Verdict[]}
 
 export const gestures:Gesture[]=['tap','pinch','left','forward','right','backward']
 const swipes=gestures.slice(2)
@@ -220,7 +221,7 @@ export function explain(r:CheckResult):[string,string]{
 export function describe(r:CheckResult):string{
   const hand=(side:Side)=>(side==='left'?'Left hand: ':'Right hand: ')+r.steps.filter(s=>s.side===side)
     .map(s=>labels[s.gesture]+' '+right(s)+'/'+s.count+(faults(s)?' ('+faults(s)+')':'')).join(', ')
-  return ['Gesture check: '+r.verdict.toUpperCase()+'. '+explain(r).join(' '),hand('left'),hand('right'),'Hand lost: '+r.lost+'×'].join('\n')
+  return ['Gesture check: '+r.verdict.toUpperCase()+'. '+explain(r).join(' '),hand('left'),hand('right'),'Hand lost: '+r.lost+'×'+(r.earlier?.length?'. Earlier checks: '+r.earlier.join(', '):'')].join('\n')
 }
 
 const KEY='twint9-check-v1'
@@ -231,5 +232,6 @@ export function loadCheck(store:Store|undefined=local()):CheckResult|undefined{
   try{const r=JSON.parse(store?.getItem(KEY)??'null');return Array.isArray(r?.steps)?r:undefined}catch{return undefined}
 }
 export function saveCheck(r:CheckResult,store:Store|undefined=local()){
-  try{store?.setItem(KEY,JSON.stringify(r))}catch{/* Storage is full or blocked. */}
+  const last=loadCheck(store), earlier=last?[...last.earlier??[],last.verdict].slice(-9):undefined
+  try{store?.setItem(KEY,JSON.stringify({...r,earlier}))}catch{/* Storage is full or blocked. */}
 }

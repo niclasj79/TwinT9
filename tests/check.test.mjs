@@ -123,6 +123,10 @@ test('the latest result is kept on the device, and damage is harmless',()=>{
   const r={date:'2026-12-25',verdict:'pass',lost:0,steps:[run(0)]}
   saveCheck(r,store)
   assert.deepEqual(loadCheck(store),r)
+  // A retry shows what came before.
+  saveCheck({...r,verdict:'stop'},store);saveCheck(r,store)
+  assert.deepEqual(loadCheck(store).earlier,['pass','stop'])
+  assert.match(describe(loadCheck(store)),/Earlier checks: pass, stop$/)
   for(const bad of ['{','null','[]','{"steps":3}']){box.set([...box.keys()][0],bad);assert.equal(loadCheck(store),undefined)}
   assert.doesNotThrow(()=>saveCheck(r,{getItem:()=>null,setItem:()=>{throw Error('full')}}))
 })

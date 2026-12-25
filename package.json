@@ -9,6 +9,7 @@
     "test": "node --test tests/*.test.mjs",
     "test:trial": "node tests/browser-trial.mjs",
     "test:check": "node tests/browser-check.mjs",
+    "test:speed": "node tests/browser-speed.mjs",
     "preview": "vite preview"
   },
   "engines": {

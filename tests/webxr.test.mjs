@@ -10,6 +10,7 @@ import {Session} from '../src/session.ts'
 import {Hud, W, H} from '../src/hud.ts'
 import {panelWidth, pinPanel, readHands, TrackedHand} from '../src/xr.ts'
 import {bindings} from '../src/composer.ts'
+import {Drill} from '../src/speed.ts'
 
 globalThis.DOMPointReadOnly??=class {constructor(x,y,z,w){Object.assign(this,{x,y,z,w})}}
 globalThis.Path2D??=Path2D
@@ -327,6 +328,19 @@ test('IWER • either hand can aim at every control of the check',()=>{
   assert.equal(s.check.phase,'ready')
   point('right','check:skip');pinch('right')
   assert.equal(s.check,undefined)
+})
+
+test('IWER • either hand can aim at every control of the speed test',()=>{
+  const {state:s,hud,point,type}=setup(90,true)
+  s.drill=new Drill(s.sprint,s.c,{keyboard:'twint9',session:1,left:[6]})
+  s.dirty();hud.draw()
+  const ids=hud.hits.map(h=>h.id)
+  assert.deepEqual(ids.filter(id=>!/^(left|right)\d/.test(id)),['drill:skip','mode:ABC','mode:123','mode:?!#','recenter','guide','exit'])
+  for(const id of ids)for(const side of ['left','right'])for(const z of [-.38,-.5]){
+    type('left');type('right')
+    point(side,[500,300]);point(side,id,z)
+    assert.equal(s.hover[side],id,side+' '+z)
+  }
 })
 
 test('the panel is pinned level, faces the viewer and has its text just below eye level',()=>{

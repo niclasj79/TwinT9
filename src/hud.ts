@@ -3,6 +3,7 @@ import type {Side} from './composer.ts'
 import { colors, Session, trays } from './session.ts'
 import { explain, faults, gestures, right, steps } from './check.ts'
 import type { Gesture, Outcome } from './check.ts'
+import { sentences } from './speed.ts'
 
 export const W=1000, H=930
 export type Hit={id:string,label:string,x:number,y:number,w:number,h:number,ray:boolean}
@@ -141,7 +142,7 @@ export class Hud {
       if(i===shown.length-1)this.rect(x+w+3,y-22,3.6,44,2,mint)
     })
     if(!text)this.txt('Start typing…',left+14,227,34,'#95a8c0',550,460,'left')
-    if(s.pointer)this.pill('close','',874,206,56,56,false,'Close keyboard','close')
+    if(s.pointer && !s.drill)this.pill('close','',874,206,56,56,false,'Close keyboard','close')
     this.groups(wordX)
   }
   /** Every group entered for this word. Later swipes add to the row and never rewrite it. */
@@ -225,9 +226,9 @@ export class Hud {
       this.pill(id,label,x,y,w,h,active,accessible,icon);x+=w+9
     }
     for(const mode of bindings.pointing.modes)add('mode:'+mode,mode,78,s.board===mode,'Input mode '+mode)
-    add('language',s.c.language.toUpperCase(),104,false,s.c.language==='sv'?'Swedish. Switch to English':'English. Switch to Swedish','globe')
-    if(s.sprint)add('practice','Practice',118,s.practice,s.practice?'Hide practice sentences':'Show practice sentences')
-    add('reset','',56,false,'Reset text','reset')
+    if(!s.drill)add('language',s.c.language.toUpperCase(),104,false,s.c.language==='sv'?'Swedish. Switch to English':'English. Switch to Swedish','globe')
+    if(s.sprint && !s.drill)add('practice','Practice',118,s.practice,s.practice?'Hide practice sentences':'Show practice sentences')
+    if(!s.drill)add('reset','',56,false,'Reset text','reset')
     if(s.xr){
       add('recenter','Recenter',122)
       add('guide','',52,false,'How to type','help')
@@ -242,7 +243,9 @@ export class Hud {
       if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
       if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
     }
-    if(s.sprint?.phase==='countdown')return 'Get ready…'
+    if(s.sprint?.phase==='countdown')return 'Get ready…  '+s.sprint.count
+    if(s.drill && s.sprint?.phase==='ready')return 'Rest both hands and curl your fingers. It starts by itself.'
+    if(s.drill && s.sprint?.phase==='result')return s.drill.left.length>1?'Well done. The next sentence comes by itself.':'Well done. That was the last one.'
     if(s.c.cycling)return 'Left pinch again for the next mark. Right tap takes it back.'
     if(s.c.undo?.revision===s.c.revision)return 'Right tap reopens the last word.'
     return s.xr?'Curl your fingers to type. Open a palm outward to point.':'Swipe with the arrow keys, or select a hand label to point.'
@@ -251,9 +254,14 @@ export class Hud {
   private prompt(){
     const p=this.s.sprint!, g=this.g, text=p.target
     const running=p.phase==='running'||p.phase==='countdown', done=p.phase==='result'
+    const drill=this.s.drill
     const clock=p.phase==='countdown'?String(p.count):p.phase==='ready'?'':p.time
-    this.txt(p.label+(clock?'  ·  '+clock:'')+(done?'  ·  '+p.wpm.toFixed(1)+' wpm'+(p.record?'  ·  Best':''):''),64,40,25,done?mint:soft,650,running?700:480,'left')
-    if(running)this.pill('sprint:stop','Stop',820,16,120,48,false,'Stop this run')
+    if(drill){
+      this.txt('Speed test  ·  Sentence '+drill.number+' of '+sentences.length+(done?'  ·  '+p.wpm.toFixed(0)+' words per minute':''),64,40,25,done?mint:soft,650,650,'left')
+      if(!done)this.pill('drill:skip','Skip sentence',756,16,184,48)
+    }else this.txt(p.label+(clock?'  ·  '+clock:'')+(done?'  ·  '+p.wpm.toFixed(1)+' wpm'+(p.record?'  ·  Best':''):''),64,40,25,done?mint:soft,650,running?700:480,'left')
+    if(drill){/* The drill moves on by itself. */}
+    else if(running)this.pill('sprint:stop','Stop',820,16,120,48,false,'Stop this run')
     else if(done){
       this.pill('sprint:retry','Retry',670,16,130,48,true)
       this.pill('sprint:next','Next',810,16,130,48)
@@ -421,11 +429,19 @@ export class Hud {
     this.pill('exit','Exit VR',665,664,110,62,r.verdict==='stop')
     this.txt(pass?'Tap with either thumb to start typing, or open a palm outward to point.':'Your result is saved. Open a palm outward to point.',500,762,25,soft,560,860)
   }
+  private finished(){
+    this.glass(40,180,920,400)
+    this.icon('check',500,275,84,mint)
+    this.txt('Done',500,375,68,paper,700)
+    this.txt('All '+sentences.length+' sentences typed.',500,445,32,paper,600,860)
+    this.txt(this.s.xr?'Taking you back to the page…':'One moment…',500,495,30,soft,560,860)
+  }
   draw(){
     const s=this.s
     this.g.clearRect(0,0,W,H)
     this.hits=[]
     if(s.xr&&s.check){this.checking();return}
+    if(s.drill?.done){this.finished();return}
     if(s.guide){this.help();return}
     if(!s.focus){
       this.glass(43,295,914,329)
@@ -440,7 +456,7 @@ export class Hud {
       this.glass(24,top,952,476)
       this.prompt();this.field()
       this.txt('System keyboard',500,404,25,mint,650,860)
-      this.txt(s.message || (s.sprint.phase==='ready'?'Choose Start. Point or tap the keys. Do not dictate.':'Enter the sentence above.'),500,445,25,soft,560,860)
+      this.txt(s.message || (s.drill?(s.sprint.phase==='ready'?'Select the green button at the top of the page.':this.hint()):s.sprint.phase==='ready'?'Choose Start. Point or tap the keys. Do not dictate.':'Enter the sentence above.'),500,445,25,soft,560,860)
       if(s.xr)this.pill('exit','Exit VR',405,490,190,56)
       return
     }

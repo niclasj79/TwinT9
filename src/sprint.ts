@@ -30,6 +30,7 @@ export class Sprint{
   constructor(layout:SprintLayout='pinch',now=()=>performance.now(),language:Language='sv'){this.layout=layout;this.now=now;this.language=language;this.refreshBest()}
   get native(){return this.layout==='native-browser'||this.layout==='native-vr'}
   setLanguage(language:Language){this.language=language;this.level=0;this.refreshBest()}
+  setLevel(level:number){this.level=level;this.refreshBest()}
   setLayout(layout:SprintLayout){this.layout=layout;this.refreshBest()}
   get target(){return levels[this.language][this.level]}
   get label(){return (this.language==='sv'?'SV':'EN')+' · '+(this.level+1)+'/'+levels[this.language].length+' · '+(this.mode==='strict'?'Strict':'Forgiving')}

@@ -51,8 +51,14 @@ try{
   assert.match(await page.locator('#enter').textContent(),/Repeat check/)
   await page.evaluate(()=>localStorage.setItem('twint9-check-v1',localStorage.getItem('twint9-check-v1').replace('"stop"','"pass"')))
   await page.reload()
-  assert.match(await page.locator('#enter').textContent(),/Enter VR/)
+  // A pass leads on to the speed test.
+  assert.match(await page.locator('#enter').textContent(),/Start typing/)
+  assert.match(await page.locator('#speed-note').textContent(),/session 1 of at most 4\. First TwinT9, in VR/)
   assert.ok(!await page.locator('#check-note').isVisible())
+  await page.goto(base+'/?free')
+  assert.match(await page.locator('#enter').textContent(),/Enter VR/)
+  assert.ok(!await page.locator('#speed-note').isVisible())
+  await page.goto(base+'/')
   if(process.env.SHOTS){await page.evaluate(()=>localStorage.setItem('twint9-check-v1',localStorage.getItem('twint9-check-v1').replace('"pass"','"stop"')));await page.setViewportSize({width:1280,height:860});await page.reload();await page.waitForTimeout(400);await page.screenshot({path:process.env.SHOTS+'/check-page.png'})}
   assert.deepEqual(errors,[])
   console.log('PASS guided check in the browser')

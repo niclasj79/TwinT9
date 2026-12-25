@@ -133,5 +133,32 @@ export async function prepare(s,entry){
     await pause(400)
     pinch('left',()=>!s.xr,'exit').catch(()=>{})
   }
-  entry.addEventListener('click',()=>(new URLSearchParams(location.search).get('trial')==='check'?check():run()).catch(e=>log('FAIL '+e.message)),{once:true})
+  /** The TwinT9 half of a speed session: type one sentence, skip one, and be sent back to the page. */
+  async function speed(){
+    const c=s.c, same=w=>c.shown.toLowerCase()===w
+    await wait(()=>s.xr && s.sprint.phase==='running','the sentence to start by itself')
+    log('PASS sentence starts without a button')
+    for(const word of s.sprint.target.toLowerCase().match(/\p{L}+/gu)){
+      await type(word)
+      await wait(()=>c.tokens.length===word.length,'letters of '+word)
+      for(let i=0;i<2&&!same(word);i++){
+        const before=c.shown
+        await pause(150)
+        await pinch('right',()=>c.shown!==before,'another word for '+word)
+      }
+      if(!same(word))throw Error('No '+word+' in '+c.matches)
+      await swipe('left','tap')
+      await wait(()=>!c.tokens.length,'accepted '+word)
+    }
+    await pause(150)
+    await pinch('left',()=>s.sprint.phase==='result','the end of the sentence')
+    log('PASS typed / '+c.text)
+    await wait(()=>s.sprint.phase==='countdown'||s.sprint.phase==='running','the next sentence by itself')
+    aim('right','drill:skip')
+    await wait(()=>s.hover.right==='drill:skip','ray on Skip sentence')
+    await pinch('right',()=>s.drill.done,'skip')
+    log('Trial passed')
+  }
+  const trials={check,speed}
+  entry.addEventListener('click',()=>(trials[new URLSearchParams(location.search).get('trial')]??run)().catch(e=>log('FAIL '+e.message)),{once:true})
 }

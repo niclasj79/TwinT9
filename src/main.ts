@@ -8,11 +8,19 @@ import { Trace } from './trace.ts'
 import { loadRuns, report, saveRun } from './results.ts'
 import type { Signal } from './session.ts'
 import { describe, loadCheck, saveCheck } from './check.ts'
+import { answers, describe as describeSpeed, Drill, loadSpeed, nextStep, questions, saveAnswer, saveTime, sentences, SESSIONS } from './speed.ts'
+import type { Answer } from './speed.ts'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const state=new Session()
 const params=new URLSearchParams(location.search)
-const native=params.get('native')==='1'
+// After a passed gesture check, the page leads through the speed test, one step per visit.
+// Each step loads the page again, because the two keyboards set it up differently.
+const guided=import.meta.env.DEV && params.has('trial')?params.get('trial')==='speed':
+  loadCheck()?.verdict==='pass' && !['native','check','free'].some(p=>params.has(p))
+const step=guided?nextStep(loadSpeed()):undefined
+const typing=step?.kind==='type'?step:undefined
+const native=params.get('native')==='1' || typing?.keyboard==='system'
 const trial=import.meta.env.DEV && params.has('trial')
 const wantCheck=!native && (params.has('check') || params.get('trial')==='check')
 const trace=params.has('trace')?new Trace():undefined
@@ -47,30 +55,35 @@ if(native){
     if(composing)return
     state.sprint?.nativeText(state.c,nativeField.value)
     if(nativeField.value!==state.c.text)nativeField.value=state.c.text
-    if(state.sprint?.phase==='result')nativeField.blur()
+    // Between guided sentences the keyboard stays open.
+    if(state.sprint?.phase==='result' && !state.drill)nativeField.blur()
     state.dirty();refresh()
   }
   nativeField.addEventListener('input',e=>readNative((e as InputEvent).isComposing))
   nativeField.addEventListener('compositionend',()=>readNative())
-  nativeField.addEventListener('blur',()=>{if(state.sprint?.invalidate())state.dirty()})
+  nativeField.addEventListener('blur',()=>{if(state.sprint?.invalidate())state.dirty();entryLabel()})
 }
-state.onCheck=result=>{saveCheck(result);showCheck()}
+let passed=false
+state.onCheck=result=>{saveCheck(result);passed=result.verdict==='pass';showCheck()}
 /** The gesture check comes first until it has been passed once. */
-const checkDue=()=>!native && !trial && loadCheck()?.verdict!=='pass'
+const checkDue=()=>!native && !trial && !params.has('free') && loadCheck()?.verdict!=='pass'
 function showCheck(){
-  const last=native?undefined:loadCheck()
+  const last=native||step?undefined:loadCheck()
   el('check-result').hidden=!last
   el('check-text').textContent=last?describe(last):''
   // One instruction at a time: first the check, then how to type.
   el('check-note').hidden=!!last || !(wantCheck||checkDue())
-  el('keys-note').hidden=native || !el('check-note').hidden
+  el('keys-note').hidden=native || !!typing || step?.kind==='ask' || !el('check-note').hidden
 }
 showCheck()
 el('check-copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(el('check-text').textContent??'');el('check-copy').textContent='Copied'}
   catch{el('check-copy').textContent='Select text';window.getSelection()?.selectAllChildren(el('check-text'))}
 }
-function showResults(){el('results').textContent=report(loadRuns())}
+function showResults(){
+  el('results').hidden=!!step
+  el('results').textContent=report(loadRuns())
+}
 showResults()
 const hud=new Hud(el<HTMLCanvasElement>('hud'),state)
 const targets=el('targets'), surface=el('surface'), entry=el<HTMLButtonElement>('enter')
@@ -174,7 +187,7 @@ for(const dlg of [guide,issue,log])dlg.addEventListener('click',e=>{
   const rect=dlg.getBoundingClientRect()
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dlg.close()
 })
-const url=window.location.origin+window.location.pathname+(native?'?native=1':trace?'?trace=1':params.has('check')?'?check':'')
+const url=window.location.origin+window.location.pathname+(guided?'':native?'?native=1':trace?'?free&trace=1':params.has('check')?'?check':'')
 el('address').textContent=url
 el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);el('copy').textContent='Copied'}
@@ -203,21 +216,76 @@ el('logSave').onclick=()=>{
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }
+/** Start or go on with one half of the speed test. */
+function startDrill(){
+  const next=nextStep(loadSpeed())
+  if(next.kind!=='type' || state.drill && !state.drill.done)return
+  const drill=state.drill=new Drill(state.sprint!,state.c,next)
+  state.practice=true
+  drill.onStart=()=>{nativeField.value=''}
+  drill.onTime=(sentence,ms)=>saveTime(drill.keyboard,sentence,ms)
+  drill.onDone=()=>state.xr?state.exit():location.reload()
+  state.dirty()
+}
+if(native && typing)startDrill()
+function showSpeed(){
+  if(!step)return
+  const note=el('speed-note'), text=describeSpeed(loadSpeed())
+  el('check-result').hidden=!text || step.kind==='ask'
+  el('check-text').textContent=text
+  if(typing){
+    const {session,keyboard,half}=typing, first=half===1, system=keyboard==='system'
+    note.innerHTML='<b>Speed test, session '+session+' of at most '+SESSIONS+'. '+(first?'First':'Now')+(system?' the Quest keyboard, on this page.':' TwinT9, in VR.')+'</b> '+
+      (system?'Use your hands, not controllers. Select the green button, then type each sentence as it appears. ':'Select the green button. Each sentence starts by itself. ')+
+      (first?sentences.length+' short sentences here, then the same ones with the other keyboard. About 10 minutes in all.':'The same '+sentences.length+' sentences as before.')+
+      (session===1&&!system?' Expect to be slow the first time.':'')+(session>1&&first?' Another day is best.':'')
+    nativeField.placeholder='Your text appears here'
+    el('switchTip').hidden=true
+  }else if(step.kind==='done')note.innerHTML='<b>The speed test is finished.</b> Enter VR to type freely.'
+  note.hidden=step.kind==='ask'
+  el('ask').hidden=step.kind!=='ask'
+  el('surface').hidden=entry.hidden=step.kind==='ask'
+  if(step.kind==='ask')el('switchTip').hidden=true
+  if(step.kind==='ask'){
+    el('ask-text').textContent=questions[step.question]
+    el('ask-buttons').replaceChildren(...Object.entries(answers).map(([value,label])=>{
+      const button=document.createElement('button')
+      button.className='primary';button.textContent=label
+      button.onclick=()=>{saveAnswer(step.question,value as Answer);location.reload()}
+      return button
+    }))
+  }
+}
+showSpeed()
 function entryLabel(){
+  entry.classList.toggle('flat',!!typing&&native)
+  if(typing){entry.querySelector('span')!.textContent=state.drill?.started||typing.left.length<sentences.length?'Continue':'Start typing';return}
   entry.querySelector('span')!.textContent=!state.check&&!wantCheck&&!checkDue()?'Enter VR':loadCheck()?'Repeat check':'Start check'
 }
 entryLabel()
 function restore(){
   if(native)nativeSetup(false)
   entry.disabled=false
+  // One step is done. Load the page for the next one.
+  if(guided?state.drill?.done:passed&&!trial){
+    const next=()=>guided?location.reload():location.assign('./')
+    if(!trace?.frames){next();return}
+    log.addEventListener('close',next,{once:true})
+  }
   entryLabel()
   showCheck()
+  showSpeed()
   refresh()
   showLog()
 }
 entry.onclick=async()=>{
   if(state.xr)return
   armSound()
+  if(native && typing){
+    if(state.sprint!.phase==='ready' && state.nativeStart!())state.drill!.start()
+    return
+  }
+  if(typing)startDrill()
   if(state.check?.phase==='result')state.check=undefined
   // A check that was left early goes on where it stopped.
   if(!state.check && (checkDue()||wantCheck))state.startCheck()
@@ -246,6 +314,6 @@ entry.onclick=async()=>{
 }
 
 // The emulation module is removed from production by Vite.
-if(import.meta.env.DEV && trial){
+if(import.meta.env.DEV && trial && !native && step?.kind!=='ask'){
   import('../tests/trial.js').then(m=>m.prepare(state,entry))
 }

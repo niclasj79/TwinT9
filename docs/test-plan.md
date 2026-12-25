@@ -29,9 +29,21 @@ Three seconds without a gesture counts as one miss. A missed gesture that is rep
 
 ## Speed test
 
-Type for four 15-minute sessions, on different days if possible. In each session use both the test build and `?native=1`, in **Strict**, with the same sentences. Swap which one goes first each time. Include sentence 7, which has a name and runs over several lines.
+After a passed gesture check, the same page leads through the speed test. Again there is nothing to remember, choose or note. One green button does the next step.
 
-The page shows the speed of TwinT9 in percent of the system keyboard. **Stop the project's input model if it stays below 80% and offers no clear gain in comfort or in keeping your eyes on the text.** After each session, write one line about tired thumbs, sore wrists and how often you looked at the maps.
+1. TwinT9 in VR: seven English sentences. Each starts by itself when both hands rest. The last one has a name and runs over two lines.
+2. VR closes by itself. The page asks for the same seven sentences with the Quest keyboard. Use hands, not controllers, and do not dictate.
+3. Two questions, one at a time: which keyboard was more comfortable, and which let you keep your eyes on the text.
+
+One session takes about ten minutes. Every second session starts with the Quest keyboard, because the second keyboard gains from sentences that were just typed. A break at any point goes on at the same sentence. **Skip sentence** leaves a sentence out for both.
+
+| Result | Rule | Decision |
+| --- | --- | --- |
+| Pass | Two sessions in a row average at least 80% of the Quest keyboard's speed | Continue. The test ends early. |
+| Slower, but better to use | Four sessions without a pass, and TwinT9 is chosen at least three times on the same question | Decide whether the gain is worth the speed. |
+| Stop | Anything else after four sessions | Stop the project's input model. |
+
+Speed is the total over all sentences finished with both keyboards, in Strict mode, so mistakes and corrections count. The same sentences return every time, so both speeds are higher than for new text. The rules are in [speed.ts](../src/speed.ts). Results stay on the device. Add `?free` to the address to type freely.
 
 ## 1. Before wearing the headset
 

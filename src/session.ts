@@ -4,6 +4,7 @@ import type {Side} from './composer.ts'
 import type {HandMode} from './hand.ts'
 import { Check } from './check.ts'
 import type { CheckResult } from './check.ts'
+import type { Drill } from './speed.ts'
 
 export const colors={left:'#72f7d8',right:'#c1acff'}
 export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
@@ -17,6 +18,8 @@ export class Session {
   sprint?:Sprint
   /** The guided gesture check. In VR it takes the place of the keyboard until it ends. */
   check?:Check
+  /** One half of the guided speed test. It picks and starts the sentences. */
+  drill?:Drill
   onCheck:(result:CheckResult)=>void=()=>{}
   nativeStart?:()=>boolean
   nativeStop?:()=>void
@@ -88,6 +91,7 @@ export class Session {
   tick(time:number){
     if(this.sprint?.tick())this.dirty()
     if(this.xr && this.check?.tick(time,this.mode))this.dirty()
+    if(this.drill && this.drill.system!==this.xr && this.drill.tick(time,this.mode))this.dirty()
     for(const h of sides){
       const end=this.transition[h]
       if(!end)continue
@@ -113,7 +117,7 @@ export class Session {
     if(!this.typeDirect(press))this.onRefuse(press.side)
   }
   private typeDirect({side,button,late}:Press):boolean{
-    if(this.sprint?.native || !this.focus || this.guide || (this.mode[side]!=='typing' && !late)) return false
+    if(this.drill?.done || this.sprint?.native || !this.focus || this.guide || (this.mode[side]!=='typing' && !late)) return false
     const action=bindings.typing.find(t=>t.button===button)?.[side]
     if(!action)return false
     if(action==='backspace' && this.sprint?.phase==='running' && this.sprint.mode==='forgiving')return false
@@ -190,6 +194,7 @@ export class Session {
   private action(id:string):boolean{
     if(id.startsWith('sprint:'))return this.sprintControl(id)
     if(id==='recenter'){this.recenter();return true}
+    if(id==='drill:skip')return !!this.drill?.skip()
     if(id==='practice'){
       // Opening practice keeps the text. Only a started run clears it.
       this.practice=!this.practice
@@ -242,7 +247,7 @@ export class Session {
       if(this.mode[side]!=='typing') return this.notify('Switch this hand back to Typing first.')
       const button=Number(id.slice(-1))
       this.route([{side,button,rest:!button,revision:this.c.revision}])
-    }else if(['reset','language','open','guide','practice'].includes(id)){
+    }else if(['reset','language','open','guide','practice','drill:skip'].includes(id)){
       this.action(id)
       this.dirty()
     }else if(this.pointer){
