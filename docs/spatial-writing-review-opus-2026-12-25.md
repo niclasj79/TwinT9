@@ -61,13 +61,13 @@ The video is a 42-second animation of the same build, labeled "Gesture simulatio
 
 **1. The video shows a better design than the app.** It has one centered line of text, still hands, thumb input only, and no side lists or Sprint card. That is close to the alternative model in Part 1. Use it as the layout target for the first prototype.
 
-**2. It already contains a fix for the changing draft.** The guess still jumps (*Hello w → to → top → work → world*), but a row under it shows the entered groups: *TUVW MNO PQRS JKL DEF*. That row only grows, so it shows what the writer really did. The published VR view does not have it, and the proposal only highlights the latest group briefly. Add the full row, and make the guess less prominent until the word is accepted.
+**2. It already contains a fix for the changing draft.** The guess still jumps (*Hello w → to → top → work → world*), but a row under it shows the entered groups: *TUVW MNO PQRS JKL DEF*. Each swipe adds one group and never changes the earlier ones, so the row shows what the writer really did. The published VR view does not have it, and the proposal only highlights the latest group briefly. Add the full row, and make the guess less prominent until the word is accepted.
 
 **3. The hands teach the wrong contact point.** The [interaction spec](interaction.md) says the thumb tap lands on the side of the middle segment of the index finger, and asks for that to be illustrated. In the video the thumb appears to land near the base knuckle or the edge of the palm (24 s and 34 s), and the marker dot covers the contact.
 
 **4. The pose does not match the promise.** The forearms are upright and raised. The proposal describes supported forearms, and Meta suggests [a slight curl with the thumb facing up, as if holding a remote control](https://developers.meta.com/horizon/design/design-microgestures/).
 
-**5. It shows only the easy path.** Both words are the first prediction, and the phrase has no punctuation. The closing line, "Both hands can stay right where they are", is true for this phrase. In the published build, a comma or a second-choice word needs a wrist roll and a pinch, and digits need a reach. Show *Come home now.* as well, or limit the claim.
+**5. It shows only the easy path.** It shows one Delete tap, but never a wrong final word. Both words are the first prediction, and the phrase has no punctuation. The closing line, "Both hands can stay right where they are", is true for this phrase. In the published build, a comma or a second-choice word needs a wrist roll and a pinch, and digits need a reach. Show *Come home now.* as well, or limit the claim.
 
 ## Answers to the four reviewer questions
 
@@ -81,6 +81,6 @@ The video is a 42-second animation of the same build, labeled "Gesture simulatio
 1. **Fix the cheap items:** English word order, Space on the right thumb, and Accept commits what is shown. [`tests/integrated.test.mjs`](https://github.com/niclasj79/TwinT9/blob/867d2ad2cd5f2955ca16381cb9c5245cb5be429d/tests/integrated.test.mjs) checks the current word order, so run it after the change.
 2. **Run one headset test before the layout work:** four 15-minute sessions against the Quest system keyboard, using Strict mode. Suggested stop rule: stop if TwinT9 is below 80% of its speed and shows no clear gain in eyes-on-text or comfort.
 3. **If it passes,** build the pinned field, two guidance views and Undo word. Use the video's centered text and letter-group row as the layout.
-4. **Correct the video before using it to teach:** thumb contact on the middle segment, a resting forearm pose, and one correction.
+4. **Correct the video before using it to teach:** thumb contact on the middle segment, a resting forearm pose, and one wrong-word correction.
 
 **Sources:** [Meta microgestures](https://developers.meta.com/horizon/design/design-microgestures/) · [Qiu et al. 2026, pinch disturbance](https://arxiv.org/abs/2602.01061) (abstract and introduction only)
