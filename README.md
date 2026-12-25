@@ -4,7 +4,7 @@
 
 ## Pinch test build
 
-This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. It has not been tried on a headset yet. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
+This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. It starts with a [guided gesture check](docs/test-plan.md#four-minute-gesture-check) of about four minutes. It has not been tried on a headset yet. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
 
 | Gesture | Left hand | Right hand |
 | --- | --- | --- |
@@ -63,13 +63,13 @@ To tune thresholds on real hands, open **Record a test session** (`?trace=1`), e
 
 ### Compare with the system keyboard
 
-Add `?native=1` to the address of this build. Choose the same sentence, language and **Strict**, then select Start to bring up the headset keyboard. Do not dictate or use a physical keyboard. When both keyboards have typed the same sentence, the page shows how fast TwinT9 is in percent of the system keyboard. It uses the median of the latest three runs per sentence. Follow the [headset test](docs/test-plan.md#five-minute-gesture-check).
+Add `?native=1` to the address of this build. Choose the same sentence, language and **Strict**, then select Start to bring up the headset keyboard. Do not dictate or use a physical keyboard. When both keyboards have typed the same sentence, the page shows how fast TwinT9 is in percent of the system keyboard. It uses the median of the latest three runs per sentence. Follow the [speed test](docs/test-plan.md#speed-test).
 
 ## Before this build is published
 
 The published build remains the fallback. Do not promote this one before it presents the panel on a physical Quest. Hand meshes load only after the first full stereo frame.
 
-Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path simulation: provide Playwright and a Chromium binary, then run `CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`.
+Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path simulation: provide Playwright and a Chromium binary, then run `CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`. `npm run test:check` runs the guided check with simulated hands.
 
 ## License
 

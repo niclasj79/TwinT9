@@ -1,10 +1,12 @@
 import { bindings, marks, sides } from './composer.ts'
 import type {Side} from './composer.ts'
 import { colors, Session, trays } from './session.ts'
+import { explain, faults, gestures, right, steps } from './check.ts'
+import type { Gesture, Outcome } from './check.ts'
 
 export const W=1000, H=930
 export type Hit={id:string,label:string,x:number,y:number,w:number,h:number,ray:boolean}
-const paper='#f6fbff', soft='#b8c8dd', mint=colors.left, lilac=colors.right
+const paper='#f6fbff', soft='#b8c8dd', amber='#ffcb70', mint=colors.left, lilac=colors.right
 const ic:Record<string,string>={
   reset:'M4 10A8.5 8.5 0 1 1 6 18 M4 4v6h6',
   close:'M5 5l14 14M19 5L5 19',
@@ -26,6 +28,14 @@ const ic:Record<string,string>={
 const rotate:Record<number,number>={5:-90,6:90,7:0,8:180}
 const names:Record<number,string>={0:'pinch',5:'left',6:'right',7:'forward',8:'backward',9:'tap'}
 const modes={typing:'Typing',pointing:'Pointing',lost:'No hand',changing:'Ready?',unsupported:'Check XR'}
+const tasks:Record<Gesture,[string,string,string]>={
+  tap:['Tap','Tap the side of your index finger with your thumb, then lift.','a tap'],
+  pinch:['Pinch','Touch your thumb to the tip of your index finger, then open.','a pinch'],
+  left:['Swipe left','Slide your thumb left along the index finger, then lift.','a swipe left'],
+  right:['Swipe right','Slide your thumb right along the index finger, then lift.','a swipe right'],
+  forward:['Swipe forward','Slide your thumb away from you, then lift.','a swipe forward'],
+  backward:['Swipe back','Slide your thumb toward you, then lift.','a swipe back']
+}
 const typeface='"DM Sans",Arial,sans-serif'
 
 export class Hud {
@@ -278,10 +288,144 @@ export class Hud {
     })
     this.pill('guide','Back to typing',320,634,360,62,true)
   }
+  /** The wearer's own view of one hand, thumb on top. The index finger curls inward. */
+  private demo(side:Side,gesture:Gesture,beat:number){
+    const g=this.g, edge=colors[side], mirror=side==='right'?-1:1
+    const paths:Partial<Record<Gesture,[number,number,number]>>={left:[-1,0,-90],right:[1,0,90],forward:[0,-1,0],backward:[0,1,180]}
+    const path=paths[gesture]
+    // Played in a loop first: hold, move, hold, return. Then it rests on the finished gesture.
+    const t=beat<0?1:Math.max(0,Math.min(1,beat<4?0:beat<8?(beat-3)/4:beat<11?1:(14-beat)/4))
+    const from:[number,number]=[path?-path[0]*mirror*46:0,path?-46-path[1]*30:-46]
+    const to:[number,number]=path?[path[0]*mirror*46,-46+path[1]*30]:gesture==='pinch'?[66,34]:[0,-46]
+    const x=from[0]+(to[0]-from[0])*t, y=from[1]+(to[1]-from[1])*t-(gesture==='tap'?(1-t)*34:0)
+    g.save();g.translate(500,408);g.scale(mirror*.92,.92);g.lineCap=g.lineJoin='round'
+    const limb=(line:string,width:number,fill:string)=>{
+      const shape=new Path2D(line)
+      g.lineWidth=width+7;g.strokeStyle=edge;g.stroke(shape)
+      g.lineWidth=width;g.strokeStyle=fill;g.stroke(shape)
+    }
+    // Back of the hand and wrist, then the other fingers under the index finger.
+    limb('M-176 118Q-152 60 -140 6',74,'#122b42')
+    limb('M-122 40L30 40Q58 40 60 62',46,'#0f2439')
+    // Away from the wearer, across, then back toward the wearer at the fingertip.
+    limb('M-140 30Q-136 -50 -84 -50L58 -50Q100 -50 102 '+(gesture==='pinch'?20:4),52,'#1b3f58')
+    const mark=gesture==='tap'?[0,-46]:gesture==='pinch'?[88,34]:null
+    limb('M-118 104Q'+(x*.35-34)+' '+(y*.3+64)+' '+x+' '+y,44,side==='left'?'#26706f':'#57488e')
+    if(mark){
+      g.globalAlpha=t;g.lineWidth=5;g.strokeStyle=paper
+      g.beginPath();g.arc(mark[0],mark[1],40,0,2*Math.PI);g.stroke()
+    }
+    g.restore()
+    if(path){
+      this.dot(500+mirror*212,396,46,'#ffffff1c')
+      this.icon('arrow',500+mirror*212,396,54,paper,path[2])
+    }
+  }
+  private dots(outcomes:Outcome[],count:number,color:string){
+    const g=this.g
+    for(let i=0;i<count;i++){
+      const x=500+(i%10-4.5)*62, y=(count>10?646:668)+Math.floor(i/10)*48, o=outcomes[i]
+      if(o==='ok'){this.dot(x,y,15,color);continue}
+      const now=i===outcomes.length
+      g.beginPath();g.arc(x,y,now?17:14,0,2*Math.PI)
+      g.lineWidth=now?4:2.5;g.strokeStyle=o?amber:now?paper:soft+'70';g.stroke()
+      if(o&&o!=='missed'&&o!=='ignored')this.icon('close',x,y,15,amber)
+    }
+  }
+  /** One gesture at a time. Nothing here needs to be remembered or counted. */
+  private checking(){
+    const s=this.s, c=s.check!, on=!!s.pointer
+    this.glass(40,40,920,760)
+    const corner=(label:string)=>{
+      this.g.save();this.g.globalAlpha=on?1:.55
+      this.pill('check:skip',label,650,92,142,50)
+      this.pill('exit','Exit VR',804,92,116,50)
+      this.g.restore()
+    }
+    if(c.phase==='result'){this.verdict();return}
+    // One segment per gesture. The current one fills as it is counted.
+    const wide=840/steps.length
+    steps.forEach((step,i)=>{
+      const part=i<c.index?1:i>c.index?0:c.outcomes.length/step.count
+      this.rect(80+wide*i,66,wide-8,9,4.5,soft+'38')
+      if(part)this.rect(80+wide*i,66,Math.max(9,(wide-8)*part),9,4.5,colors[step.side])
+    })
+    corner('Skip check')
+    if(c.phase==='ready'){
+      this.txt(c.index?'Welcome back':'Gesture check',500,225,68,paper,700)
+      this.txt(c.index?'The check goes on where you left off.':'About 4 minutes. One gesture at a time.',500,296,32,soft,550,860)
+      this.txt('Rest both hands on your lap.',500,395,38,paper,620,860)
+      this.txt('Thumbs on top, fingers loosely curled.',500,445,38,paper,620,860)
+      for(const side of sides){
+        const x=side==='left'?290:710, ok=s.mode[side]==='typing', color=colors[side]
+        this.rect(x-190,520,380,92,26,color+(ok?'30':'0c'),color+(ok?'':'55'),ok?3:1.75)
+        this.icon(ok?'check':'hand',x-142,566,34,ok?color:soft,0,!ok&&side==='left')
+        this.txt(side==='left'?'Left hand':'Right hand',x-108,548,28,paper,650,250,'left')
+        this.txt(ok?'Ready':s.mode[side]==='lost'?'Not seen. Raise it a little.':s.mode[side]==='unsupported'?'Not supported':'Curl your fingers',x-108,583,23,ok?color:soft,560,284,'left')
+      }
+      this.txt('It starts by itself when both hands are ready.',500,690,30,soft,550,860)
+      return
+    }
+    const {side,gesture,count}=c.step, color=colors[side], [title,how]=tasks[gesture]
+    this.txt((c.index+1)+' of '+steps.length,80,118,27,soft,600,300,'left')
+    this.txt(side==='left'?'LEFT HAND':'RIGHT HAND',500,190,34,color,750)
+    this.txt(title,500,258,78,paper,720,860)
+    this.demo(side,gesture,c.beat)
+    this.txt(how,500,586,30,paper,560,850)
+    if(c.paused){
+      const name=side+' hand'
+      const [a,b]=c.paused==='menu'?['The menu opened.','Turn your thumb up, as if holding a remote control.']:
+        c.paused==='lost'?['Paused. I can’t see your '+name+'.','Raise it a little.']:
+        ['Paused.','Curl your fingers and rest your thumb on top.']
+      this.txt(a,500,648,34,amber,680,860);this.txt(b,500,696,30,amber,560,860)
+      return
+    }
+    if(c.phase==='lead'){
+      this.txt(c.newHand?(c.index?'Now your '+side+' hand. ':'')+'Watch first.':'Next. Watch first.',500,642,30,soft,560,860)
+      this.txt(String(c.count),500,706,64,color,740)
+      return
+    }
+    this.dots(c.outcomes,count,color)
+    const last=c.outcomes.at(-1)
+    if(c.otherHand){this.txt('That was the other hand. Use your '+side+' hand.',500,752,28,amber,580,860);return}
+    this.txt(!last?'Go. One at a time, at your own speed.':last==='ok'?c.outcomes.length+' of '+count:
+      last==='missed'?'Not seen. Do it again.':last==='ignored'?'Seen, but not accepted. Keep going.':last==='menu'?'That opened the menu.':
+      'The headset saw '+tasks[last.slice(3) as Gesture][2]+'. Just keep going.',500,752,28,!last||last==='ok'?soft:amber,580,860)
+  }
+  private verdict(){
+    const r=this.s.check!.result!, [why,next]=explain(r), pass=r.verdict==='pass'
+    this.txt(pass?'Pass':r.verdict==='stop'?'Stop':'Repeat',500,112,82,pass?mint:amber,740)
+    this.txt(why,500,184,33,paper,640,860)
+    this.txt(next,500,228,28,soft,560,860)
+    const columns={left:510,right:785}
+    for(const side of sides)this.txt(side==='left'?'Left hand':'Right hand',columns[side],284,26,colors[side],680)
+    gestures.forEach((gesture,i)=>{
+      const y=330+i*52
+      if(i)this.rect(90,y-26,820,1,0,soft+'24')
+      this.txt(tasks[gesture][0],96,y,28,paper,600,260,'left')
+      for(const side of sides){
+        const step=r.steps.find(s=>s.side===side&&s.gesture===gesture)
+        if(!step){this.txt('–',columns[side],y,26,soft);continue}
+        const bad=faults(step)
+        this.txt(right(step)+' / '+step.count,columns[side],y-(bad?9:0),28,bad?amber:paper,680)
+        if(bad)this.txt(bad,columns[side],y+14,18,amber,560,262)
+      }
+    })
+    if(pass){
+      this.pill('check:type','Start typing',225,664,250,62,true)
+      this.pill('check:again','Repeat check',488,664,170,62)
+    }else{
+      this.pill('check:again','Repeat check',225,664,250,62,r.verdict==='repeat')
+      this.pill('check:type','Try typing',490,664,160,62)
+    }
+    this.pill('exit','Exit VR',665,664,110,62,r.verdict==='stop')
+    this.txt(pass?'Tap with either thumb to start typing, or open a palm outward to point.':'Your result is saved. Open a palm outward to point.',500,762,25,soft,560,860)
+  }
   draw(){
     const s=this.s
     this.g.clearRect(0,0,W,H)
     this.hits=[]
+    if(s.xr&&s.check){this.checking();return}
     if(s.guide){this.help();return}
     if(!s.focus){
       this.glass(43,295,914,329)

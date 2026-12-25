@@ -48,6 +48,8 @@ export class TrackedHand {
   samplePoints=Array.from({length:25},()=>new T.Vector3())
   contour?:HandContour
   rawButtons=0
+  /** The headset reported a gesture this frame that the gate did not accept. */
+  ignored=false
   private evidence:Evidence|null=null
   private priorTarget=''
   private rayReady=false
@@ -102,6 +104,7 @@ export class TrackedHand {
   frame(frame:XRFrame,src:XRInputSource|undefined,space:XRReferenceSpace,eye:T.Vector3,now:number,s:Session){
     this.hide()
     this.evidence=null
+    this.ignored=false
     const hand=this.side
     if(!src || !this.capture(frame,src,space)){
       this.reset()
@@ -118,6 +121,7 @@ export class TrackedHand {
     const details=(src.profiles[0]||'unknown')+' · '+(src.gamepad?.buttons.length??0)+' buttons'
     if(s.info[hand]!==details){s.info[hand]=details;s.dirty()}
     if(button!==null){s.last[hand]=numberKeys[button]+' ('+button+')';s.dirty()}
+    this.ignored=!!this.gate.drop || (button===null && !!(pressed&~this.rawButtons&1))
     this.rawButtons=pressed
     if(pressed&1 && this.rayReady){
       this.ray.visible=true
@@ -188,9 +192,11 @@ export function readHands(frame:XRFrame,inputs:Iterable<XRInputSource>,ref:XRRef
     const button=hands[side].frame(frame,src,ref,eye,now,s)
     if(button!==null)presses.push({side,button,revision:s.c.revision,late:hands[side].gate.late,rest:hands[side].gate.rest})
   }
+  if(blocked)s.check?.menu()
   redraw()
   for(const side of sides){
     const hand=hands[side]
+    if(hand.ignored)s.check?.ignored(side)
     const target=hand.aim(panel,hud)
     s.setHover(side,target)
     const click=presses.find(p=>p.side===side&&p.button===0)
@@ -266,6 +272,11 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     texture.needsUpdate=true
     painted=s.changes
   }
+  // A pinch with the palm toward the face opens the headset menu, which blurs the session.
+  function visibility(){
+    if(session.visibilityState==='visible-blurred')s.check?.menu()
+    suspend()
+  }
   function suspend(){
     trace?.pause()
     for(const h of sides){
@@ -279,7 +290,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     if(ended)return
     ended=true
     startup.stop()
-    session.removeEventListener('visibilitychange',suspend)
+    session.removeEventListener('visibilitychange',visibility)
     ref?.removeEventListener('reset',resetAnchor)
     session.removeEventListener('end',onSessionEnd)
     canvas.removeEventListener('webglcontextlost',onContextLost)
@@ -327,7 +338,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   s.exit=()=>{void session.end().catch(finish)}
   s.recenter=resetAnchor
   if(trace)s.onRefuse=side=>trace.event(side,'refused')
-  session.addEventListener('visibilitychange',suspend)
+  session.addEventListener('visibilitychange',visibility)
   session.addEventListener('end',onSessionEnd)
   canvas.addEventListener('webglcontextlost',onContextLost)
   try{

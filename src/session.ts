@@ -2,6 +2,8 @@ import type { Sprint } from './sprint.ts'
 import { bindings, Composer, sides } from './composer.ts'
 import type {Side} from './composer.ts'
 import type {HandMode} from './hand.ts'
+import { Check } from './check.ts'
+import type { CheckResult } from './check.ts'
 
 export const colors={left:'#72f7d8',right:'#c1acff'}
 export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
@@ -13,6 +15,9 @@ export type Signal = 'key'|'click'|'erase'|'finish'
 export class Session {
   c = new Composer()
   sprint?:Sprint
+  /** The guided gesture check. In VR it takes the place of the keyboard until it ends. */
+  check?:Check
+  onCheck:(result:CheckResult)=>void=()=>{}
   nativeStart?:()=>boolean
   nativeStop?:()=>void
   mode: Record<Side,HandMode>={left:'typing',right:'typing'}
@@ -39,6 +44,12 @@ export class Session {
   exit: ()=>void=()=>{}
   recenter: ()=>void=()=>{}
   dirty(){this.changes++}
+  startCheck(){
+    const check=this.check=new Check()
+    check.onSignal=event=>this.onSignal(event)
+    check.onDone=result=>this.onCheck(result)
+    this.dirty()
+  }
   get pointer():Side|undefined {return sides.find(h=>this.mode[h]==='pointing')}
   setHand(side:Side, mode:HandMode) {
     if(mode===this.mode[side]) return
@@ -66,6 +77,7 @@ export class Session {
       this.last[side]=this.info[side]=this.hover[side]=''
     }
     this.message=''
+    if(xr)this.check?.resume()
     this.dirty()
   }
   notify(message:string){
@@ -75,6 +87,7 @@ export class Session {
   }
   tick(time:number){
     if(this.sprint?.tick())this.dirty()
+    if(this.xr && this.check?.tick(time,this.mode))this.dirty()
     for(const h of sides){
       const end=this.transition[h]
       if(!end)continue
@@ -135,6 +148,7 @@ export class Session {
   // so another hand cannot accidentally select a new candidate at the same spot.
   route(presses:Press[]){
     const ordered=sides.flatMap(h=>presses.filter(p=>p.side===h))
+    if(this.xr && this.check){this.routeCheck(ordered);return}
     for(const p of ordered) if(p.button!==0) this.routeDirect(p)
     for(const p of ordered) if(p.rest && !this.pinch(p)) this.onRefuse(p.side)
     const used=new Set<string>()
@@ -150,6 +164,20 @@ export class Session {
       this.entered(side,id,edits?this.finished()??'click':'click')
       if(['close','open','exit','reset','guide'].includes(id)) break
     }
+  }
+  private routeCheck(presses:Press[]){
+    for(const {side,button,target,rest} of presses){
+      if(button || rest){
+        if(this.check!.press(side,button)){this.check=undefined;break}
+      }else if(target && this.mode[side]==='pointing'){
+        this.entered(side,target,'click')
+        if(target==='exit')this.exit()
+        else if(target==='check:again')this.startCheck()
+        else this.check=undefined
+        break
+      }
+    }
+    this.dirty()
   }
   private sprintControl(id:string){
     const ctrl=id.slice(7)

@@ -7,12 +7,14 @@ import { beginXR } from './xr.ts'
 import { Trace } from './trace.ts'
 import { loadRuns, report, saveRun } from './results.ts'
 import type { Signal } from './session.ts'
+import { describe, loadCheck, saveCheck } from './check.ts'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const state=new Session()
 const params=new URLSearchParams(location.search)
 const native=params.get('native')==='1'
 const trial=import.meta.env.DEV && params.has('trial')
+const wantCheck=!native && (params.has('check') || params.get('trial')==='check')
 const trace=params.has('trace')?new Trace():undefined
 state.c.setLanguage('en')
 state.sprint=new Sprint(native?'native-browser':'pinch',undefined,'en')
@@ -51,6 +53,22 @@ if(native){
   nativeField.addEventListener('input',e=>readNative((e as InputEvent).isComposing))
   nativeField.addEventListener('compositionend',()=>readNative())
   nativeField.addEventListener('blur',()=>{if(state.sprint?.invalidate())state.dirty()})
+}
+state.onCheck=result=>{saveCheck(result);showCheck()}
+/** The gesture check comes first until it has been passed once. */
+const checkDue=()=>!native && !trial && loadCheck()?.verdict!=='pass'
+function showCheck(){
+  const last=native?undefined:loadCheck()
+  el('check-result').hidden=!last
+  el('check-text').textContent=last?describe(last):''
+  // One instruction at a time: first the check, then how to type.
+  el('check-note').hidden=!!last || !(wantCheck||checkDue())
+  el('keys-note').hidden=native || !el('check-note').hidden
+}
+showCheck()
+el('check-copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(el('check-text').textContent??'');el('check-copy').textContent='Copied'}
+  catch{el('check-copy').textContent='Select text';window.getSelection()?.selectAllChildren(el('check-text'))}
 }
 function showResults(){el('results').textContent=report(loadRuns())}
 showResults()
@@ -156,8 +174,7 @@ for(const dlg of [guide,issue,log])dlg.addEventListener('click',e=>{
   const rect=dlg.getBoundingClientRect()
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dlg.close()
 })
-el('keys-note').hidden=native
-const url=window.location.origin+window.location.pathname+(native?'?native=1':trace?'?trace=1':'')
+const url=window.location.origin+window.location.pathname+(native?'?native=1':trace?'?trace=1':params.has('check')?'?check':'')
 el('address').textContent=url
 el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);el('copy').textContent='Copied'}
@@ -186,16 +203,24 @@ el('logSave').onclick=()=>{
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }
+function entryLabel(){
+  entry.querySelector('span')!.textContent=!state.check&&!wantCheck&&!checkDue()?'Enter VR':loadCheck()?'Repeat check':'Start check'
+}
+entryLabel()
 function restore(){
   if(native)nativeSetup(false)
   entry.disabled=false
-  entry.querySelector('span')!.textContent='Enter VR'
+  entryLabel()
+  showCheck()
   refresh()
   showLog()
 }
 entry.onclick=async()=>{
   if(state.xr)return
   armSound()
+  if(state.check?.phase==='result')state.check=undefined
+  // A check that was left early goes on where it stopped.
+  if(!state.check && (checkDue()||wantCheck))state.startCheck()
   if(!navigator.xr || !window.isSecureContext){
     problem('Open this link directly in Meta Quest Browser. Enable hand tracking, choose Enter VR and allow hand access.')
     return

@@ -46,6 +46,7 @@ function setup(hz=90,sprint=false){
   function frame(n=1){
     for(let i=0;i<n;i++){
       const now=++frameId*1000/hz
+      if(state.check)state.tick(now)
       const f=new XRFrame(session,frameId,true,true,now)
       const inputs=[]
       for(const hand of Object.values(hands)){
@@ -71,12 +72,12 @@ function setup(hz=90,sprint=false){
     frame(12)
     assert.equal(state.mode[side],'pointing')
   }
-  function pinch(side){
+  function pinch(side,hold=12){
     for(const level of [.2,.5,.75,.93,1]){
       hands[side].updatePinchValue(level)
       frame(2)
     }
-    frame(12)
+    frame(hold)
     hands[side].updatePinchValue(0)
     frame(5)
   }
@@ -253,6 +254,79 @@ test('IWER • either hand can aim at every control, near or stretched',()=>{
   sweep('typing')
   s.c.spelling=true;s.dirty();sweep('spelling')
   s.guide=true;s.dirty();sweep('help')
+})
+
+/** Do what the panel asks until it shows a result. */
+function follow(x,act=(side,gesture)=>gesture==='pinch'?x.pinch(side,3):x.gesture(side,{tap:'tap',left:'swipe-left',right:'swipe-right',forward:'swipe-forward',backward:'swipe-backward'}[gesture])){
+  const {state:s,frame}=x
+  s.startCheck()
+  const saved=[]
+  s.onCheck=r=>saved.push(r)
+  for(let i=0;i<20000&&s.check.phase!=='result';i++){
+    const {phase,step,outcomes}=s.check
+    if(phase==='run' && outcomes.length<step.count)act(step.side,step.gesture)
+    else frame()
+  }
+  return saved
+}
+test('IWER • the guided check runs by itself, counts every gesture and leads on to typing',()=>{
+  const x=setup(), {state:s,gesture,frame}=x, saved=follow(x)
+  assert.equal(saved.length,1)
+  assert.deepEqual(saved[0].steps.map(r=>[r.side,r.gesture,r.outcomes.filter(o=>o==='ok').length]),
+    saved[0].steps.map(r=>[r.side,r.gesture,r.count]))
+  assert.equal(saved[0].steps.length,12)
+  assert.equal(saved[0].verdict,'pass')
+  // Nothing done in the check may reach the text. A stray tap must not skip the result.
+  assert.equal(s.c.display,'')
+  gesture('left','tap')
+  assert.equal(s.check.phase,'result')
+  frame(150);gesture('left','tap')
+  assert.equal(s.check,undefined)
+  assert.equal(s.c.display,'')
+  gesture('left','swipe-right')
+  assert.equal(s.c.groups[0],'GHI')
+})
+test('IWER • taps reported as pinches end the check early',()=>{
+  const x=setup(), [r]=follow(x,side=>x.pinch(side,3))
+  assert.equal(r.verdict,'stop')
+  assert.equal(r.steps.length,4)
+  assert.ok(r.steps[0].outcomes.every(o=>o==='as pinch'))
+})
+test('IWER • the check waits while the hand is away and says why',()=>{
+  const x=setup(), {state:s,hands,frame,type}=x
+  s.startCheck();frame(120)
+  assert.equal(s.check.phase,'lead')
+  frame(470)
+  assert.equal(s.check.phase,'run')
+  hands.left.connected=false;frame(900)
+  assert.deepEqual([s.check.paused,s.check.lost,s.check.outcomes.length],['lost',1,0])
+  hands.left.connected=true;type('left')
+  assert.equal(s.check.paused,'')
+  hands.right.updateGestureButton('menu',1);frame(3)
+  assert.equal(s.check.paused,'menu')
+  hands.right.updateGestureButton('menu',0);frame(20)
+  assert.equal(s.check.paused,'')
+})
+test('IWER • either hand can aim at every control of the check',()=>{
+  const x=setup(), {state:s,hud,point,pinch,type}=x
+  const sweep=name=>{
+    hud.draw()
+    const ids=hud.hits.map(h=>h.id)
+    assert.ok(ids.includes('exit'),name)
+    for(const id of ids)for(const side of ['left','right'])for(const z of [-.38,-.5]){
+      type('left');type('right')
+      point(side,[500,300]);point(side,id,z)
+      assert.equal(s.hover[side],id,name+' '+side+' '+z)
+    }
+  }
+  s.startCheck();s.dirty();sweep('start')
+  for(const verdict of ['pass','repeat','stop']){
+    s.check.phase='result';s.check.result={date:'',verdict,lost:0,steps:[]};s.dirty();sweep(verdict)
+  }
+  point('right','check:again');pinch('right')
+  assert.equal(s.check.phase,'ready')
+  point('right','check:skip');pinch('right')
+  assert.equal(s.check,undefined)
 })
 
 test('the panel is pinned level, faces the viewer and has its text just below eye level',()=>{

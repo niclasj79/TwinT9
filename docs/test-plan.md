@@ -4,23 +4,28 @@
 
 The device tests below are planned. Record hardware, OS, browser version, build, lighting, handedness and test language per run. Use the same short phrases for each alternative. Count failures on the first attempt, even if a retry succeeds.
 
-## Five-minute gesture check
+## Four-minute gesture check
 
-Do this first. It decides whether the pinch is usable. Open the page with `?trace=1`, enter VR and rest your forearms on your lap.
+Do this first. It decides whether the pinch is usable. There is nothing to remember or count.
 
-1. With the left hand only, tap 20 times, then pinch 20 times.
-2. Swipe left 10 times, then forward, right and backward 10 times each.
-3. Repeat both steps with the right hand. Exit VR.
+1. Open the [test build](https://niclasj79.github.io/TwinT9/pinch/) on the headset and select **Start check**.
+2. Rest both hands on your lap. The check starts by itself.
+3. Do what the panel shows. It ends with **Pass**, **Repeat** or **Stop**, and says what to do next.
 
-Read **Recognized in order** for each hand. A perfect hand reads `tap ×20, pinch ×20, left ×10, up ×10, right ×10, down ×10`. Something like `tap ×12, pinch ×1, tap ×7` means one tap was taken for a pinch.
+The panel shows one gesture at a time, first as a moving picture. One dot fills per gesture, and the next gesture follows by itself. If the headset loses the hand or opens its menu, the check pauses and says how to hold the hand. Leaving VR keeps the finished gestures. The result stays on the page, where it can be copied.
 
-| Result | Decision |
-| --- | --- |
-| At most 1 of 20 taps or pinches is confused, on each hand | Continue with the speed test. |
-| More than 1 of 20 is confused | Stop. Find another gesture for the next choice. |
-| A pinch opens the Quest menu | Your palm faces you too much. Turn the thumb up, as if holding a remote control, and repeat. If it still happens at rest, stop as above. |
-| Many are missing or **Dropped** as `tracking` | Raise the hands a little and repeat. Note that lap height did not work. |
-| Forward or backward is clearly worse than left and right | Continue, and record it. The letter map may need to change. |
+| Part | Gestures | Why in this order |
+| --- | --- | --- |
+| 1 | 20 taps, then 20 pinches, left hand then right hand | These decide the result. If they fail, the check ends here. |
+| 2 | 10 swipes in each direction, left hand then right hand | A weak direction does not stop the test, but may change the letter map. |
+
+| Result | Rule | Decision |
+| --- | --- | --- |
+| Stop | More than 2 of a hand's 40 taps and pinches are seen as something else, or open the headset menu | Find another gesture for the next choice. |
+| Repeat | More than 4 of a hand's 40 are not seen, or a hand is lost more than 3 times | Raise the hands a little and repeat. If the panel says TwinT9 ignored them, the app is at fault. |
+| Pass | Anything else | Continue with the speed test. |
+
+Three seconds without a gesture counts as one miss. A missed gesture that is repeated faster than that is not noticed, so the number of misses is a minimum. The rules are in [check.ts](../src/check.ts). Add `?check` to run it again after a pass.
 
 ## Speed test
 

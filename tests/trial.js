@@ -5,6 +5,7 @@ import { Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import { Hud, W, H } from '../src/hud.ts'
 import { panelWidth, pinPanel } from '../src/xr.ts'
 import { bindings } from '../src/composer.ts'
+import { steps } from '../src/check.ts'
 
 export async function prepare(s,entry){
   const d=new XRDevice(metaQuest3,{stereoEnabled:false})
@@ -110,5 +111,27 @@ export async function prepare(s,entry){
     // With ?trial&trace, leave VR so the page shows the session log.
     if(new URLSearchParams(location.search).has('trace'))s.exit()
   }
-  entry.addEventListener('click',()=>run().catch(e=>log('FAIL '+e.message)),{once:true})
+  /** Follow the guided check, but answer every left pinch with a tap. It must end early with Stop. */
+  async function check(){
+    // Software rendering is slow, so count less. webxr.test.mjs runs the full length.
+    for(const step of steps)step.count=6
+    await wait(()=>s.xr && s.check?.phase==='lead','the check to start by itself')
+    log('PASS check starts without a button')
+    for(let i=0;s.check.phase!=='result';){
+      const c=s.check, {side,gesture,count}=c.step, before=c.outcomes.length
+      if(c.phase!=='run' || before>=count){await pause(20);continue}
+      if(gesture==='pinch' && side==='right')await pinch(side,()=>c.outcomes.length>before,'a counted pinch')
+      else await swipe(side,'tap')
+      await wait(()=>c.outcomes.length>before,'a counted gesture')
+      if(!(++i%6))log('PASS '+side+' '+gesture+' / '+c.outcomes.length+' counted')
+    }
+    log('Result '+s.check.result.verdict+' after '+s.check.result.steps.length+' gestures')
+    await pause(300)
+    aim('left','exit')
+    await wait(()=>s.hover.left==='exit','ray on Exit VR')
+    log('Trial passed')
+    await pause(400)
+    pinch('left',()=>!s.xr,'exit').catch(()=>{})
+  }
+  entry.addEventListener('click',()=>(new URLSearchParams(location.search).get('trial')==='check'?check():run()).catch(e=>log('FAIL '+e.message)),{once:true})
 }
