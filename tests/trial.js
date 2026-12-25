@@ -27,6 +27,8 @@ export async function prepare(s,entry){
     rest('left');rest('right')
   }
   face(0)
+  // For taking pictures from the outside.
+  window.simulation={device:d,state:s}
   const report=document.createElement('pre')
   report.id='trial'
   report.style.cssText='position:fixed;left:8px;top:8px;color:white;background:#091324cf;padding:8px;z-index:2147483647;font-size:12px;max-width:95vw;white-space:pre-wrap;pointer-events:none'
@@ -159,6 +161,21 @@ export async function prepare(s,entry){
     await pinch('right',()=>s.drill.done,'skip')
     log('Trial passed')
   }
-  const trials={check,speed}
+  /** The try-out: one sentence on the floating panel, then the wheels come back by themselves. */
+  async function attempt(){
+    await wait(()=>s.xr && s.layout==='panel' && s.sprint.phase==='running','the floating panel stage')
+    log('PASS floating panel by itself / '+s.drill.note)
+    aim('right','drill:skip')
+    await wait(()=>s.hover.right==='drill:skip','ray on Skip sentence')
+    await pinch('right',()=>s.layout==='hands','the wheels')
+    rest('right')
+    await wait(()=>s.sprint.phase==='running' && s.mode.right==='typing','the last sentence')
+    log('PASS wheels by themselves / '+s.drill.note)
+    aim('left','drill:skip')
+    await wait(()=>s.hover.left==='drill:skip','the panel for an open palm')
+    await pinch('left',()=>s.drill.done,'skip')
+    log('Trial passed')
+  }
+  const trials={check,speed,try:attempt,none:async()=>{}}
   entry.addEventListener('click',()=>(trials[new URLSearchParams(location.search).get('trial')]??run)().catch(e=>log('FAIL '+e.message)),{once:true})
 }

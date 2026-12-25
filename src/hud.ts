@@ -3,11 +3,10 @@ import type {Side} from './composer.ts'
 import { colors, Session, trays } from './session.ts'
 import { explain, faults, gestures, right, steps } from './check.ts'
 import type { Gesture, Outcome } from './check.ts'
-import { sentences } from './speed.ts'
 
 export const W=1000, H=930
 export type Hit={id:string,label:string,x:number,y:number,w:number,h:number,ray:boolean}
-const paper='#f6fbff', soft='#b8c8dd', amber='#ffcb70', mint=colors.left, lilac=colors.right
+export const paper='#f6fbff', soft='#b8c8dd', amber='#ffcb70', mint=colors.left, lilac=colors.right
 const ic:Record<string,string>={
   reset:'M4 10A8.5 8.5 0 1 1 6 18 M4 4v6h6',
   close:'M5 5l14 14M19 5L5 19',
@@ -37,7 +36,7 @@ const tasks:Record<Gesture,[string,string,string]>={
   forward:['Swipe forward','Slide your thumb away from you, then lift.','a swipe forward'],
   backward:['Swipe back','Slide your thumb toward you, then lift.','a swipe back']
 }
-const typeface='"DM Sans",Arial,sans-serif'
+export const typeface='"DM Sans",Arial,sans-serif'
 
 export class Hud {
   panel:HTMLCanvasElement
@@ -46,16 +45,19 @@ export class Hud {
   s:Session
   small=false
   mouseOver=''
-  constructor(canvas:HTMLCanvasElement, state:Session){
+  width:number
+  height:number
+  constructor(canvas:HTMLCanvasElement, state:Session, width=W, height=H){
+    this.width=width;this.height=height
     this.panel=canvas
     this.g=canvas.getContext('2d',{alpha:true})!
     this.s=state
     this.resize(1.7)
   }
   resize(ratio:number){
-    this.panel.width=Math.round(W*ratio)
-    this.panel.height=Math.round(H*ratio)
-    this.g.setTransform(this.panel.width/W,0,0,this.panel.height/H,0,0)
+    this.panel.width=Math.round(this.width*ratio)
+    this.panel.height=Math.round(this.height*ratio)
+    this.g.setTransform(this.panel.width/this.width,0,0,this.panel.height/this.height,0,0)
     this.s.dirty()
   }
   target(x:number,y:number):string {
@@ -108,7 +110,7 @@ export class Hud {
     if(label) this.txt(label,x+w/2+(icon?14:0),y+h/2+1,this.small?31:24,active?mint:paper,620,w-(icon?48:12))
   }
   /** Break text at spaces. Each line is a range of character positions. */
-  private wrap(text:string,width:number){
+  wrap(text:string,width:number){
     const lines:{from:number,to:number}[]=[{from:0,to:0}]
     for(const {0:word,index} of text.matchAll(/\S+\s*|\s+/g)){
       const line=lines.at(-1)!
@@ -121,38 +123,43 @@ export class Hud {
   // One place to read and write. The text starts at a fixed left edge and never
   // recentres, so accepted words hold still while the current word changes.
   private field(){
-    const s=this.s,c=s.c,g=this.g
+    const s=this.s
     this.rect(60,196,880,176,21,'#031022b8','#b0d7ef45')
-    const size=this.small?44:40, left=88, width=752
+    const wordX=this.writing(88,226,752,this.small?44:40,54,3)
+    if(s.pointer && !s.drill)this.pill('close','',874,206,56,56,false,'Close keyboard','close')
+    this.groups(wordX,397,60,880,23)
+  }
+  /** The text with its unfinished word. Returns where that word starts. */
+  writing(left:number,top:number,width:number,size:number,gap:number,rows:number){
+    const c=this.s.c,g=this.g, k=size/40
     g.font='600 '+size+'px '+typeface
     const text=c.display, start=c.text.length, lines=this.wrap(text,width)
-    const shown=lines.slice(-3), picked=c.pick!==null
+    const shown=lines.slice(-rows), picked=c.pick!==null
     let wordX=left
     shown.forEach(({from,to},i)=>{
-      const y=226+i*54, done=text.slice(from,Math.max(from,Math.min(to,start))), draft=text.slice(Math.max(from,start),to)
+      const y=top+i*gap, done=text.slice(from,Math.max(from,Math.min(to,start))), draft=text.slice(Math.max(from,start),to)
       g.font='600 '+size+'px '+typeface
       const x=left+g.measureText(done).width, w=g.measureText(draft).width
       if(done)this.txt(done,left,y,size,paper,600,width+60,'left')
       if(draft){
         // A guess stays softer than accepted text. A pinched choice takes the hand's color.
         this.txt(draft,x,y,size,picked?lilac:soft,600,width+60,'left')
-        this.rect(x,y+25,w,picked?4:2.4,1,picked?lilac:mint)
+        this.rect(x,y+25*k,w,picked?4:2.4,1,picked?lilac:mint)
         if(from<=start)wordX=x
       }
-      if(i===shown.length-1)this.rect(x+w+3,y-22,3.6,44,2,mint)
+      if(i===shown.length-1)this.rect(x+w+3,y-22*k,3.6*k,44*k,2,mint)
     })
-    if(!text)this.txt('Start typing…',left+14,227,34,'#95a8c0',550,460,'left')
-    if(s.pointer && !s.drill)this.pill('close','',874,206,56,56,false,'Close keyboard','close')
-    this.groups(wordX)
+    if(!text)this.txt('Start typing…',left+14,top+1,34*k,'#95a8c0',550,460,'left')
+    return wordX
   }
   /** Every group entered for this word. Later swipes add to the row and never rewrite it. */
-  private groups(x:number){
+  groups(x:number,y:number,left:number,width:number,size:number){
     const c=this.s.c, n=c.tokens.length
     if(!n)return
-    const step=Math.min(84,880/n), from=Math.max(60,Math.min(x-8,940-step*n))
+    const step=Math.min(84*size/23,width/n), from=Math.max(left,Math.min(x-8,left+width-step*n))
     c.tokens.forEach((token,i)=>{
       const side=sides.find(h=>bindings.typing.some(t=>t[h]===token))
-      this.txt(c.groups[i],from+step*(i+.5),397,23,side?colors[side]:paper,700,step-8)
+      this.txt(c.groups[i],from+step*(i+.5),y,size,side?colors[side]:paper,700,step-6)
     })
   }
   private choices(){
@@ -244,7 +251,7 @@ export class Hud {
       if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
     }
     if(s.sprint?.phase==='countdown')return 'Get ready…  '+s.sprint.count
-    if(s.drill && s.sprint?.phase==='ready')return 'Rest both hands and curl your fingers. It starts by itself.'
+    if(s.drill && s.sprint?.phase==='ready')return s.drill.note??'Rest both hands and curl your fingers. It starts by itself.'
     if(s.drill && s.sprint?.phase==='result')return s.drill.left.length>1?'Well done. The next sentence comes by itself.':'Well done. That was the last one.'
     if(s.c.cycling)return 'Left pinch again for the next mark. Right tap takes it back.'
     if(s.c.undo?.revision===s.c.revision)return 'Right tap reopens the last word.'
@@ -257,7 +264,7 @@ export class Hud {
     const drill=this.s.drill
     const clock=p.phase==='countdown'?String(p.count):p.phase==='ready'?'':p.time
     if(drill){
-      this.txt('Speed test  ·  Sentence '+drill.number+' of '+sentences.length+(done?'  ·  '+p.wpm.toFixed(0)+' words per minute':''),64,40,25,done?mint:soft,650,650,'left')
+      this.txt(drill.label+(done?'  ·  '+p.wpm.toFixed(0)+' words per minute':''),64,40,25,done?mint:soft,650,650,'left')
       if(!done)this.pill('drill:skip','Skip sentence',756,16,184,48)
     }else this.txt(p.label+(clock?'  ·  '+clock:'')+(done?'  ·  '+p.wpm.toFixed(1)+' wpm'+(p.record?'  ·  Best':''):''),64,40,25,done?mint:soft,650,running?700:480,'left')
     if(drill){/* The drill moves on by itself. */}
@@ -430,10 +437,11 @@ export class Hud {
     this.txt(pass?'Tap with either thumb to start typing, or open a palm outward to point.':'Your result is saved. Open a palm outward to point.',500,762,25,soft,560,860)
   }
   private finished(){
+    const drill=this.s.drill!
     this.glass(40,180,920,400)
     this.icon('check',500,275,84,mint)
     this.txt('Done',500,375,68,paper,700)
-    this.txt('All '+sentences.length+' sentences typed.',500,445,32,paper,600,860)
+    this.txt('All '+drill.total+' sentences typed.',500,445,32,paper,600,860)
     this.txt(this.s.xr?'Taking you back to the page…':'One moment…',500,495,30,soft,560,860)
   }
   draw(){
@@ -460,10 +468,12 @@ export class Hud {
       if(s.xr)this.pill('exit','Exit VR',405,490,190,56)
       return
     }
-    this.glass(24,top,952,884-top)
+    const apart=s.xr&&s.layout==='hands'
+    this.glass(24,top,952,(apart?556:884)-top)
     if(!top)this.prompt()
     this.field()
     this.choices()
+    if(apart){this.controls();return}
     this.rect(499.5,556,1,296,0,'#aac1e444')
     this.pad('left');this.pad('right')
     this.controls()

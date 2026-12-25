@@ -8,6 +8,8 @@ import type { Drill } from './speed.ts'
 
 export const colors={left:'#72f7d8',right:'#c1acff'}
 export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
+/** Where the letters are in VR: in wheels at the hands, or on one panel pinned in the room. */
+export type Layout='hands'|'panel'
 export type Board = 'ABC'|keyof typeof trays
 /** `late` marks a swipe the hand gate accepted just after the pose left typing.
  * `rest` marks a fingertip pinch made in the typing posture, without a ray target. */
@@ -33,6 +35,7 @@ export class Session {
   board: Board='ABC'
   focus=true
   xr=false
+  layout:Layout='panel'
   /** Show Sentence Sprint above the text field. */
   practice=false
   guide=false
@@ -92,6 +95,7 @@ export class Session {
     if(this.sprint?.tick())this.dirty()
     if(this.xr && this.check?.tick(time,this.mode))this.dirty()
     if(this.drill && this.drill.system!==this.xr && this.drill.tick(time,this.mode))this.dirty()
+    if(this.drill?.layout && this.drill.layout!==this.layout){this.layout=this.drill.layout;this.dirty()}
     for(const h of sides){
       const end=this.transition[h]
       if(!end)continue

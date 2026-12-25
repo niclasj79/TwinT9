@@ -9,13 +9,13 @@
 - [main.ts](../src/main.ts) starts WebXR from a trusted button click and supplies the desktop controls.
 - [xr.ts](../src/xr.ts) reads the frames and rays. [hand.ts](../src/hand.ts) checks each device and gates button edges against its pose.
 - [trace.ts](../src/trace.ts) keeps the opt-in session log in memory. [trial.js](../tests/trial.js) is the development simulation.
-- [session.ts](../src/session.ts) orders simultaneous events. [composer.ts](../src/composer.ts) maintains the draft and ranks local matches. [hud.ts](../src/hud.ts) draws both views and defines the hit areas.
+- [session.ts](../src/session.ts) orders simultaneous events. [composer.ts](../src/composer.ts) maintains the draft and ranks local matches. [hud.ts](../src/hud.ts) draws the panel and defines the hit areas. [hand-keyboard.ts](../src/hand-keyboard.ts) draws the wheels and the card at the hands.
 
 ## Headset design and trial
 
 Prove the two hand transitions on real hardware before investing in a large dictionary. Use TypeScript, Vite, Three.js and WebXR types. Bundle locally for the device trial, serve over HTTPS and request an `immersive-vr` session from a user action with `hand-tracking` required. Handle denied access, unavailable immersive sessions and missing hand support with an explanatory screen and a retry. Keep the desktop test harness visibly separate.
 
-Use `WebGLRenderer.xr` and `setAnimationLoop`. Pin the panel once, on the first tracked frame, 1.1 m ahead of the viewer at a drop of 12°. Keep it level and facing the viewer, 0.825 m wide. Pin it again only on Recenter or when the reference space resets. Check legibility in the headset. Use a single panel mesh with a CanvasTexture or equivalent, and the same rectangle data for drawing and hit testing. Transform a ray from `targetRaySpace` along local −Z into the same reference space. Use `THREE.Raycaster` against the panel and map the hit UV into the UI, accounting for the texture's vertical axis. Ignore hidden and disabled controls.
+Use `WebGLRenderer.xr` and `setAnimationLoop`. Follow the hands with the letters and the text, using the placement rules in [rig.ts](../src/rig.ts). Pin the panel for rare actions 1.1 m ahead of the viewer at a drop of 12°, level and facing the viewer, 0.825 m wide. Pin it when a palm opens, on Recenter and when the reference space resets. Check legibility in the headset. Use a single panel mesh with a CanvasTexture or equivalent, and the same rectangle data for drawing and hit testing. Transform a ray from `targetRaySpace` along local −Z into the same reference space. Use `THREE.Raycaster` against the panel and map the hit UV into the UI, accounting for the texture's vertical axis. Ignore hidden and disabled controls.
 
 ## Read the two hands
 

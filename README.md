@@ -4,7 +4,11 @@
 
 ## Pinch test build
 
-This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. It starts with a [guided gesture check](docs/test-plan.md#four-minute-gesture-check) of about four minutes. It has not been tried on a headset yet. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
+![Letters around each thumb, with the text on an elastic card between the hands](docs/design/hands-keyboard.jpg)
+
+See [how the design got here](docs/design-progression.md), from the first panel to the letters at the hands.
+
+This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. It starts with a [guided gesture check](docs/test-plan.md#four-minute-gesture-check) of about four minutes. The wheels at the hands have not been tried on a headset yet. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
 
 | Gesture | Left hand | Right hand |
 | --- | --- | --- |
@@ -29,7 +33,8 @@ Rest your hands and curl your fingers until each map reads **Typing**. Lift your
 
 ## What works in this prototype
 
-- The text, its letter groups, the word choices and both maps share one panel. It is pinned in the room about 1.1 m away, slightly below eye level. **Recenter** or the headset's own recenter moves it.
+- In VR, the letters sit in a wheel around each thumb. The text, its letter groups and the word choices are on a card between the hands, joined by elastic straps. With resting hands, the wheels float higher, so the head stays up.
+- Open a palm outward and a panel appears about 1.1 m ahead, with digits, symbols, Spell and settings. It goes away when the hand closes. Add `?free&panel` to the address to type on the earlier floating panel, with both letter maps on it.
 - Accept always commits the word on show. On the right hand, a pinch only changes the shown word, so a tap misread as a pinch commits nothing. On the left, a misread tap adds a period, and one right tap undoes it.
 - Choices follow real word frequency. Use **Spell** for names and other unknown words.
 - **Practice** shows a sentence above the text and times it. The page compares Strict runs with the [system keyboard](#compare-with-the-system-keyboard). Results stay on the device.
@@ -54,6 +59,7 @@ To tune thresholds on real hands, open **Record a test session** (`?trace=1`), e
 
 | Reference | Contents |
 | --- | --- |
+| [Design progression](docs/design-progression.md) | Every step from the first panel to the thumb wheels, with pictures |
 | [Interaction design](docs/interaction.md) | Gestures, text rules and panel layout |
 | [Gesture map](contracts/gestures.json) · [Examples](contracts/examples.json) | Direct inputs, button IDs and letter groups |
 | [WebXR implementation](docs/webxr.md) | Device assumptions and event order |
@@ -63,13 +69,13 @@ To tune thresholds on real hands, open **Record a test session** (`?trace=1`), e
 
 ### Compare with the system keyboard
 
-After a passed gesture check, the test build leads through a [speed test](docs/test-plan.md#speed-test) against the headset's own keyboard, one step at a time. To compare freely instead, add `?free` for TwinT9 or `?native=1` for the system keyboard, and choose the same sentence in **Strict**.
+After a passed gesture check, the test build first shows both layouts in a short [try-out](docs/test-plan.md#try-out-of-the-two-layouts). It then leads through a [speed test](docs/test-plan.md#speed-test) against the headset's own keyboard, one step at a time. To compare freely instead, add `?free` for TwinT9 or `?native=1` for the system keyboard, and choose the same sentence in **Strict**.
 
 ## Before this build is published
 
 The published build remains the fallback. Do not promote this one before it presents the panel on a physical Quest. Hand meshes load only after the first full stereo frame.
 
-Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path simulation: provide Playwright and a Chromium binary, then run `CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`. `npm run test:check` and `npm run test:speed` run the guided tests with simulated hands.
+Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path simulation: provide Playwright and a Chromium binary, then run `CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`. `npm run test:check`, `npm run test:tryout` and `npm run test:speed` run the guided tests with simulated hands.
 
 ## License
 

@@ -54,6 +54,12 @@ export function measure({times}:SpeedSession){
   const wpm=(ms:number)=>letters/5/(ms/60000)
   return letters?{twint9:wpm(ours),system:wpm(system),ratio:system/ours}:null
 }
+/** TwinT9's own speed over what was finished, even in a session that was left half done. */
+export function pace(sessions:SpeedSession[]):number|null{
+  let letters=0, ms=0
+  for(const {times} of sessions)sentences.forEach((text,i)=>{const t=times.twint9[i];if(t){letters+=text.length;ms+=t}})
+  return ms?letters/5/(ms/60000):null
+}
 export function judge(sessions:SpeedSession[]):Verdict|undefined{
   const closed=sessions.filter(s=>!open(s)), pair=closed.slice(-2).map(s=>measure(s)?.ratio??0)
   // Two sessions hold one of each order. Use both, so neither order decides alone.
@@ -110,7 +116,9 @@ export function saveAnswer(question:Question,answer:Answer,store:Store|undefined
 }
 
 const SETTLE=1200, REST=2200, LEAVE=3200
-/** Runs the sentences of one half back to back. */
+/** A sentence that also sets the layout and says how to hold the hands. */
+export type Stage={layout:'hands'|'panel',note:string}
+/** Runs sentences back to back: one half of a speed session, or the try-out. */
 export class Drill {
   keyboard:Keyboard
   session:number
@@ -125,13 +133,20 @@ export class Drill {
   private last=NaN
   private reported=false
   private left0:number
-  constructor(sprint:Sprint,c:Composer,{keyboard,session,left}:{keyboard:Keyboard,session:number,left:number[]}){
-    this.sprint=sprint;this.c=c;this.keyboard=keyboard;this.session=session;this.left=[...left];this.left0=left.length
+  private stages?:Stage[]
+  /** `stages` lists the whole try-out. `left` holds the sentences still to do. */
+  constructor(sprint:Sprint,c:Composer,{keyboard,session,left,stages}:{keyboard:Keyboard,session:number,left:number[],stages?:Stage[]}){
+    this.sprint=sprint;this.c=c;this.keyboard=keyboard;this.session=session;this.left=[...left];this.left0=left.length;this.stages=stages
     sprint.control('strict',c)
     this.load()
   }
   get system(){return this.keyboard==='system'}
-  get number(){return sentences.length-this.left.length+1}
+  get total(){return this.stages?.length??sentences.length}
+  get number(){return Math.min(this.total,this.total-this.left.length+1)}
+  get label(){return (this.stages?'Try-out  ·  ':'Speed test  ·  Sentence ')+this.number+' of '+this.total}
+  private get stage(){return this.stages?.[this.number-1]}
+  get note(){return this.stage?.note}
+  get layout(){return this.stage?.layout}
   get started(){return this.left.length<this.left0}
   private load(){
     this.sprint.setLanguage(language)

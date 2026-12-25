@@ -27,9 +27,23 @@ The panel shows one gesture at a time, first as a moving picture. One dot fills 
 
 Three seconds without a gesture counts as one miss. A missed gesture that is repeated faster than that is not noticed, so the number of misses is a minimum. The rules are in [check.ts](../src/check.ts). Add `?check` to run it again after a pass.
 
+## Try-out of the two layouts
+
+After a passed gesture check, the page first compares the wheels at the hands with the floating panel. Five short sentences, about five minutes, nothing is timed. One green button starts it, and each sentence says how to hold the hands.
+
+| Sentence | Layout | Hands |
+| --- | --- | --- |
+| 1 | Wheels | Raised, as if around a phone |
+| 2 | Wheels | Moving apart and together |
+| 3 | Wheels | On the lap |
+| 4 | Floating panel | Free |
+| 5 | Wheels | As the wearer likes best |
+
+Two questions follow: which layout to keep, and where the hands felt best. The page then uses that layout. Speed results of the two layouts are stored apart, and an earlier round on the floating panel is shown for comparison.
+
 ## Speed test
 
-After a passed gesture check, the same page leads through the speed test. Again there is nothing to remember, choose or note. One green button does the next step.
+After the try-out, the same page leads through the speed test. Again there is nothing to remember, choose or note. One green button does the next step.
 
 1. TwinT9 in VR: seven English sentences. Each starts by itself when both hands rest. The last one has a name and runs over two lines.
 2. VR closes by itself. The page asks for the same seven sentences with the Quest keyboard. Use hands, not controllers, and do not dictate.

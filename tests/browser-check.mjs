@@ -51,9 +51,9 @@ try{
   assert.match(await page.locator('#enter').textContent(),/Repeat check/)
   await page.evaluate(()=>localStorage.setItem('twint9-check-v1',localStorage.getItem('twint9-check-v1').replace('"stop"','"pass"')))
   await page.reload()
-  // A pass leads on to the speed test.
+  // A pass leads on to the try-out of both layouts.
   assert.match(await page.locator('#enter').textContent(),/Start typing/)
-  assert.match(await page.locator('#speed-note').textContent(),/session 1 of at most 4\. First TwinT9, in VR/)
+  assert.match(await page.locator('#speed-note').textContent(),/^Try the new keyboard, in VR\./)
   assert.ok(!await page.locator('#check-note').isVisible())
   await page.goto(base+'/?free')
   assert.match(await page.locator('#enter').textContent(),/Enter VR/)

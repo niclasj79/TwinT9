@@ -4,6 +4,7 @@ import type { Side } from './composer.ts'
 import { HandGate, isQuestHand, measure, readButtons } from './hand.ts'
 import type { Evidence, Joints } from './hand.ts'
 import { Hud, W, H } from './hud.ts'
+import { HandKeyboard } from './hand-keyboard.ts'
 import { colors } from './session.ts'
 import { firstFrameGuard, nativeStartupFrame } from './xr-startup.ts'
 import { clearNativeStartup, makeBaseLayerPresenter } from './xr-layer.ts'
@@ -134,6 +135,12 @@ export class TrackedHand {
     }else this.rayReady=false
     return button
   }
+  /** Where the thumb meets the index finger, or null while this hand is lost or pointing. */
+  thumbPlace(out:T.Vector3):T.Vector3|null{
+    const a=this.joints['index-finger-phalanx-intermediate'], b=this.joints['index-finger-phalanx-distal']
+    if(!this.evidence || this.gate.mode==='pointing' || !a || !b)return null
+    return out.set(a.x+(b.x-a.x)*.4,a.y+(b.y-a.y)*.4,a.z+(b.z-a.z)*.4)
+  }
   /** This frame's measurements for the opt-in session log. */
   reading():HandReading{
     return {mode:this.gate.mode,evidence:this.evidence,buttons:this.rawButtons}
@@ -234,11 +241,23 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   panel.renderOrder=1
   scene.add(sky,panel)
   const viewRot=new T.Quaternion()
+  let pinned=false, needed=0
   // Pin again on the next frame, after a Recenter or a move of the headset's origin.
-  const resetAnchor=()=>{panel.visible=false}
+  const resetAnchor=()=>{pinned=false;keyboard.rig.reset()}
+  const keyboard=new HandKeyboard(scene,s), thumbs={left:new T.Vector3(),right:new T.Vector3()}
+  /** The keyboard at the hands holds only typing. Everything else needs the panel. */
+  const panelOnly=()=>s.layout==='panel'||!!s.check||s.guide||!s.focus||!!s.drill?.done||!!s.sprint?.native
+  function showPanel(now:number){
+    if(panelOnly()||s.pointer||!keyboard.ready)needed=now
+    // A palm can waver while it closes. Don't let the panel flicker.
+    const show=now-needed<(panelOnly()?1:250)
+    if(!show){panel.visible=false;return}
+    if(!pinned || (!panel.visible && s.layout==='hands'))pinPanel(panel,eye,viewRot,bindings.hudDistanceMetres)
+    pinned=panel.visible=true
+  }
   const hands={left:new TrackedHand(scene,'left'),right:new TrackedHand(scene,'right')}
   const eye=new T.Vector3()
-  let painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false, painting=false
+  let frameTime=0, painted=-1, ended=false, failed=false, firstPaint=false, reported=false, nativePaint=false, painting=false
   let requestID:number|undefined
   let ref:XRReferenceSpace
   let presenter:ReturnType<typeof makeBaseLayerPresenter>|undefined
@@ -266,7 +285,8 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     })
   }
   function redraw(){
-    if(painted===s.changes)return
+    showPanel(frameTime)
+    if(!panel.visible || painted===s.changes)return
     hud.draw()
     painting=true
     texture.needsUpdate=true
@@ -393,10 +413,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     eye.set(p.x,p.y,p.z)
     sky.position.copy(eye)
     viewRot.set(q.x,q.y,q.z,q.w)
-    if(!panel.visible){
-      pinPanel(panel,eye,viewRot,bindings.hudDistanceMetres)
-      panel.visible=true
-    }
+    frameTime=now
     s.tick(performance.now())
     // Draw both eyes even while the permission overlay temporarily blurs input.
     if(firstPaint && session.visibilityState==='visible'){
@@ -406,6 +423,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     if(ended||failed)return
     waitingAt('drawing the immersive frame')
     redraw()
+    keyboard.update(eye,{left:hands.left.thumbPlace(thumbs.left),right:hands.right.thumbPlace(thumbs.right)},now,!panelOnly(),!panel.visible)
     if(presenter?.draw(scene,viewer.views)){
       if(!firstPaint){
         firstPaint=true;startup.painted()
