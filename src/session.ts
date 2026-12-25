@@ -111,7 +111,8 @@ export class Session {
       const blend=Math.max(0,Math.min(1,1-(end-time)/90))
       this.strength[h]+=(goal-this.strength[h])*blend
       if(time>=end)this.transition[h]=0
-      this.dirty()
+      // At the hands, the wheels fade by themselves. Don't redraw the text for that.
+      if(!this.xr || this.layout==='panel')this.dirty()
     }
     for(const h of sides) if(this.flash[h] && time>=this.until[h]) {
       this.flash[h]=''

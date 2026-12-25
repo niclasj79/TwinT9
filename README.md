@@ -36,6 +36,7 @@ Rest your hands and curl your fingers until each map reads **Typing**. Lift your
 - In VR, the letters sit in a wheel around each thumb. The text, its letter groups and the word choices are on a card between the hands, joined by elastic straps. With resting hands, the wheels float higher, so the head stays up.
 - Open a palm outward and a panel appears about 1.1 m ahead, with digits, symbols, Spell and settings. It goes away when the hand closes. Add `?free&panel` to the address to type on the earlier floating panel, with both letter maps on it.
 - The middle of each wheel shows what a tap does now: ✓ accepts the word, ␣ adds a space, ⌫ deletes.
+- The blue core around it is full while swipes count. A held pinch breaks the wheel into the ring, and letting go locks it together again.
 - A pinch opens a ring around the thumb. It starts on nothing. The first option comes after 12° of turn and each further one after 10°, in either direction. Letting go enters what the text shows.
 - Swipes and taps that the headset reports by accident around a pinch are [kept out of the text](docs/webxr.md#keep-the-pinch-and-the-thumb-apart).
 - Choices follow real word frequency. Use **Spell** for names and other unknown words.

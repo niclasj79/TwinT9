@@ -21,6 +21,19 @@ Accepted text is white. The current guess is softer and underlined in mint. A ch
 
 The earlier [floating panel](design-progression.md#3-one-gesture-set-one-pinned-panel-25-december) holds everything in one place, including both letter maps. It is still used on the page without a headset.
 
+## The wheel
+
+The wheel looks like a machine and the ring looks like magic, so the hand's two jobs can't be confused. Every moving part shows something:
+
+| Part | What it shows |
+| --- | --- |
+| The core, twelve blue cells around the middle | Full: swipes and taps count now. A gap: they do not |
+| The four plates | A swiped plate jumps outward and lights up in the hand's color |
+| The bracket on the rail | The direction of the last swipe |
+| A wave from the middle | A swipe or a tap was entered |
+
+A held pinch breaks the wheel apart. Its plates twist away, its splinters fly out to the ring, and blue turns to green. After letting go, the plates are back within 0.2 seconds. The last cell closes when swipes count, 0.25 seconds after the pinch.
+
 ## The turning ring
 
 A held pinch replaces the letters with a ring of light around the thumb, and two bands around the forearm.
@@ -64,7 +77,7 @@ The groups run clockwise from the left, A–L on the left hand and M–Z on the 
 | --- | --- | --- |
 | Typing | Letters at full contrast, no ray | Swipes, side tap and a held pinch |
 | Choosing | The ring instead of the letters | The turn of the wrist, then letting go. Swipes and taps are ignored. |
-| Changing pose, or just after letting go | The letters are dim until they count again | A pinch. A swipe within 120 ms of typing, but not in the 250 ms after a pinch. |
+| Changing pose, or just after letting go | The core of the wheel has a gap until swipes count again | A pinch. A swipe within 120 ms of typing, but not in the 250 ms after a pinch. |
 | Pointing | No wheel. The panel, a ray and a highlighted target | One fresh pinch on the highlighted target |
 | Untracked | The wheel stays in place, dimmed | None until tracked and settled |
 

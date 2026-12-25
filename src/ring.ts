@@ -3,13 +3,14 @@ import { sides } from './composer.ts'
 import type { Side } from './composer.ts'
 import { START, STEP } from './dial.ts'
 import { drawIcon, paper, typeface } from './hud.ts'
+import { around, BRIGHT, canvasMap, circle, clamp, EMERALD, lamp, picture, TECH } from './light.ts'
+import type { Light } from './light.ts'
 import type { Placement } from './rig.ts'
 import { colors } from './session.ts'
 import type { Session } from './session.ts'
 
 // A held pinch opens a ring of light around the thumb. It turns with the wrist and drags
 // echoes of itself behind, and letting go of nothing winds it back. Lengths are millimetres.
-const EMERALD='#4dffa4', BRIGHT='#d9ffe9'
 /** The ring shows a turn three times larger than it is, so small turns are easy to see. */
 const GAIN=3, CHIPS=55
 const radians=Math.PI/180
@@ -17,18 +18,6 @@ const centre=(slot:number)=>(START+(slot+.5)*STEP)*GAIN
 /** Where the options lie, in degrees from the top toward the side the wrist turns to. */
 export const chipAngles=(count:number)=>Array.from({length:count},(_,i)=>centre(i))
 
-function picture(size:number,px:number,paint:(g:CanvasRenderingContext2D)=>void){
-  const k=document.createElement('canvas'), g=k.getContext('2d')!
-  k.width=k.height=px
-  g.setTransform(px/size,0,0,px/size,px/2,px/2);g.lineCap='round';g.lineJoin='round'
-  g.strokeStyle=g.fillStyle=EMERALD;g.shadowColor=EMERALD;g.shadowBlur=px/90
-  paint(g)
-  const map=new T.CanvasTexture(k)
-  map.colorSpace=T.SRGBColorSpace;map.minFilter=T.LinearMipmapLinearFilter
-  return map
-}
-const circle=(g:CanvasRenderingContext2D,r:number,w:number,x=0,y=0)=>{g.lineWidth=w;g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.stroke()}
-const around=(g:CanvasRenderingContext2D,n:number,each:(i:number)=>void)=>{for(let i=0;i<n;i++){g.save();g.rotate(i/n*2*Math.PI);each(i);g.restore()}}
 /** Moons, dots, waves and diamonds. None may look like a letter on a keyboard. */
 function sign(g:CanvasRenderingContext2D,i:number){
   g.lineWidth=.8;g.beginPath()
@@ -121,7 +110,6 @@ class Fan {
   }
 }
 
-type Light=T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
 /** How far each echo trails behind the wrist, in seconds. */
 const ECHOES=[.07,.15,.27,.42]
 class Ring {
@@ -140,14 +128,14 @@ class Ring {
   constructor(side:Side,add:(map:T.Texture,size:number,order:number,solid?:boolean)=>Light,maps:Record<string,T.Texture>){
     this.side=side
     this.fan=new Fan(side)
-    const sheet=new T.CanvasTexture(this.fan.canvas)
-    sheet.colorSpace=T.SRGBColorSpace;sheet.minFilter=T.LinearMipmapLinearFilter
+    const sheet=canvasMap(this.fan.canvas)
     this.lights={veil:add(maps.veil,178,7,true),glow:add(maps.glow,230,7),band:add(maps.band,176,8),star:add(maps.star,140,8),heart:add(maps.heart,90,8),
       beam:add(maps.beam,176,9),fan:add(sheet,1,10,true),cuff:add(maps.band,176,7),cuff2:add(maps.band,176,7),spark:add(maps.glow,60,11)}
     const fan=this.lights.fan
     fan.geometry.dispose();fan.geometry=new T.PlaneGeometry(FW/1000,FH/1000)
     this.echoes=ECHOES.map(()=>add(maps.echo,176,8))
   }
+  get all():Light[]{return [...Object.values(this.lights),...this.echoes]}
   private place(light:Light,{at,x,y,z}:Placement,scale:number,turn:number,out:number,opacity:number,tilt=0){
     light.visible=opacity>.004
     if(!light.visible)return
@@ -181,11 +169,14 @@ class Ring {
     }
     if(this.shut>=1){
       this.open=0
-      for(const light of [...Object.values(lights),...this.echoes])light.visible=false
+      for(const light of this.all)light.visible=false
       return
     }
     const gone=this.shut*this.shut*(3-2*this.shut), on=this.open*(1-gone)
     const size=scale*(.45+.55*this.open)*(this.chosen?1+.55*gone:1-.5*gone), a=sense*this.angle, sway=.09*Math.sin(this.spin*radians*3)
+    // It is born in the blue of the letters and dies in it.
+    const magic=clamp((this.open-.4)/.45)*(1-gone)
+    for(const light of [lights.band,lights.star,lights.heart,lights.cuff,lights.cuff2])light.material.color.lerpColors(cold,warm,magic)
     this.place(lights.veil,at,size,0,-14,on*.8)
     this.place(lights.glow,at,size,0,-12,on*(this.chosen?.6:.2))
     this.place(lights.band,at,size,a+sense*this.spin*.4,-9,on*.9,sway)
@@ -210,20 +201,21 @@ class Ring {
   }
 }
 const matrix=new T.Matrix4(), roll=new T.Quaternion(), euler=new T.Euler()
+const warm=new T.Color(1,1,1), tech=new T.Color(TECH), green=new T.Color(EMERALD), cold=new T.Color(tech.r/green.r,tech.g/green.g,tech.b/green.b)
 const back=new T.Vector3(), side=new T.Vector3(), over=new T.Vector3(), centreOf=new T.Vector3()
 
 export class Rings {
   private rings:Record<Side,Ring>
   constructor(scene:T.Scene){
     const add=(map:T.Texture,size:number,order:number,solid=false)=>{
-      const mesh=new T.Mesh(new T.PlaneGeometry(size/1000,size/1000),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,depthTest:false,
-        side:T.DoubleSide,blending:solid?T.NormalBlending:T.AdditiveBlending}))
-      mesh.renderOrder=order;mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh)
-      return mesh
+      const light=lamp(map,new T.PlaneGeometry(size/1000,size/1000),order,solid)
+      scene.add(light)
+      return light
     }
     const maps={veil:spot('#03120ad8','#03120a00'),glow:spot(EMERALD+'90',EMERALD+'00',.05),band:band(),star:star(),heart:heart(),beam:beam(),echo:echo()}
     this.rings={left:new Ring('left',add,maps),right:new Ring('right',add,maps)}
   }
+  get all(){return sides.flatMap(h=>this.rings[h].all)}
   /** How far the ring of this hand is open, 0 to 1. */
   open(side:Side){return this.rings[side].open}
   update(s:Session,wheels:Record<Side,Placement>,scale:number,dt:number,card:T.Vector3,forearm:(side:Side,at:T.Vector3,along:T.Vector3)=>boolean){

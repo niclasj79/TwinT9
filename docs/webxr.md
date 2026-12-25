@@ -9,7 +9,7 @@
 - [main.ts](../src/main.ts) starts WebXR from a trusted button click and supplies the desktop controls.
 - [xr.ts](../src/xr.ts) reads the frames and rays. [hand.ts](../src/hand.ts) checks each device and gates button edges against its pose.
 - [trace.ts](../src/trace.ts) keeps the opt-in session log in memory. [trial.js](../tests/trial.js) is the development simulation.
-- [session.ts](../src/session.ts) orders simultaneous events. [composer.ts](../src/composer.ts) maintains the draft and ranks local matches. [hud.ts](../src/hud.ts) draws the panel and defines the hit areas. [hand-keyboard.ts](../src/hand-keyboard.ts) draws the wheels and the card at the hands, and [ring.ts](../src/ring.ts) the ring of a held pinch. [dial.ts](../src/dial.ts) measures the turn of the wrist.
+- [session.ts](../src/session.ts) orders simultaneous events. [composer.ts](../src/composer.ts) maintains the draft and ranks local matches. [hud.ts](../src/hud.ts) draws the panel and defines the hit areas. [hand-keyboard.ts](../src/hand-keyboard.ts) places the wheels and the card at the hands. [wheel.ts](../src/wheel.ts) draws the letters and [ring.ts](../src/ring.ts) the ring of a held pinch. [dial.ts](../src/dial.ts) measures the turn of the wrist.
 
 ## Headset design and trial
 
@@ -52,7 +52,7 @@ The thumb brushes the index finger on its way to the fingertip and back. The hea
 4. **While it is held, only the turn counts.** The turn is measured about the forearm, from the wrist and two knuckles, relative to the hand's pose when the pinch began. Going back a step needs 2.5° extra, so trembling at an edge changes nothing.
 5. **It must stay open for 60 ms to count as let go.** Tracking can flicker while the wrist turns. A hand may vanish for 200 ms. After that, the pinch ends and enters nothing.
 6. **Letting go uses the option from 70 ms before.** Opening the fingers can jerk the wrist.
-7. **For 250 ms after letting go, swipes and taps are ignored.** The letters stay dim for as long. After pointing, the pause is 150 ms.
+7. **For 250 ms after letting go, swipes and taps are ignored.** The core of the wheel keeps a gap for as long. After pointing, the pause is 150 ms.
 
 These times are estimates. The check and the session log report how close real accidents come to them.
 

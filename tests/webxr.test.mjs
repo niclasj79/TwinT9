@@ -11,6 +11,7 @@ import {Hud, W, H} from '../src/hud.ts'
 import {panelWidth, pinPanel, readHands, TrackedHand} from '../src/xr.ts'
 import {bindings} from '../src/composer.ts'
 import {Drill} from '../src/speed.ts'
+import {parts,Wheel} from '../src/wheel.ts'
 
 globalThis.DOMPointReadOnly??=class {constructor(x,y,z,w){Object.assign(this,{x,y,z,w})}}
 globalThis.Path2D??=Path2D
@@ -37,7 +38,7 @@ function setup(hz=90,sprint=false){
     tracked[side]=new TrackedHand(scene,side)
     hands[side]=new XRHandInput(oculusHandConfig,side,space)
   }
-  let frameId=0,painted=-1
+  let frameId=0,painted=-1,watch=()=>{}
   function redraw(){
     if(painted!==state.changes){
       hud.draw()
@@ -57,6 +58,7 @@ function setup(hz=90,sprint=false){
       if(frameId%2===0)inputs.reverse()
       readHands(f,inputs,space,eye,now,tracked,hud,panel,redraw)
       redraw()
+      watch(now)
     }
   }
   function point(side,id,z=-.38){
@@ -121,7 +123,7 @@ function setup(hz=90,sprint=false){
     }
   }
   type('left');type('right')
-  return {panel,eye,swipe,state,frame,hud,hands,tracked,point,pinch,choose,type,gesture,advance:d=>{sprintNow+=d;state.tick(sprintNow);frame()}}
+  return {eachFrame:f=>{watch=f},panel,eye,swipe,state,frame,hud,hands,tracked,point,pinch,choose,type,gesture,advance:d=>{sprintNow+=d;state.tick(sprintNow);frame()}}
 }
 
 for(const hz of [72,90]){
@@ -167,6 +169,57 @@ test('IWER • twenty switches between swipes, taps and choices, with a stray ar
     gesture('left','swipe-right')
     assert.equal(s.c.tokens.length,1,'a swipe after the pinch counts again')
   }
+})
+
+/** Run the real wheels beside the real input, and look at them after every frame. */
+function wheels(hz,each){
+  globalThis.document??={createElement:()=>createCanvas(1,1)}
+  const world=setup(hz), scene=new T.Scene(), maps=parts(), at={at:new T.Vector3(),x:new T.Vector3(1,0,0),y:new T.Vector3(0,1,0),z:new T.Vector3(0,0,1)}
+  const both={left:new Wheel('left',scene,maps),right:new Wheel('right',scene,maps)}
+  world.eachFrame(now=>{for(const side of ['left','right']){
+    both[side].update(world.state,true,1/hz,at,1,null,new T.Vector3())
+    const w=both[side], full=w.group.visible&&w.lamps.coil.geometry.drawRange.count===6*48&&w.lamps.coil.visible
+    each(side,{full,whole:w.group.visible&&!w.apart,mode:world.state.mode[side],now})
+  }})
+  return {...world,both}
+}
+for(const hz of [72,90])test('IWER '+hz+' Hz • the core of a wheel is full only while swipes count',()=>{
+  const wrong=[], late=[], since={}, was={}, seen={full:0,not:0}
+  const {hands,frame,swipe,choose,gesture,point,type}=wheels(hz,(side,{full,mode,now})=>{
+    seen[full?'full':'not']++
+    if(mode==='typing')since[side]??=now
+    else{
+      // One frame to react.
+      if(full&&was[side])wrong.push([side,mode,now])
+      delete since[side]
+    }
+    was[side]=mode!=='typing'
+    if(since[side]&&!full)late.push(now-since[side])
+  })
+  frame(90)
+  late.length=0
+  swipe('home');gesture('left','tap')
+  choose('right',17);gesture('right','swipe-left')
+  choose('left',0);gesture('left','swipe-right')
+  // A pinch too short to open the ring.
+  hands.left.updatePinchValue(1);frame(5);hands.left.updatePinchValue(0);frame(40)
+  point('right','mode:123');type('right');frame(20)
+  hands.left.connected=false;frame(30);hands.left.connected=true;frame(80)
+  assert.deepEqual(wrong,[])
+  assert.ok(Math.max(0,...late)<=60,'filled after '+Math.max(...late)+' ms')
+  assert.ok(seen.full>200&&seen.not>100,JSON.stringify(seen))
+})
+test('IWER • a wheel is whole again before the next swipe counts, and taken apart while the ring is open',()=>{
+  const log=[]
+  const {frame,choose}=wheels(90,(side,x)=>{if(side==='right')log.push({...x})})
+  frame(120);log.length=0
+  let during
+  choose('right',17,{during:()=>{during=log.at(-1)}})
+  assert.deepEqual([during.whole,during.full,during.mode],[false,false,'choosing'])
+  const ready=log.findIndex((x,i)=>i>log.indexOf(during)&&x.mode==='typing')
+  assert.ok(ready>0&&log[ready].whole,'the plates are home when swipes count')
+  const lit=log.findIndex((x,i)=>i>=ready&&x.full)
+  assert.ok(lit>0&&log[lit].now-log[ready].now<=60,'lit after '+(log[lit]?.now-log[ready].now))
 })
 
 test('IWER • taps and swipes are never taken for a choice',()=>{
