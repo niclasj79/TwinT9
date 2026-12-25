@@ -20,6 +20,8 @@ const ic:Record<string,string>={
   space:'M3 9v8h18V9',
   switch:'M4 8h16l-4-4M20 16H4l4 4',
   hand:'M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 1 1 3.2 0v7-4a1.6 1.6 0 1 1 3.2 0v7c0 5-3 8-7 8-3 0-5-1-6.5-3L2 12.5c-1.1-1.9 1.1-3.5 2.6-2.1L7 13z',
+  star:'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z',
+  spell:'M2.5 19L8 5l5.5 14M4.6 14h6.8M21.5 11.2v7.8M21.5 15a3.6 3.8 0 1 1-7.2 0 3.6 3.8 0 1 1 7.2 0',
   info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.2',
   tap:'M4 12a8 8 0 1 1 16 0 8 8 0 1 1-16 0',
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.3C12 12 12 13 12 14M12 17v.2',
@@ -41,6 +43,7 @@ export function task(prompt:Prompt,options:readonly string[]):{title:string,how:
   if(prompt.thumb)return {title:tasks[prompt.thumb],how:prompt.thumb==='tap'?'Thumb on the side of the index finger':'Along the side of the index finger, then lift',arrow:pointsTo[prompt.thumb]}
   return {title:'Choose  '+options[prompt.slot],how:'Pinch and hold, turn, let go',arrow:null}
 }
+export const tapIcon=({c,check}:Session):''|'check'|'space'|'spell'=>check||!c.tokens.length?'space':c.spelling?'':c.shown?'check':'spell'
 export const typeface='"DM Sans",Arial,sans-serif'
 
 export class Hud {
@@ -126,7 +129,11 @@ export class Hud {
     const s=this.s
     this.rect(60,196,880,176,21,'#031022b8','#b0d7ef45')
     const wordX=this.writing(88,226,752,this.small?44:40,54,3)
-    if(s.pointer && !s.drill)this.pill('close','',874,206,56,56,false,'Close keyboard','close')
+    if(s.pointer && !s.drill){
+      this.pill('close','',874,206,56,56,false,'Close keyboard','close')
+      // The easter egg. It hides in plain sight.
+      if(s.xr&&s.layout==='hands')this.pill('skin','',874,270,56,56,s.skin==='hero','Superhero look','star')
+    }
     this.groups(wordX,397,60,880,23)
   }
   /** The text with its unfinished word. Returns where that word starts. */
@@ -159,7 +166,9 @@ export class Hud {
     const step=Math.min(84*size/23,width/n), from=Math.max(left,Math.min(x-8,left+width-step*n))
     c.tokens.forEach((token,i)=>{
       const side=sides.find(h=>bindings.typing.some(t=>t[h]===token))
-      this.txt(c.groups[i],from+step*(i+.5),y,size,side?colors[side]:paper,700,step-6)
+      const here=c.spelling&&i===c.spellIndex, x=from+step*(i+.5)
+      if(here&&side)this.rect(x-step/2+2,y-size*.85,step-4,size*1.7,size*.5,colors[side]+'2e',colors[side],1.6)
+      this.txt(c.groups[i],x,y,size,side?colors[side]:paper,700,step-6)
     })
   }
   private choices(){
@@ -182,7 +191,7 @@ export class Hud {
       return
     }
     const matches=c.matches, w=730/3, on=this.current()
-    if(!matches.length)this.txt('Unknown word. Point at Spell to pick letters.',66,y+h/2,24,soft,520,730,'left')
+    if(!matches.length)this.txt('A new word. Select Spell to pick its letters.',66,y+h/2,24,soft,520,730,'left')
     matches.forEach((word,i)=>this.pill('word:'+word,word,60+w*i,y,w-8,h,i===on,'Accept '+word))
     if(c.spellIndex!==-1)this.pill('spell','Spell',800,y,140,h,!matches.length)
   }
@@ -211,19 +220,21 @@ export class Hud {
       const ink=pressed?'#081526':color
       if(b===0)this.icon('pinch',mx,my-17,28,ink)
       else if(b!==9)this.icon('arrow',mx,my-17,26,ink,rotate[b])
-      else if(isLeft)this.icon(s.c.tokens.length?'check':'space',mx,my-17,28,ink)
+      else if(isLeft)this.icon(this.tapIcon()||'tap',mx,my-17,28,ink)
       else this.icon('del',mx,my-17,28,ink)
       this.txt(label,mx,my+18,b===0?22:this.small?32:27,pressed?'#081526':paper,660,124)
       g.restore()
       if(!s.xr)this.hit(id,title+' '+names[b]+' '+label,mx-68,my-42,136,84,false)
     }
-    const alphabet=bindings.alphabets[s.c.language] as Record<string,string>
+    const alphabet=bindings.alphabets[s.c.language] as Record<string,string>, {picker}=s.c, picks=picker?.side===hand?picker.letters:undefined
     for(const item of bindings.typing){
       const b=item.button
-      key(b,x+(b===5?-146:b===6?146:0),mid+(b===7?-92:b===8?92:0),b===9?(isLeft?(s.c.tokens.length?'Accept':'Space'):'Delete'):alphabet[item[hand]])
+      key(b,x+(b===5?-146:b===6?146:0),mid+(b===7?-92:b===8?92:0),picks&&(isLeft||b!==9)?picks[b]??'':b===9?(isLeft?{check:'Accept',spell:'Spell',space:'Space','':''}[this.tapIcon()]:'Delete'):alphabet[item[hand]])
     }
     key(0,x+(isLeft?-146:146),mid+92,isLeft?marks.join('  '):s.xr?'Words':'Next word')
   }
+  /** What a left tap does now. Empty while spelling, when a tap has no use of its own. */
+  tapIcon(){return tapIcon(this.s)}
   /** The word choice that is on show, or -1. */
   current(){const {c,dial}=this.s;return dial.right?.sure?dial.right.slot:c.pick??(c.exact?0:-1)}
   // Keep ray targets high. Aiming far down turns the palm away and ends pointing.
@@ -295,8 +306,8 @@ export class Hud {
     const lines:[string,string,string][]=[
       ['Swipe for a letter group','Rest your hands and curl your fingers loosely. Slide a thumb along','the side of the index finger. Left hand A–L, right hand M–Z.'],
       ['Tap the side of the index finger','Left tap accepts the word you see and adds a space.','Right tap deletes. Right after Accept, it reopens the word.'],
-      ['Pinch and hold, turn your wrist, let go','Left hand: . , ? !  Right hand: words that fit.','A pinch without a turn does nothing.'],
-      ['Open a palm outward to point','Aim and pinch for digits, Spell and settings.','Curl your fingers to type again.']
+      ['Pinch and hold, turn your wrist, let go','Left hand: . , ? !  Right hand: words that fit, and Spell','for new words. A pinch without a turn does nothing.'],
+      ['Open a palm outward to point','Aim and pinch for digits, symbols and settings.','Curl your fingers to type again.']
     ]
     lines.forEach(([a,b,c],i)=>{
       this.txt(a,500,166+i*114,31,i%2?lilac:mint,650)

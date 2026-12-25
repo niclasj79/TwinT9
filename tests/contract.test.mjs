@@ -30,6 +30,16 @@ test('Quest inputs keep the four swipes, side tap, click and menu separate', () 
   }
 })
 
+test('while spelling, letters lie clockwise from the left like the groups, and only the left hand has a fifth', () => {
+  const { spelling } = load('gestures')
+  assert.deepEqual(spelling.buttons.slice(0, 4), ['←', '↑', '→', '↓'].map(arrow => typing.find(t => t.arrow === arrow).button))
+  assert.equal(spelling.buttons[4], 9)
+  // The right tap stays free to take a letter back.
+  for (const alphabet of Object.values(alphabets)) for (const t of typing.filter(t => t.button !== 9)) {
+    assert.ok(alphabet[t.left].length <= 5 && alphabet[t.right].length <= 4)
+  }
+})
+
 test('letters run clockwise from the left, A–L on the left hand and M–Z on the right', () => {
   const clockwise = ['←', '↑', '→', '↓'].map(arrow => typing.find(t => t.arrow === arrow))
   const order = lang => ['left', 'right'].map(hand => clockwise.map(t => alphabets[lang][t[hand]]).join(' '))

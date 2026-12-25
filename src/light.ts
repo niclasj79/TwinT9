@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// Shared by the two looks at the hands: the tech of the letters and the magic of a held pinch.
+// Shared by all looks at the hands.
 // Lengths in drawings are millimetres around the thumb. Meshes use metres.
 export const EMERALD='#4dffa4', BRIGHT='#d9ffe9'
 export const TECH='#62dcff', ICE='#e4faff', GOLD='#ffc163'
@@ -15,6 +15,11 @@ export function picture(size:number,px:number,paint:(g:CanvasRenderingContext2D)
   paint(g)
   return canvasMap(k)
 }
+export const spot=(inner:string,outer:string,at=1)=>picture(100,256,g=>{
+  const fill=g.createRadialGradient(0,0,0,0,0,50)
+  fill.addColorStop(0,inner);fill.addColorStop(at*.7,inner);fill.addColorStop(1,outer)
+  g.shadowBlur=0;g.fillStyle=fill;g.fillRect(-50,-50,100,100)
+})
 export function canvasMap(k:HTMLCanvasElement){
   const map=new T.CanvasTexture(k)
   map.colorSpace=T.SRGBColorSpace;map.minFilter=T.LinearMipmapLinearFilter

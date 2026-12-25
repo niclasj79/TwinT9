@@ -171,7 +171,7 @@ test('when the other hand changes the word, the turn starts again from nothing',
   assert.equal(s.turn('right',17,1),true)
   s.route([{side:'left',button:7}])
   assert.equal(s.turn('right',17,1),false)
-  assert.deepEqual([s.dial.right.slot,s.dial.right.options],[-1,['good','home','gone']])
+  assert.deepEqual([s.dial.right.slot,s.dial.right.options],[-1,['good','home','gone','Spell…']])
   const {gate}=play([[150,1],[200,1,17]])
   assert.equal(gate.hold.slot,0)
   gate.rezero()

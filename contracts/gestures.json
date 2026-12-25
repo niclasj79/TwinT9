@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "hudDistanceMetres": 1.1,
   "quest": {
     "profile": "oculus-hand",
@@ -66,6 +66,10 @@
       "right": "backspace"
     }
   ],
+  "spelling": {
+    "input": "one swipe per letter, with the hand that swiped the group",
+    "buttons": [5, 7, 6, 8, 9]
+  },
   "pointing": {
     "gesture": "index-pinch",
     "button": 0,

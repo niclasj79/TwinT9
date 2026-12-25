@@ -204,11 +204,11 @@ test('Swedish letters sit in the ABC and MNO groups',()=>{
 
 test('Spell enters a name, and grapheme deletion stays whole',()=>{
   const {c}=english('Hi ')
-  enter(c,'maja')
+  enter(c,'kvixa')
   assert.equal(c.commit(true),false)
-  for(const l of 'MAJA')c.resolve(l)
+  for(const l of 'KVIXA')c.resolve(l)
   assert.equal(c.commit(true),true)
-  assert.equal(c.text,'Hi maja ')
+  assert.equal(c.text,'Hi Kvixa ')
   c.clear()
   c.text='a\u030a'
   c.erase()

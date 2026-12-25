@@ -1,6 +1,7 @@
 import englishBooks from './english-books.json' with { type: 'json' }
 import flex from './swedish-flex.json' with { type: 'json' }
 import map from '../contracts/gestures.json' with { type: 'json' }
+import { names } from './names.ts'
 
 export type Language = 'sv' | 'en'
 export type Side = 'left' | 'right'
@@ -18,20 +19,24 @@ const words = {
     flyga tåg gå går jagar åka börja träna gott nytt år fredag helg dag smörgås
     Niclas Anna Kalle Lisa Johan Erik Sara Elsa fin solen snö vind stjärna sjö natt
     älskar älg glädje lycka då göra var lite bara oss vår plats skola hejda båt tackar
-    far bar bär mor mör for`,
+    far bar bär mor mör for superhjälte`,
   en: `hello good home gone hood help held hell world there here hand how are you today
     my name is please yes no the there that then thank thanks can could have your great
     amazing testing test type typing quick brown fox jump jumps over lazy dog time now
     find me give send text see we love I like a to and in of it if what this morning
     evening try again come back more all be well will day happy night new year phone
     ready for one two three go get hi from welcome right left near nice screen want
-    friend Sweden lake star sky light play water way tea coffee some`
+    friend Sweden lake star sky light play water way tea coffee some superhero`
 }
 // The ranked lists come from books and news, which put ii before hi, ml before ok and
 // hel before hej. Lift only these everyday words, whose rivals are rarely wanted.
 const everyday={sv:['hej'],en:['hi','ok']}
+// People write names far more often than books do. Rank them like the 3000th word, which moves
+// almost no everyday word. Some names are also common words, so those stay as they are.
+const NAME_RANK=3000, alsoWords={sv:['axel','ben','dan','hans','matt','max','per','tom'],en:['per']}
+const people=(lang:Language)=>names.filter(name=>!alsoWords[lang].includes(name.toLowerCase()))
 type Entry={word:string,upper:string}
-const starter=(lang:Language)=>[...new Set(words[lang].split(/\s+/))]
+const starter=(lang:Language)=>[...new Set([...people(lang),...words[lang].split(/\s+/)])]
 const keyMaps=Object.fromEntries((['sv','en'] as const).map(lang=>[
   lang,new Map(Object.entries(map.alphabets[lang]).flatMap(([key,letters])=>[...letters].map(letter=>[letter,key] as const)))
 ])) as Record<Language,Map<string,string>>
@@ -42,7 +47,8 @@ function candidates(tokens:string[],lang:Language){
   if(!index){
     index=indexes[lang]=new Map()
     const originals=starter(lang), caseMap=new Map(originals.map(word=>[word.toLowerCase(),word]))
-    const ranked=new Set([...everyday[lang],...(lang==='en'?englishBooks:flex),...caseMap.keys()])
+    const list=lang==='en'?englishBooks:flex, called=people(lang).map(name=>name.toLowerCase())
+    const ranked=new Set([...everyday[lang],...list.slice(0,NAME_RANK),...called,...list.slice(NAME_RANK),...caseMap.keys()])
     for(const lower of ranked){
       const word=caseMap.get(lower)??lower, upper=word.toUpperCase()
       const entry={word,upper}, first=keyFor(upper[0],lang)
@@ -57,7 +63,11 @@ function candidates(tokens:string[],lang:Language){
 }
 
 type Token = string // A single T9 digit or an exact Unicode letter.
-export type State = Pick<Composer,'text'|'tokens'|'autoSpace'|'spelling'|'pick'|'revision'|'undo'|'cycle'>
+export type State = Pick<Composer,'text'|'tokens'|'swiped'|'autoSpace'|'spelling'|'pick'|'revision'|'undo'|'cycle'>
+/** The last choice of the right ring: pick the letters of this word one by one. */
+export const SPELL = 'Spell…'
+/** While spelling, letters lie clockwise from the left, the way the groups do. The tap is the fifth. */
+const clockwise = map.spelling.buttons
 export const marks = map.pinch.marks
 const group = (t: Token, lang: Language) =>
   (map.alphabets[lang] as Record<string,string>)[t] ?? t.toUpperCase()
@@ -71,6 +81,11 @@ export class Composer {
   tokens: Token[] = []
   autoSpace = false
   spelling = false
+  /** The groups this word was swiped with, so that a picked letter can be taken back. */
+  swiped: Token[] = []
+  /** Words spelled before, the latest first. They come before every other match. */
+  own: string[] = []
+  onLearn: (own:string[])=>void = ()=>{}
   /** The word chosen by clicking. Null shows the best match so far. */
   pick: number|null = null
   revision = 0
@@ -80,8 +95,8 @@ export class Composer {
   cycle?: {revision:number,index:number}
 
   save(): State {
-    const {text,autoSpace,spelling,pick,revision,undo,cycle}=this
-    return {text,tokens:[...this.tokens],autoSpace,spelling,pick,revision,undo,cycle}
+    const {text,swiped,autoSpace,spelling,pick,revision,undo,cycle}=this
+    return {text,tokens:[...this.tokens],swiped,autoSpace,spelling,pick,revision,undo,cycle}
   }
   restore(state: State) { Object.assign(this,state) }
   /** Undo a step that was never meant, as if it had not happened. */
@@ -92,6 +107,7 @@ export class Composer {
   clear() {
     this.text = ''
     this.tokens = []
+    this.swiped = []
     this.autoSpace = this.spelling = false
     this.pick = null
     this.revision++
@@ -107,6 +123,26 @@ export class Composer {
   get groups() { return this.tokens.map(t => group(t,this.language)) }
   get spellIndex() { return this.tokens.findIndex(ambiguous) }
   get spellingOptions() { return [...(this.groups[this.spellIndex] ?? '')] }
+  /** While spelling: the hand that swiped this group, and the letter at each of its buttons. */
+  get picker(): {side:Side,letters:Record<number,string>}|undefined {
+    const token = this.tokens[this.spellIndex], side = this.spelling ? sides.find(h => map.typing.some(t => t[h] === token)) : undefined
+    return side && {side,letters:Object.fromEntries(this.spellingOptions.map((letter,i) => [clockwise[i],letter]))}
+  }
+  /** Start to pick the letters of this word. */
+  spell(): boolean {
+    if (this.spellIndex === -1) return false
+    if (this.swiped.length !== this.tokens.length) this.swiped = [...this.tokens]
+    this.spelling = true
+    this.pick = null
+    this.revision++
+    return true
+  }
+  /** Remember a word that no list knows, exactly as it was written. */
+  learn(word: string) {
+    this.own = [word,...this.own.filter(w => w.toLowerCase() !== word.toLowerCase())].slice(0,500)
+    this.revision++
+    this.onLearn(this.own)
+  }
   get startSentence() { return !this.text.trim() || /[.!?]\s*$/.test(this.text) }
   private matchCache?:{signature:string,matches:string[]}
   get matches():string[]{
@@ -117,15 +153,18 @@ export class Composer {
     const signature=[this.language,this.revision,sentence,...this.tokens].join(':')
     if(this.matchCache?.signature===signature)return this.matchCache.matches
     const exact:string[]=[], longer:string[]=[]
-    for(const {word,upper} of candidates(this.tokens,this.language)){
+    for(const {word,upper} of [...this.own.map(word=>({word,upper:word.toUpperCase()})),...candidates(this.tokens,this.language)]){
       if(word.length<groups.length||!groups.every((g,i)=>g.includes(upper[i])))continue
-      const bucket=word.length===groups.length?exact:longer
-      if(bucket.length<3)bucket.push(sentence?capitalize(word):word)
+      const bucket=word.length===groups.length?exact:longer, form=sentence?capitalize(word):word
+      if(bucket.length<3&&!bucket.some(w=>w.toLowerCase()===word.toLowerCase()))bucket.push(form)
       if(exact.length===3&&longer.length===3)break
     }
-    const literal=this.tokens.join('')
-    if(this.spellIndex===-1&&!exact.length)exact.push(sentence?capitalize(literal):literal)
-    const matches=[...exact,...longer].slice(0,3)
+    let matches=[...exact,...longer].slice(0,3)
+    if(this.spellIndex===-1){
+      // Every letter is known. Only the capital is open, and an unknown word is most often a name.
+      const literal=this.tokens.join(''), capital=capitalize(literal), form=exact[0]??capital
+      matches=sentence?[form]:[...new Set([form,form===literal?capital:literal])]
+    }
     this.matchCache={signature,matches}
     return matches
   }
@@ -166,6 +205,7 @@ export class Composer {
   }
   resolve(letter:string) {
     if (!this.spelling || !this.spellingOptions.includes(letter)) return
+    if (this.swiped.length !== this.tokens.length) this.swiped = [...this.tokens]
     this.tokens[this.spellIndex] = letter.toLowerCase()
     this.spelling = this.spellIndex !== -1
     this.revision++
@@ -179,6 +219,15 @@ export class Composer {
       return
     }
     this.pick = null
+    if (this.swiped.length && this.swiped.length === this.tokens.length) {
+      // One step back while spelling: reopen the last letter, or stop if none was picked.
+      const at = this.tokens.length-1-[...this.tokens].reverse().findIndex(t => !ambiguous(t))
+      this.spelling = at < this.tokens.length
+      if (this.spelling) this.tokens[at] = this.swiped[at]
+      else this.swiped = []
+      this.revision++
+      return
+    }
     if (this.tokens.length) {
       this.tokens.pop()
       if (this.spellIndex === -1) this.spelling = false
@@ -193,16 +242,23 @@ export class Composer {
     if (chosen && !this.matches.includes(chosen)) return false
     const word = chosen || this.shown, before = this.before()
     if (this.tokens.length && !word) {
-      this.spelling = true
+      this.spell()
       return false
     }
+    // Spelled by hand and in no list, or listed without its capital.
+    if (this.tokens.length && this.spellIndex === -1 && !this.listed(word)) this.learn(word)
     this.text += word + (space ? ' ' : '')
     this.autoSpace = space && !!word
     this.tokens = []
+    this.swiped = []
     this.spelling = false
     this.pick = null
     this.undo = {revision:++this.revision,to:before}
     return true
+  }
+  private listed(word: string) {
+    const same = this.startSentence ? (w:string) => capitalize(w) === word : (w:string) => w === word
+    return this.own.some(same) || candidates(this.tokens,this.language).some(e => same(e.word))
   }
   private before(): State { return {...this.save(),undo:undefined,cycle:undefined} }
   mark(char: string): boolean {

@@ -21,6 +21,13 @@ const guided=simulated!==null?simulated==='speed':
   loadCheck()?.verdict==='pass' && !['native','check','free'].some(p=>params.has(p))
 const layout=params.has('panel')?'panel':'hands'
 state.layout=layout
+const keep=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{/* Storage is full or blocked. */}}
+const kept=(key:string)=>{try{return localStorage.getItem(key)}catch{return null}}
+if(kept('twint9-skin-v1')==='hero')state.skin='hero'
+state.onSkin=skin=>{keep('twint9-skin-v1',skin);showSkin()}
+// Words the wearer spelled. They stay in this browser.
+try{const own=JSON.parse(kept('twint9-words-v1')??'[]');if(Array.isArray(own))state.c.own=own.filter(w=>typeof w==='string')}catch{/* Start empty. */}
+state.c.onLearn=own=>{keep('twint9-words-v1',JSON.stringify(own));showWords()}
 const box=speedStore(layout)
 const step=guided?nextStep(loadSpeed(box)):undefined
 const typing=step?.kind==='type'?step:undefined
@@ -189,6 +196,20 @@ el('sound').onclick=()=>{
   state.onSignal('click')
 }
 el('help').onclick=()=>guide.showModal()
+function showSkin(){
+  const hero=state.skin==='hero', button=el('skin')
+  button.setAttribute('aria-pressed',String(hero))
+  button.title=hero?'Superhero mode is on. Enter VR to see it.':'What does this do?'
+}
+el('skin').onclick=()=>{state.setSkin(state.skin==='hero'?'calm':'hero');state.onSignal('click')}
+showSkin()
+function showWords(){
+  const {own}=state.c
+  el('own-words').hidden=!own.length
+  el('own-count').textContent=own.length===1?'1 word':own.length+' words'
+}
+el('forget').onclick=()=>{state.c.own=[];state.c.revision++;keep('twint9-words-v1','[]');showWords();state.dirty()}
+showWords()
 for(const dlg of [guide,issue,log])dlg.addEventListener('click',e=>{
   const rect=dlg.getBoundingClientRect()
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dlg.close()

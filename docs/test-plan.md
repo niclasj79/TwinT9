@@ -37,7 +37,7 @@ Letting go of nothing is not a fault. Nine seconds without the right answer is. 
 
 After a passed switching check, the same page leads through the speed test. Again there is nothing to remember, choose or note. One green button does the next step.
 
-1. TwinT9 in VR: seven English sentences. Each starts by itself when both hands rest. The last one has a name and runs over two lines.
+1. TwinT9 in VR: seven English sentences. Each starts by itself when both hands rest. The last one has a name and runs over two lines. A test proves that swipes, taps and pinches are enough for all of them.
 2. VR closes by itself. The page asks for the same seven sentences with the Quest keyboard. Use hands, not controllers, and do not dictate.
 3. Two questions, one at a time: which keyboard was more comfortable, and which let you keep your eyes on the text.
 
@@ -96,7 +96,7 @@ Repeat each asymmetric case with left and right exchanged where applicable.
 | H09 | Change pose mid-pinch, hide one hand, restore it, then open the headset menu. | No phantom space, deletion or mark. Recover without replay. |
 | H10 | Hold the right ring on a word and swipe with the left hand. | The swipe survives. The ring goes back to nothing with the new words. |
 | H13 | Pinch and turn outward as far as is comfortable, with each hand. | The options open on that side. The headset menu stays closed. |
-| H11 | Enter a name, tap left, then point at each letter in Spell. | No invented word. The spelled name is accepted once. |
+| H11 | Swipe a name that is not offered. Turn the right ring to Spell…, swipe each letter, tap left. Swipe the same name again. | No invented word. The name is accepted once, and offered first the second time. |
 | H12 | Turn away 90° and choose Recenter, or hold the headset's own button. | The panel returns ahead of you, level, with the text intact. |
 
 Check the visible labels in both languages. In Swedish verify that *far* and *får*, *bar* and *bär*, and *mor* and *mör* can each be reached with the right ring.

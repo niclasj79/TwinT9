@@ -4,11 +4,11 @@ Keep your eyes on the sentence and your hands at rest. Thumb swipes enter letter
 
 ## Where things are in VR
 
-**At each thumb**, a wheel with the four letter groups of that hand. Each group lies in the direction of its swipe. The middle shows what a tap does now: ✓ accepts the word, ␣ adds a space, ⌫ deletes. Under the wheel is what a held pinch offers.
+**At each thumb**, a wheel with the four letter groups of that hand. Each group lies in the direction of its swipe. The middle shows what a tap does now: ✓ accepts the word, ␣ adds a space, Aa picks the letters of a word nobody knows yet, ⌫ deletes. Under the wheel is what a held pinch offers.
 
-**Between the hands**, a card with two lines of text, the letter groups entered for the current word, and up to three choices. Text starts at a fixed left edge. Centered text would shift every accepted word on each swipe. A practice sentence appears just above the text.
+**Between the hands**, a card with two lines of text, the letter groups entered for the current word, up to three choices, and Spell. Text starts at a fixed left edge. Centered text would shift every accepted word on each swipe. A practice sentence appears just above the text.
 
-**In front, only when needed**, a panel for digits, symbols, Spell and settings. It appears while a palm is open, and for help and the result of the check. It is pinned about 1.1 m ahead. The other hand can go on typing at its wheel.
+**In front, only when needed**, a panel for digits, symbols and settings. It appears while a palm is open, and for help and the result of the check. It is pinned about 1.1 m ahead. The other hand can go on typing at its wheel.
 
 The wheels and the card follow the hands, not the head:
 
@@ -23,29 +23,44 @@ The earlier [floating panel](design-progression.md#3-one-gesture-set-one-pinned-
 
 ## The wheel
 
-The wheel looks like a machine and the ring looks like magic, so the hand's two jobs can't be confused. Every moving part shows something:
+The look is calm: dark glass, white letters and the color of each hand. Only a few parts move, and each shows something:
 
 | Part | What it shows |
 | --- | --- |
-| The core, twelve blue cells around the middle | Full: swipes and taps count now. A gap: they do not |
-| The four plates | A swiped plate jumps outward and lights up in the hand's color |
-| The bracket on the rail | The direction of the last swipe |
-| A wave from the middle | A swipe or a tap was entered |
+| The core, a circle around the middle | Closed: swipes and taps count now. A gap: they do not |
+| The four plates | A swiped plate moves outward and lights up in the hand's color |
+| The short line outside | The direction of the last swipe |
+| A faint wave from the middle | A swipe or a tap was entered |
 
-A held pinch breaks the wheel apart. Its plates twist away, its splinters fly out to the ring, and blue turns to green. After letting go, the plates are back within 0.2 seconds. The last cell closes when swipes count, 0.25 seconds after the pinch.
+A held pinch moves the plates apart and the ring takes their place. After letting go, the plates are back within 0.2 seconds. The core closes when swipes count, 0.25 seconds after the pinch.
+
+**The easter egg** is a superhero look. The wheel becomes a blue machine that breaks into a ring of green magic. Select the star on the page or on the panel, or write *superhero* (*superhjälte* in Swedish). The same way leads back. A test in progress is never interrupted.
+
+A look holds only drawings and numbers, in [calm.ts](../src/calm.ts) and [hero.ts](../src/hero.ts). The behavior in [wheel.ts](../src/wheel.ts) is shared, so a look can't change how typing works.
+
+## A word nobody knows
+
+Names, places and slang are often missing from word lists. Every word can still be written with the hands alone:
+
+1. Swipe the word as usual.
+2. Turn the right ring to **Spell…**, its last option. When no word fits, the left tap shows Aa and does the same.
+3. The wheel that has the first letter now shows single letters, clockwise from the left. One swipe picks the letter. The card says which hand is next, and the other wheel is dim. In Swedish, Å is the swipe ↓ and Ä is the tap.
+4. Choose the capital or the small letter, and accept.
+
+Right tap takes back one letter at a time. TwinT9 offers a taught word first the next time. Taught words stay in the browser, and one click on the page forgets them.
 
 ## The turning ring
 
-A held pinch replaces the letters with a ring of light around the thumb, and two bands around the forearm.
+A held pinch replaces the letters with a ring around the thumb.
 
 - **It starts on nothing.** A pinch alone, or one turned back to the start, enters nothing. The ring then winds back.
-- **Turn to choose.** The first option comes after 12°, each further one after 10°. The last mark needs 42°. Either direction works, and the options open on the side the wrist turns to.
-- **Let go to enter.** The text shows the result before that. The ring bursts and a spark flies into the text.
+- **Turn to choose.** The first option comes after 12°, each further one after 10°. The last mark and Spell after three words need 42°. Either direction works, and the options open on the side the wrist turns to.
+- **Let go to enter.** The text shows the result before that. The ring fades and a spark moves into the text.
 - **The ring shows a turn three times larger than it is.** A small turn is easy to see, and the options have room.
 - **Echoes trail behind the turn.** They show the direction and speed of the wrist, and fade when it rests.
 - **Each option has its own note.** A rising scale, with the lowest note for nothing.
 
-The ring's signs are moons, dots, waves and diamonds. Early ones looked like letters, which has no place on a keyboard. The numbers are in the [binding file](../contracts/gestures.json), and the drawing in [ring.ts](../src/ring.ts).
+The numbers are in the [binding file](../contracts/gestures.json), and the drawing in [ring.ts](../src/ring.ts).
 
 ## Gestures
 
@@ -56,17 +71,17 @@ The ring's signs are moons, dots, waves and diamonds. Early ones looked like let
 | → Right | GHI | TUV |
 | ↓ Backward | JKL | WXYZ |
 | ● Tap the side of the index | Accept + space | Delete |
-| Pinch and hold, turn, let go | . , ? ! | A word that fits |
+| Pinch and hold, turn, let go | . , ? ! | A word that fits, or Spell… |
 
 The groups run clockwise from the left, A–L on the left hand and M–Z on the right. The [binding file](../contracts/gestures.json) names the actions. The tap lands on the side of the middle segment of the bent index finger.
 
 ## Text rules
 
-- **Accept commits what you see.** If the draft shows no complete word, Accept does nothing and offers Spell.
-- **The right ring enters a word and a space.** It offers the same three choices as the card, in the same order. A longer word can be among them.
+- **Accept commits what you see.** If the draft shows no complete word, Accept enters nothing and starts to spell.
+- **The right ring enters a word and a space.** It offers the same choices as the card, in the same order. A longer word can be among them, and Spell comes last.
 - **Delete right after a word was entered takes the whole step back.** The word reopens with its groups and its choice. After any other edit, Delete removes one group, then one character.
 - **The left ring accepts the word and adds the mark.** Delete takes both back and reopens the word.
-- **Choices follow word frequency.** The lists come from books and news, so *hi*, *ok* and *hej* are lifted by hand.
+- **Choices follow word frequency.** The lists come from books and news, so *hi*, *ok* and *hej* are lifted by hand. Common first names rank like the 3000th word.
 - **A turn answers the text it was made for.** If the other hand changes the word, the right ring goes back to nothing with the new words.
 - **An accident leaves no trace.** A swipe or tap that turns out to be part of a pinch is undone before the choices appear.
 - **On the page without a headset**, a click on a pinch key steps through the marks or the words instead.

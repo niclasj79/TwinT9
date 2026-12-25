@@ -1,5 +1,5 @@
 import type { Sprint } from './sprint.ts'
-import { bindings, Composer, marks, sides } from './composer.ts'
+import { bindings, Composer, marks, sides, SPELL } from './composer.ts'
 import type {Side, State} from './composer.ts'
 import type {HandMode} from './hand.ts'
 import { Check } from './check.ts'
@@ -10,6 +10,9 @@ export const colors={left:'#72f7d8',right:'#c1acff'}
 export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
 /** Where the letters are in VR: in wheels at the hands, or on one panel pinned in the room. */
 export type Layout='hands'|'panel'
+/** The look at the hands. The superhero one is an easter egg. */
+export type Skin='calm'|'hero'
+export const egg=/(?:^|[^\p{L}])(?:superhero|superhjälte)\P{L}*$/iu
 export type Board = 'ABC'|keyof typeof trays
 /** `late` marks a swipe the hand gate accepted just after the pose left typing.
  * `rest` marks a click on a pinch key of the page. In VR, see `Dial`. */
@@ -42,6 +45,8 @@ export class Session {
   focus=true
   xr=false
   layout:Layout='panel'
+  skin:Skin='calm'
+  onSkin:(skin:Skin)=>void=()=>{}
   /** Show Sentence Sprint above the text field. */
   practice=false
   guide=false
@@ -57,6 +62,16 @@ export class Session {
   exit: ()=>void=()=>{}
   recenter: ()=>void=()=>{}
   dirty(){this.changes++}
+  setSkin(skin:Skin){
+    this.skin=skin
+    this.onSkin(skin)
+    this.notify(skin==='hero'?'Superhero mode! Write superhero again to switch back.':'Back to the calm look.')
+  }
+  /** Writing the magic word changes the look, but never during a test. */
+  private magic(before:State){
+    if(before.tokens.length && !this.c.tokens.length && !this.drill && this.sprint?.phase!=='running' && egg.test(this.c.text))
+      this.setSkin(this.skin==='calm'?'hero':'calm')
+  }
   startCheck(){
     const check=this.check=new Check()
     check.onSignal=event=>this.onSignal(event)
@@ -135,9 +150,14 @@ export class Session {
     if(!action)return false
     if(action==='backspace' && this.sprint?.phase==='running' && this.sprint.mode==='forgiving')return false
     this.message=''
-    const state=this.c.save()
+    const state=this.c.save(), {picker}=this.c, letter=picker?.side===side?picker.letters[button]:undefined
+    if(picker && action!=='backspace' && !letter){
+      if(picker.side!==side)this.notify('This letter is on your '+picker.side+' hand.')
+      return false
+    }
     const write=()=>{
-      if(action==='backspace') this.c.erase()
+      if(letter) this.c.resolve(letter)
+      else if(action==='backspace') this.c.erase()
       else if(action==='confirmSpace'){if(!this.c.commit(true))return false}
       else this.c.add(action)
       return true
@@ -148,6 +168,7 @@ export class Session {
     }
     this.written[side]={state,revision:this.c.revision}
     this.entered(side,side+button,this.finished()??(action==='backspace'?'erase':'key'))
+    if(action==='confirmSpace' && !letter)this.magic(state)
     return true
   }
   private finished():Signal|undefined{return this.sprint?.phase==='result'?'finish':undefined}
@@ -155,7 +176,9 @@ export class Session {
   options(side:Side):readonly string[]{
     if(this.check)return this.check.options(side)
     if(this.drill?.done || this.sprint?.native || !this.focus || this.guide)return []
-    return side==='left'?marks:this.c.spelling?[]:this.c.matches
+    if(side==='left')return marks
+    // The way out when no word fits is always the last option.
+    return this.c.spelling?[]:this.c.spellIndex===-1?this.c.matches:[...this.c.matches,SPELL]
   }
   /** Fingertips meet. Nothing is chosen yet. */
   grip(side:Side){
@@ -199,22 +222,24 @@ export class Session {
     this.dirty()
     if(this.check){if(dial)this.check.choose(side,slot);return}
     if(!dial || value===undefined){
-      if(dial && !dial.options.length && side==='right' && !this.c.spelling)this.notify(this.c.tokens.length?'Unknown word. Open a palm to spell it.':'No word to choose yet. Swipe first.')
+      if(dial && !dial.options.length && side==='right')this.notify(this.c.spelling?'Swipe to pick the letter.':'No word to choose yet. Swipe first.')
       return
     }
+    if(value===SPELL){this.c.spell();this.entered(side,side+'0','click');return}
     if(side==='left' && !this.c.display.trim()){this.notify('Type a word first.');this.onRefuse(side);return}
     // With both hands turned, the text shows the right hand's word and this mark. Enter both.
-    const word=side==='left'?this.dial.right?.options[this.dial.right.slot]:undefined, {pick}=this.c
+    const word=side==='left'?this.dial.right?.options[this.dial.right.slot]:undefined, {pick}=this.c, before=this.c.save()
     if(word!==undefined && this.c.matches.includes(word))this.c.pick=this.c.matches.indexOf(word)
     const write=()=>side==='left'?this.c.mark(value):this.c.commit(true,value)
     if(!(this.sprint?this.sprint.apply(this.c,write):write())){
       this.ended[side]=''
       this.c.pick=pick
-      if(this.c.spelling)this.notify('Unknown word. Open a palm to spell it.')
+      if(this.c.spelling)this.notify('Not a whole word yet. Pick its letters.')
       this.onRefuse(side)
       return
     }
     this.entered(side,side+'0',this.finished()??'click')
+    this.magic(before)
   }
   /** The pinch was not meant, or the hand was lost. Nothing is entered. */
   release(side:Side){
@@ -227,7 +252,7 @@ export class Session {
   get view():{text:string,start:number,by?:Side}{
     const c=this.c, plain={text:c.display,start:c.text.length}, {left,right}=this.dial
     if(this.check)return plain
-    const word=right?.options[right.slot], mark=left?.options[left.slot]
+    const pointed=right?.options[right.slot], word=pointed===SPELL?undefined:pointed, mark=left?.options[left.slot]
     if(word!==undefined)return {text:c.text+word+(mark??''),start:c.text.length,by:'right'}
     if(mark===undefined || !plain.text.trim() || (c.tokens.length&&!c.shown))return c.pick===null?plain:{...plain,by:'right'}
     const text=c.tokens.length?c.text+c.shown:c.autoSpace?c.text.slice(0,-1):c.text
@@ -241,8 +266,8 @@ export class Session {
     const write=()=>side==='left'?this.c.nextMark():this.c.nextWord()
     const done=this.sprint?this.sprint.apply(this.c,write):write()
     this.entered(side,side+'0',this.finished()??'click')
-    if(!done)this.notify(side==='right'?(this.c.tokens.length?'No other word. Point at Spell to pick letters.':'Type a word first.'):
-      this.c.tokens.length?'Unknown word. Point at Spell to pick letters.':'')
+    if(!done)this.notify(side==='right'?(this.c.tokens.length?'No other word. Select Spell to pick letters.':'Type a word first.'):
+      this.c.tokens.length?'Not a whole word yet. Pick its letters.':'')
     return done
   }
   // Pointer targets belong to the last presented frame. Attach the text revision
@@ -319,7 +344,8 @@ export class Session {
       c.spelling=false
       return true
     }
-    if(id==='spell'&&c.spellIndex!==-1){c.spelling=!c.spelling;this.board='ABC';return true}
+    if(id==='skin'){this.setSkin(this.skin==='calm'?'hero':'calm');return true}
+    if(id==='spell'&&c.spellIndex!==-1){if(c.spelling)c.spelling=false;else c.spell();this.board='ABC';return true}
     if(id.startsWith('spell:')) {c.resolve(id.slice(6));return true}
     if(id.startsWith('word:')) return c.commit(true,id.slice(5))
     if(id.startsWith('char:')){
@@ -345,7 +371,7 @@ export class Session {
       if(this.mode[side]!=='typing') return this.notify('Switch this hand back to Typing first.')
       const button=Number(id.slice(-1))
       this.route([{side,button,rest:!button,revision:this.c.revision}])
-    }else if(['reset','language','open','guide','practice','drill:skip'].includes(id)){
+    }else if(['reset','language','open','guide','practice','drill:skip','spell'].includes(id)){
       this.action(id)
       this.dirty()
     }else if(this.pointer){

@@ -12,6 +12,8 @@ import {panelWidth, pinPanel, readHands, TrackedHand} from '../src/xr.ts'
 import {bindings} from '../src/composer.ts'
 import {Drill} from '../src/speed.ts'
 import {parts,Wheel} from '../src/wheel.ts'
+import {calm} from '../src/calm.ts'
+import {hero} from '../src/hero.ts'
 
 globalThis.DOMPointReadOnly??=class {constructor(x,y,z,w){Object.assign(this,{x,y,z,w})}}
 globalThis.Path2D??=Path2D
@@ -172,20 +174,20 @@ test('IWER • twenty switches between swipes, taps and choices, with a stray ar
 })
 
 /** Run the real wheels beside the real input, and look at them after every frame. */
-function wheels(hz,each){
+function wheels(hz,look,each){
   globalThis.document??={createElement:()=>createCanvas(1,1)}
-  const world=setup(hz), scene=new T.Scene(), maps=parts(), at={at:new T.Vector3(),x:new T.Vector3(1,0,0),y:new T.Vector3(0,1,0),z:new T.Vector3(0,0,1)}
-  const both={left:new Wheel('left',scene,maps),right:new Wheel('right',scene,maps)}
+  const world=setup(hz), scene=new T.Scene(), maps=parts(look), at={at:new T.Vector3(),x:new T.Vector3(1,0,0),y:new T.Vector3(0,1,0),z:new T.Vector3(0,0,1)}
+  const both={left:new Wheel('left',scene,look,maps),right:new Wheel('right',scene,look,maps)}
   world.eachFrame(now=>{for(const side of ['left','right']){
     both[side].update(world.state,true,1/hz,at,1,null,new T.Vector3())
-    const w=both[side], full=w.group.visible&&w.lamps.coil.geometry.drawRange.count===6*48&&w.lamps.coil.visible
-    each(side,{full,whole:w.group.visible&&!w.apart,mode:world.state.mode[side],now})
+    const w=both[side]
+    each(side,{full:w.full,whole:w.group.visible&&!w.apart,mode:world.state.mode[side],now})
   }})
   return {...world,both}
 }
-for(const hz of [72,90])test('IWER '+hz+' Hz • the core of a wheel is full only while swipes count',()=>{
+for(const [hz,look,name] of [[72,calm,'calm'],[90,calm,'calm'],[72,hero,'superhero'],[90,hero,'superhero']])test('IWER '+hz+' Hz • the core of a '+name+' wheel is full only while swipes count',()=>{
   const wrong=[], late=[], since={}, was={}, seen={full:0,not:0}
-  const {hands,frame,swipe,choose,gesture,point,type}=wheels(hz,(side,{full,mode,now})=>{
+  const {hands,frame,swipe,choose,gesture,point,type}=wheels(hz,look,(side,{full,mode,now})=>{
     seen[full?'full':'not']++
     if(mode==='typing')since[side]??=now
     else{
@@ -211,7 +213,7 @@ for(const hz of [72,90])test('IWER '+hz+' Hz • the core of a wheel is full onl
 })
 test('IWER • a wheel is whole again before the next swipe counts, and taken apart while the ring is open',()=>{
   const log=[]
-  const {frame,choose}=wheels(90,(side,x)=>{if(side==='right')log.push({...x})})
+  const {frame,choose}=wheels(90,calm,(side,x)=>{if(side==='right')log.push({...x})})
   frame(120);log.length=0
   let during
   choose('right',17,{during:()=>{during=log.at(-1)}})
@@ -258,15 +260,48 @@ for(const [side,hz] of [['left',72],['right',90]]){
   })
 }
 
+test('IWER • write a new word with the hands alone. It is known the next time',()=>{
+  const {state:s,swipe,choose,gesture,frame}=setup()
+  s.c.text='Hi '
+  // Same groups as good, home and gone, so there are three words before Spell.
+  swipe('homf')
+  assert.deepEqual(s.options('right'),['good','home','gone','Spell…'])
+  choose('right',52)
+  assert.deepEqual([s.c.text,s.c.spelling,s.mode.right],['Hi ',true,'typing'])
+  const pick=(side,way)=>gesture(side,'swipe-'+way)
+  // H is second of GHI, O third of MNO, M first of MNO, F third of DEF.
+  pick('left','forward');pick('right','right')
+  assert.equal(s.c.display,'Hi ho··')
+  // A swipe of the wrong hand does nothing. A right tap takes the last letter back.
+  pick('left','forward')
+  assert.equal(s.c.display,'Hi ho··')
+  gesture('right','tap')
+  assert.equal(s.c.display,'Hi h···')
+  pick('right','right');pick('right','left');pick('left','right')
+  assert.deepEqual([s.c.spelling,s.c.matches],[false,['Homf','homf']])
+  gesture('left','tap')
+  assert.equal(s.c.text,'Hi Homf ')
+  swipe('homf')
+  assert.equal(s.c.draft,'Homf')
+  frame(1)
+})
+
+test('IWER • either hand can aim at the star, which changes the look and back',()=>{
+  const {state:s,point,pinch}=setup(), looks=[]
+  s.layout='hands';s.onSkin=k=>looks.push(k)
+  for(const side of ['left','right']){point(side,[500,300]);point(side,'skin');pinch(side)}
+  assert.deepEqual(looks,['hero','calm'])
+})
+
 test('IWER • Spell a name by ray, then return to swipes',()=>{
   const {state:s,swipe,point,pinch,type,gesture}=setup()
-  swipe('maja')
+  swipe('kvixa')
   gesture('left','tap')
   assert.equal(s.c.spelling,true)
-  for(const l of 'MAJA'){point('right','spell:'+l);pinch('right')}
+  for(const l of 'KVIXA'){point('right','spell:'+l);pinch('right')}
   type('right')
   gesture('left','tap')
-  assert.equal(s.c.text,'Maja ')
+  assert.equal(s.c.text,'Kvixa ')
 })
 
 test('IWER • close and reopen preserve a draft',()=>{

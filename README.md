@@ -4,19 +4,21 @@
 
 ## Pinch test build
 
-![A held pinch opens a ring of light around the right thumb. Turning the wrist picks a word](docs/design/hands-keyboard.jpg)
+![A held pinch opens a ring around the right thumb. Turning the wrist picks a word](docs/design/hands-keyboard.jpg)
 
 See [how the design got here](docs/design-progression.md), from the first panel to a ring that turns with the wrist.
 
-This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. It starts with a [guided switching check](docs/test-plan.md#two-minute-switching-check) of about two minutes. The letters at the hands have been tried on a headset. The turning ring has not. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
+This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. It starts with a [guided switching check](docs/test-plan.md#two-minute-switching-check) of about two minutes. The letters at the hands have been tried on a headset. There are no check results for the turning ring yet. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
 
 | Gesture | Left hand | Right hand |
 | --- | --- | --- |
 | Swipe ← ↑ → ↓ | ABC · DEF · GHI · JKL | MNO · PQRS · TUV · WXYZ |
 | Tap the side of the index finger | Accept the word you see, add a space | Delete. Right after Accept, reopen the word |
-| Pinch and hold, turn the wrist, let go | . , ? ! | A word that fits |
+| Pinch and hold, turn the wrist, let go | . , ? ! | A word that fits, or Spell… |
 
-A pinch without a turn does nothing. In Swedish, Å and Ä are with ABC, and Ö is with MNO. Open a palm outward to aim at digits, Spell and settings.
+A pinch without a turn does nothing. In Swedish, Å and Ä are with ABC, and Ö is with MNO. Open a palm outward to aim at digits, symbols and settings.
+
+**A name TwinT9 does not know:** swipe it as usual, then turn the right ring to **Spell…**. The wheel shows single letters, and one swipe picks each one. Accept with a left tap. TwinT9 knows the word the next time. Taught words stay in your browser, and the page can forget them.
 
 ## Try “Come home.”
 
@@ -34,12 +36,13 @@ Rest your hands and curl your fingers until each map reads **Typing**. Lift your
 ## What works in this prototype
 
 - In VR, the letters sit in a wheel around each thumb. The text, its letter groups and the word choices are on a card between the hands, joined by elastic straps. With resting hands, the wheels float higher, so the head stays up.
-- Open a palm outward and a panel appears about 1.1 m ahead, with digits, symbols, Spell and settings. It goes away when the hand closes. Add `?free&panel` to the address to type on the earlier floating panel, with both letter maps on it.
+- Open a palm outward and a panel appears about 1.1 m ahead, with digits, symbols and settings. It goes away when the hand closes. Add `?free&panel` to the address to type on the earlier floating panel, with both letter maps on it.
 - The middle of each wheel shows what a tap does now: ✓ accepts the word, ␣ adds a space, ⌫ deletes.
-- The blue core around it is full while swipes count. A held pinch breaks the wheel into the ring, and letting go locks it together again.
+- The line around the middle is a full circle while swipes count. After a pinch it closes when the hand is ready again.
+- The look is calm by default. There is an easter egg: select the star, or write *superhero*.
 - A pinch opens a ring around the thumb. It starts on nothing. The first option comes after 12° of turn and each further one after 10°, in either direction. Letting go enters what the text shows.
 - Swipes and taps that the headset reports by accident around a pinch are [kept out of the text](docs/webxr.md#keep-the-pinch-and-the-thumb-apart).
-- Choices follow real word frequency. Use **Spell** for names and other unknown words.
+- Choices follow real word frequency. Common first names are included, and **Spell…** adds any other word.
 - **Practice** shows a sentence above the text and times it. The page compares Strict runs with the [system keyboard](#compare-with-the-system-keyboard). Results stay on the device.
 - Without a headset, click the keys. The keyboard equivalents are WASD, Space and period on the left, arrows, Backspace and Enter on the right. Q and E switch a hand to pointing.
 
