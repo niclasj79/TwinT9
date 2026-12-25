@@ -1,0 +1,103 @@
+# How the keyboard moved to the hands
+
+TwinT9 types with two thumbs in the air, using the letter groups of a phone keypad. This page shows how its design changed, what caused each change, and which ideas were dropped. The pictures come from the headset simulator and concept renders, not from a headset. The dates are from December 2026.
+
+| Step | Where the letters are | What caused the change |
+| --- | --- | --- |
+| [1. First build](#1-one-panel-in-front-19-december) | One panel in front | The starting idea |
+| [2. Wrist rolls](#2-wrist-rolls-and-more-panels-20-to-22-december) | Two panels that follow the head, plus selectors | Reach punctuation and word choices without pointing |
+| [3. One gesture set](#3-one-gesture-set-one-pinned-panel-25-december) | One panel pinned in the room | Two design reviews found too many places to look and fragile gestures |
+| [4. Guided tests](#4-tests-that-guide-themselves-25-december) | Unchanged | The first wearer could not remember the test script |
+| [5. Three concepts](#5-the-wearers-idea-and-three-concepts-25-december) | Drawn at the hands, in three ways | The wearer missed the feeling of a phone keypad in the hands |
+| [6. Thumb wheels](#6-thumb-wheels-as-built-25-december) | A wheel at each thumb | The concept closest to what the wearer described |
+
+## 1. One panel in front, 19 December
+
+![The first build: one panel with two letter maps, and hands drawn as dots and lines](design/1-first-build.jpg)
+
+Each thumb swipes in four directions for a letter group. A tap adds a space or deletes. Text, maps, digits and Swedish letters share one panel 90 cm ahead that follows the head.
+
+**What held up:** four swipes and a tap per thumb, a color per hand, and a map that shows which hand is ready.
+
+**What did not:** a comma, a digit or a second word choice needed a pointing pose, so the hands had to leave the typing position often.
+
+## 2. Wrist rolls and more panels, 20 to 22 December
+
+![Left: the build with overlapping panels. Right: a proposal with one sentence and its choices](design/2-panels-and-proposal.jpg)
+
+Rolling a wrist inward opened a list of words or symbols, so the hands could stay down. The letters moved to two panels. Practice got a third panel, and the lists added two more.
+
+**What did not hold up:** panels could cover each other. The draft on the left still read *good* while the list on the right said *home*. Symbols were only 3° of wrist roll apart.
+
+The picture on the right is from the [spatial writing proposal](https://github.com/niclasj79/TwinT9/blob/main/docs/spatial-writing.md). It put the sentence and its choices in one place. That idea stayed.
+
+## 3. One gesture set, one pinned panel, 25 December
+
+![The pinned panel, while typing and while pointing at a digit](design/3-pinned-panel.jpg)
+
+Two independent reviews ([first](https://github.com/niclasj79/TwinT9/blob/51166d3f8c/docs/spatial-writing-review-opus-2026-12-25.md), [second](https://github.com/niclasj79/TwinT9/blob/main/docs/spatial-writing-review-neon-2026-12-25.md)) agreed on the main problem: too many panels and too many kinds of gesture.
+
+- Wrist rolls were removed. A right pinch shows the next word inside the sentence. A left pinch steps through punctuation.
+- Letters run A–L on the left hand and M–Z on the right, clockwise. Forward and backward swipes, the harder ones, fell from 58% to 41% of English letters.
+- All panels became one, pinned in the room. A row of letter groups shows what was entered, because the guessed word changes with every swipe.
+
+## 4. Tests that guide themselves, 25 December
+
+![Screens of the guided gesture check](design/4-guided-check.jpg)
+
+The first test was a written list: 20 taps, 20 pinches, then ten swipes in each direction. The wearer's answer was that nobody can remember that inside a headset. The check now shows one gesture at a time, counts, and gives the verdict.
+
+![The speed test asks for one thing at a time](design/5-guided-speed-test.jpg)
+
+**Result on a headset:** 79 of 80 taps and pinches were recognized correctly, on the wearer's second attempt. The pinch stayed. Swiping backward with the right thumb was weakest, 8 of 10. It holds W, X, Y and Z, the rarest letters, so the map stayed too.
+
+**First speed:** 5 to 8 words per minute in the first round. The wearer felt the letter positions begin to stick, and asked for something else.
+
+## 5. The wearer's idea and three concepts, 25 December
+
+The wearer wanted the letters at the hands instead of on a floating panel, like a phone keypad that is seen and felt. Two references guided the drawings: the weapon menu around the hand in *Half-Life: Alyx*, and a two-handed keyboard that stretches.
+
+The first drafts used the real hand models at true viewing angles. Labels tilted, the held sheet curved too much, and the text in the first concept floated on its own.
+
+![First drafts of the three concepts](design/6-concept-first-drafts.jpg)
+
+The refined concepts keep every label level. In the first one, the text joined the wheels.
+
+![Concept 1: thumb wheels joined by an elastic middle](design/7-concept-1-thumb-wheels.jpg)
+
+| Concept | Strong side | Weak side | Decision |
+| --- | --- | --- | --- |
+| 1. Thumb wheels | Letters lie around the thumb, in the direction of the swipe | Covers part of the hand | **Built** |
+| [2. Held sheet](design/7-concept-2-held-sheet.jpg) | One calm object | Letters are 5–8 cm from the thumb | Dropped for now |
+| [3. Letters on the fingers](design/7-concept-3-letters-on-fingers.jpg) | Closest and lightest | Smallest letters, hidden by fingers | May return as a look for experienced typists |
+
+![Concept 1 in motion: typing a word, then pulling the hands apart](design/7-concept-1.gif)
+
+The [film](design/7-concepts-film.mp4) shows all three in motion.
+
+## 6. Thumb wheels as built, 25 December
+
+The concepts had an open question. Resting hands are 45–60° below eye level. Letters placed exactly at the hands would strain the neck.
+
+![First working version in the simulator](design/8-build-first-look.jpg)
+
+The first working version already let the letters float above resting hands. With raised hands, though, the thumb sat below its wheel, and the straps curled when the hands were close.
+
+![The refined version in six situations](design/9-build-refined.jpg)
+
+*Top: hands raised, pulled apart, close together. Bottom: resting on the lap, practising a sentence, one palm open for digits and Spell.*
+
+| Rule | Reason |
+| --- | --- |
+| Down to 33° below eye level, the wheel sits exactly around the thumb | It feels attached, as a phone does |
+| It never sinks below 37°. A thin line then joins it to the hand | The neck stays up when the hands rest |
+| The text card stays level. Only the straps bend and stretch | Reading stays easy when the hands move |
+| When the hands come close, the card rises above the wheels | Nothing overlaps |
+| Small trembling is ignored. Real movement is followed smoothly | A thumb gesture must not shake its own letters |
+| Digits, Spell and settings appear on the panel only while a palm is open | Rare actions do not crowd the hands |
+
+The rules are in [rig.ts](https://github.com/niclasj79/TwinT9/blob/2878a646cc/src/rig.ts) and the drawing in [hand-keyboard.ts](https://github.com/niclasj79/TwinT9/blob/2878a646cc/src/hand-keyboard.ts).
+
+## What is still open
+
+This layout has not been tried on a headset yet. The [guided try-out](https://github.com/niclasj79/TwinT9/blob/2878a646cc/docs/test-plan.md#try-out-of-the-two-layouts) compares it with the floating panel and asks where the hands felt best. The [speed test](https://github.com/niclasj79/TwinT9/blob/2878a646cc/docs/test-plan.md#speed-test) then decides whether TwinT9 gets close enough to the headset's own keyboard. The first round on the floating panel is kept for comparison.
