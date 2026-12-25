@@ -8,8 +8,8 @@
   <title>TwinT9 · Hand-tracked typing</title>
   <link rel="icon" type="image/svg+xml" href="/TwinT9/pinch/mark.svg">
   <link rel="preload" href="/TwinT9/pinch/lake.webp" as="image">
-  <script type="module" crossorigin src="/TwinT9/pinch/assets/index-BWTLM3Wg.js"></script>
-  <link rel="stylesheet" crossorigin href="/TwinT9/pinch/assets/index-BV6T0gfY.css">
+  <script type="module" crossorigin src="/TwinT9/pinch/assets/index-D7g3lk6g.js"></script>
+  <link rel="stylesheet" crossorigin href="/TwinT9/pinch/assets/index-BnOQP99H.css">
 </head>
 <body>
   <header>
@@ -28,10 +28,12 @@
       </button>
     </nav>
   </header>
-  <p class="sprint-switch">Pinch test build · <a href="./">TwinT9</a> · <a href="?native=1">System keyboard comparison</a> · <a href="?trace=1">Record a test session</a> · <a href="https://niclasj79.github.io/TwinT9/">Published build</a> · <a href="/TwinT9/pinch/THIRD-PARTY.txt">Data and asset credits</a></p>
+  <p class="sprint-switch">Pinch test build · <a href="./">TwinT9</a> · <a href="?native=1">System keyboard comparison</a> · <a href="?check">Gesture check</a> · <a href="?trace=1">Record a test session</a> · <a href="https://niclasj79.github.io/TwinT9/">Published build</a> · <a href="/TwinT9/pinch/THIRD-PARTY.txt">Data and asset credits</a></p>
   <main>
     <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
     <h1 class="sr">TwinT9 typing test</h1>
+    <p id="check-note" class="note" hidden><b>Start here.</b> Put on the headset and select Start check. It shows one gesture at a time, counts for you and gives the result. About 4 minutes.</p>
+    <div id="check-result" hidden><pre id="check-text"></pre><button class="quiet" id="check-copy">Copy result</button></div>
     <p id="keys-note" class="note" hidden>Left hand A–L, right hand M–Z, clockwise from the left. Left tap accepts the word you see. Right pinch shows the next word. Left pinch adds punctuation.</p>
     <p id="trace-note" class="note" hidden><b>Recording is on.</b> Enter VR, type test phrases, then exit to see the summary. Hand poses and timing stay on this device unless you save them. Don’t type anything private: the order of swipes can reveal it.</p>
     <div id="surface" role="group" aria-label="Two-hand practice keyboard">
