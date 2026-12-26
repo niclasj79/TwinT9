@@ -54,3 +54,5 @@ dialog p{margin:4px 0 18px;font-size:1rem}
 @media (max-width:360px){#sound{display:none}}
 @media (max-height:670px) and (min-width:681px){header{height:62px}main{gap:6px}#switchTip{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#switchTip a, #guide a{color:var(--a);font-weight:650;text-underline-offset:.2em;white-space:normal}

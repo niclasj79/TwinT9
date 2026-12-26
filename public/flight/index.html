@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07192c">
+<title>Thumb Flight · TwinT9</title>
+<link rel="icon" href="../mark.svg"><link rel="stylesheet" href="./flight.css">
+<body>
+<header><a href="../"><img src="../mark.svg" width="38" alt="">TwinT9</a><button id="lang">Svenska</button></header>
+<main>
+<section id="menu">
+  <small id="intro"></small><h1>Thumb Flight</h1>
+  <p id="about"></p>
+  <button id="guide" aria-pressed="true"></button>
+  <div id="routes"></div>
+  <form><label for="phrase" id="custom"></label><div class="row"><input id="phrase" required maxlength="70" autocomplete="off" spellcheck="false"><button class="primary" id="start"></button></div><p role="alert" id="warning"></p></form>
+  <p id="privacy"></p>
+</section>
+<section id="play" hidden>
+  <div class="row"><small id="count"></small><button id="exit"></button></div>
+  <progress max="1" value="0" aria-label="Progress"></progress>
+  <h2 tabindex="-1" id="prompt"><span id="past"></span><mark></mark><span id="rest"></span></h2>
+  <p id="hint" role="status"></p>
+  <div id="pads"><div class="pad"></div><div class="pad"></div></div>
+  <div id="point"></div><p id="controls"></p>
+</section>
+<section id="results" hidden>
+  <small id="finish"></small><h1 tabindex="-1" id="score"></h1><p id="stats"></p>
+  <div id="misses"></div>
+  <div class="row"><button id="fix" class="primary"></button><button id="again"></button><button id="next"></button><button id="home"></button></div>
+</section>
+</main><script type="module" src="./flight.js"></script>
+</body></html>
