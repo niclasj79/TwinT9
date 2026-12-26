@@ -2,13 +2,15 @@
 
 [Open the public practice page](https://twint9.niclasj.chatgpt.site/) in **Quest Browser**, enable hand tracking and choose **Enter VR**. Allow hand access and set the controllers down. TwinT9 is a standalone WebXR keyboard built with Three.js. It runs inside this page and keeps the text and hand data local.
 
-## Pinch test build
+## Pinch keyboard
 
 ![One keyboard between the hands: the text on top, a circle for each thumb below, and a line to each hand](docs/design/hands-keyboard.jpg)
 
 See [how the design got here](docs/design-progression.md), from the first panel to one keyboard that hangs between the hands.
 
-This branch tests one simple set of gestures against the headset's own keyboard. [Open the test build](https://niclasj79.github.io/TwinT9/pinch/) in the Quest browser. Select **Enter VR** and type. One wearer has used it on a headset and reports that switching between swipes and pinches works. The joined keyboard and the outward turn have not been tried on a headset yet. The [main page](https://niclasj79.github.io/TwinT9/) still uses wrist rolls and the earlier letter map.
+[Open TwinT9](https://niclasj79.github.io/TwinT9/) in the Quest browser. Select **Enter VR** and type. One wearer has used it on a headset and reports that switching between swipes and pinches works. The joined keyboard and the outward turn have not been tried on a headset yet. The [pinch URL](https://niclasj79.github.io/TwinT9/pinch/) opens the same keyboard. The [classic build](https://niclasj79.github.io/TwinT9/classic/) keeps wrist rolls and the earlier letter map.
+
+On desktop, **Practice and tests** includes a private sentence comparison. Opening it requires the Lab owner's account.
 
 | Gesture | Left hand | Right hand |
 | --- | --- | --- |
