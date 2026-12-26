@@ -1,4 +1,3 @@
-import { marks } from './composer.ts'
 import type { Composer, Language } from './composer.ts'
 
 export const levels={
@@ -33,7 +32,7 @@ export class Sprint{
   setLevel(level:number){this.level=level;this.refreshBest()}
   setLayout(layout:SprintLayout){this.layout=layout;this.refreshBest()}
   get target(){return levels[this.language][this.level]}
-  get label(){return (this.language==='sv'?'SV':'EN')+' · '+(this.level+1)+'/'+levels[this.language].length+' · '+(this.mode==='strict'?'Strict':'Forgiving')}
+  get label(){return (this.language==='sv'?'SV':'EN')+' · '+(this.level+1)+'/'+levels[this.language].length}
   get time(){return (this.elapsed/1000).toFixed(2)+' s'}
   /** Five characters count as one word, the usual typing measure. */
   get wpm(){return this.elapsed?this.target.length/5/(this.elapsed/60000):0}
@@ -75,9 +74,6 @@ export class Sprint{
   acceptable(c:Composer){
     const target=clean(this.target), raw=clean(c.text)
     if(raw.trimEnd()===target)return c.tokens.length===0
-    // Reaching ? or ! passes through the earlier marks. Allow them while pinching.
-    const at=raw.trimEnd().length-1
-    if(c.cycling && target.startsWith(raw.slice(0,at)) && marks.includes(target[at]))return true
     if(!target.startsWith(raw))return false
     if(!c.tokens.length)return true
     const next=target.slice(raw.length).match(/^\p{L}+/u)?.[0]

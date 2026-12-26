@@ -38,13 +38,12 @@ for(const [lang,set] of Object.entries(levels))for(const mode of ['forgiving','s
           if(s.c.matches.some(same)){
             for(let n=0;n<3&&!same(s.c.shown);n++)s.desktop('right0')
           }else{
-            s.desktop('hand:right');s.desktop('spell')
+            s.desktop('spell')
             for(const ch of token.toUpperCase())s.desktop('spell:'+ch)
-            s.desktop('hand:right')
           }
           assert.ok(same(s.c.shown),token+' in '+target)
           s.desktop('left9')
-        }else for(let n=0;n<4&&s.c.text.trimEnd().at(-1)!==token;n++)s.desktop('left0')
+        }else s.desktop('sign:'+token)
         advance(20)
       }
       assert.equal(g.phase,'result',target+' produced '+s.c.display)
@@ -61,7 +60,7 @@ test('countdown blocks early input, forgiving preserves valid prediction state a
   advance(700);assert.equal(g.elapsed,700)
   swipe(s,'v');swipe(s,'i')
   assert.equal(s.c.draft,'Vi')
-  s.desktop('left0')
+  s.desktop('sign:.')
   assert.equal(s.c.draft,'Vi');assert.equal(s.c.text,'')
   s.desktop('left9');assert.equal(s.c.text,'Vi ')
 })
@@ -149,7 +148,7 @@ test('native Strict keeps mistakes, scores Swedish and English, and requires a w
 test('the speed comparison uses matched Strict sentences and their latest runs',()=>{
   const data={}, store={getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v}}
   const run=(native,level,wpm,mode='strict',lang='en')=>saveRun({native,lang,level,mode,wpm},store)
-  assert.match(report(loadRuns(store)),/^Type the same/)
+  assert.equal(report(loadRuns(store)),'')
   for(const wpm of [2,10,12,14])run(false,0,wpm)
   run(false,1,30)
   run(true,0,20);run(true,0,90,'forgiving');run(true,0,90,'strict','sv')
@@ -163,7 +162,7 @@ test('a finished run reports its typing speed once',()=>{
   g.onResult=run=>runs.push(run)
   advance(3000)
   for(const word of ['i','like','coffee']){for(const ch of word)swipe(s,ch);advance(2000);s.desktop('left9')}
-  s.desktop('left0')
+  s.desktop('sign:.')
   assert.equal(g.phase,'result')
   // Fourteen characters are 2.8 words, typed in six seconds.
   assert.deepEqual(runs.map(r=>({...r,wpm:Math.round(r.wpm)})),[{native:false,lang:'en',level:0,mode:'strict',wpm:28}])

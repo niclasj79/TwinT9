@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {CARD, float, Follower, LOWEST, Rig, WHEEL} from '../src/rig.ts'
+import {ABOVE, CARD, float, Follower, HALF, LOWEST, Rig, WHEEL} from '../src/rig.ts'
 
 const eye=new Vector3(.2,1.2,-.3), deg=Math.PI/180
 const down=p=>{const v=p.clone().sub(eye);return Math.asin(-v.y/v.length())/deg}
@@ -35,23 +35,34 @@ test('text and letters stay level when the wearer turns or the hands are uneven'
     assert.ok(Math.abs(r.card.x.y)<.02,'level line '+r.card.x.y)
   }
 })
-test('wheels and card never overlap, however the hands are held',()=>{
-  for(const low of [15,35,55])for(const far of [.38,.5,.65])for(let apart=-.1;apart<.7;apart+=.02){
-    const r=settle(hands(apart,low,far)), s=r.scale, {left,right}=r.wheels
-    // Compare what the eye sees: directions, not depth.
-    const see=p=>{const v=p.clone().sub(eye).normalize(),z=-v.dot(r.card.z);return {x:v.dot(r.card.x)/z,y:v.dot(r.card.y)/z,d:p.distanceTo(eye)}}
-    const a=see(left.at),b=see(right.at),c=see(r.card.at), radius=WHEEL*s/a.d
-    assert.ok(b.x-a.x>2*radius*.97,'wheels '+[low,far,apart])
-    const beside=c.x-a.x>radius*.97+CARD.w*s/2/c.d*.97, above=c.y-a.y>radius*.97+CARD.h*s/2/c.d*.97
-    assert.ok(beside||above,'card '+[low,far,apart.toFixed(2)]+' '+r.raised)
+test('the circles are always side by side with the text on top, however the hands are held',()=>{
+  for(const low of [15,35,55,80])for(const far of [.38,.5,.65])for(const tilt of [0,.3])for(let apart=-.1;apart<.8;apart+=.05){
+    const r=settle(hands(apart,low,far,.4,tilt)), s=r.scale, {left,right}=r.wheels, name=[low,far,tilt,apart.toFixed(2)].join()
+    const across=right.at.clone().sub(left.at), up=r.card.at.clone().sub(r.board.at)
+    assert.ok(Math.abs(across.length()-2*HALF*s)<1e-9 && Math.abs(across.dot(r.board.x)-across.length())<1e-9,'circles '+name)
+    assert.ok(Math.abs(up.length()-ABOVE*s)<1e-9 && Math.abs(up.dot(r.board.y)-up.length())<1e-9,'text '+name)
+  }
+  assert.ok(HALF>WHEEL && ABOVE-CARD.h/2>=WHEEL,'nothing overlaps')
+  // Between the letters of two circles, the eyes move at most 14 degrees. Side by side with the text it was 31.
+  assert.ok(2*Math.atan(HALF/.5)/deg<14.2)
+})
+test('the keyboard hangs in the middle between the hands, and only the lines stretch',()=>{
+  const narrow=settle(hands(.2,30)), wide=settle(hands(.6,30))
+  assert.ok(Math.abs(narrow.board.at.x-wide.board.at.x)<1e-9)
+  const points=()=>Array.from({length:9},()=>new Vector3())
+  for(const side of ['left','right'])for(const [apart,low] of [[.36,30],[.6,30],[.3,60]]){
+    const h=hands(apart,low), r=settle(h), line=r.lead(side,h[side],points()), at=r.wheels[side].at
+    assert.ok(line[8].distanceTo(h[side])<1e-9,'it ends at the hand')
+    assert.ok(Math.abs(line[0].distanceTo(at)-(WHEEL+.0055)*r.scale)<1e-9,'it starts at the edge of the circle')
+    // On the outside and never through the text.
+    assert.ok(line[0].clone().sub(at).dot(r.board.x)*(side==='left'?-1:1)>0 && line.every(p=>p.clone().sub(at).dot(r.board.y)<HALF*r.scale))
   }
 })
-test('stretching moves only the straps',()=>{
-  const narrow=settle(hands(.4,30)), wide=settle(hands(.6,30)), points=()=>Array.from({length:9},()=>new Vector3())
-  assert.equal(narrow.raised,0)
-  const span=r=>{const p=r.strap('left',points());return p[0].distanceTo(p[8])}
-  assert.ok(span(wide)>span(narrow)+.05)
-  assert.ok(Math.abs(narrow.card.at.x-wide.card.at.x)<1e-6)
+test('the circles make room for two open rings, and only then',()=>{
+  const r=settle(hands(.36,30)), before=r.wheels.left.at.distanceTo(r.wheels.right.at), card=r.card.at.clone()
+  r.update(eye,hands(.36,30),.011,.024)
+  assert.ok(Math.abs(r.wheels.left.at.distanceTo(r.wheels.right.at)-before-.048)<1e-9)
+  assert.ok(r.card.at.distanceTo(card)<1e-9)
 })
 test('a trembling hand leaves the letters still, a real move is followed, a lost hand waits',()=>{
   const f=new Follower(), p=new Vector3(0,0,0);f.step(p,.011)
@@ -62,8 +73,16 @@ test('a trembling hand leaves the letters still, a real move is followed, a lost
   assert.ok(f.at.x<.0045,'gesture moved it '+f.at.x)
   for(let i=0;i<40;i++)f.step(new Vector3(.2,0,0),.011)
   assert.ok(f.at.x>.19,'followed to '+f.at.x)
-  const r=settle(hands(.36,30)), before=r.wheels.left.at.clone(), h=hands(.36,30)
+})
+test('when one hand is lost, the other carries the keyboard on without a jump',()=>{
+  const r=settle(hands(.36,30)), before=r.board.at.clone(), h=hands(.36,30)
   r.update(eye,{left:null,right:h.right},.011)
-  assert.ok(r.wheels.left.at.distanceTo(before)<1e-9)
+  assert.ok(r.board.at.distanceTo(before)<1e-9)
+  const moved=h.right.clone().add(new Vector3(.05,0,0))
+  for(let i=0;i<200;i++)r.update(eye,{left:null,right:moved},.011)
+  assert.ok(Math.abs(r.board.at.x-before.x-.05)<.006,'it follows the hand '+(r.board.at.x-before.x))
+  const still=r.board.at.clone()
+  r.update(eye,{left:null,right:null},.011)
+  assert.ok(r.board.at.distanceTo(still)<1e-3)
   const one=new Rig();one.update(eye,{left:h.left,right:null},.011);assert.equal(one.ready,false)
 })

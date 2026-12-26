@@ -1,4 +1,4 @@
-import { marks, sides } from './composer.ts'
+import { sides, signs } from './composer.ts'
 import type { Side } from './composer.ts'
 import type { HandMode } from './hand.ts'
 
@@ -70,7 +70,7 @@ export class Check {
     const {side,practice}=this.prompt
     return practice?0:prompts.slice(0,this.index+1).filter(p=>p.side===side&&!p.practice).length
   }
-  options(side:Side):readonly string[]{return this.phase==='result'||this.phase==='ready'?[]:side==='left'?marks:words}
+  options(side:Side):readonly string[]{return this.phase==='result'||this.phase==='ready'?[]:side==='left'?signs:words}
 
   private enter(phase:Check['phase']){
     this.phase=phase

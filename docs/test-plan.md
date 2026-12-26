@@ -6,11 +6,11 @@ The device tests below are planned. Record hardware, OS, browser version, build,
 
 ## Two-minute switching check
 
-Do this first. It decides whether the thumb and the pinch can share one hand. There is nothing to remember or count.
+It tells whether the thumb and the pinch can share one hand. There is nothing to remember or count.
 
-1. Open the [test build](https://niclasj79.github.io/TwinT9/pinch/) on the headset and select **Start check**.
+1. Open the [test build](https://niclasj79.github.io/TwinT9/pinch/) on the headset. Select **Practice and tests**, **Check my gestures**, and then **Start check**.
 2. Hold your hands as if around a phone. The check starts by itself.
-3. Do what the card between your hands says. It ends with **Pass**, **Repeat** or **Not yet**.
+3. Do what the text above the circles says. It ends with **Pass**, **Repeat** or **Not yet**.
 
 The check runs on the real keyboard. For each hand there are two practice rounds, then twelve prompts that alternate: a swipe or a tap, then a pinch that turns to an option. So every prompt needs a switch. A wrong input says what the headset saw, and the same prompt waits for the right one.
 
@@ -31,11 +31,11 @@ The last lines of the result help to tune the app:
 | Wrong, with "just after it" | An accident that got through the filter. |
 | Another choice | The steps are too small, or letting go moves the wrist more than expected. |
 
-Letting go of nothing is not a fault. Nine seconds without the right answer is. The rules are in [check.ts](../src/check.ts). Add `?check` to run it again after a pass.
+Letting go of nothing is not a fault. Nine seconds without the right answer is. The rules are in [check.ts](../src/check.ts).
 
 ## Speed test
 
-After a passed switching check, the same page leads through the speed test. Again there is nothing to remember, choose or note. One green button does the next step.
+Select **Practice and tests**, then **Compare with the Quest keyboard**. Again there is nothing to remember, choose or note. One green button does the next step.
 
 1. TwinT9 in VR: seven English sentences. Each starts by itself when both hands rest. The last one has a name and runs over two lines. A test proves that swipes, taps and pinches are enough for all of them.
 2. VR closes by itself. The page asks for the same seven sentences with the Quest keyboard. Use hands, not controllers, and do not dictate.
@@ -49,7 +49,7 @@ One session takes about ten minutes. Every second session starts with the Quest 
 | Slower, but better to use | Four sessions without a pass, and TwinT9 is chosen at least three times on the same question | Decide whether the gain is worth the speed. |
 | Stop | Anything else after four sessions | Stop the project's input model. |
 
-Speed is the total over all sentences finished with both keyboards, in Strict mode, so mistakes and corrections count. The same sentences return every time, so both speeds are higher than for new text. The rules are in [speed.ts](../src/speed.ts). Results stay on the device. Each way of typing has its own results, and an earlier round with the floating panel is shown for comparison. Add `?free` to the address to type freely.
+Speed is the total over all sentences finished with both keyboards, so mistakes and corrections count. The same sentences return every time, so both speeds are higher than for new text. The rules are in [speed.ts](../src/speed.ts). Results stay on the device. Each way of typing has its own results. The speed with the design before this one is shown for comparison.
 
 ## 1. Before wearing the headset
 
@@ -65,7 +65,7 @@ If a hand lacks required buttons or they do not follow the expected mapping, sto
 
 ### Record a session
 
-Open **Record a test session** on the page, or add `?trace=1`. Enter VR, run the checks below and exit. The summary answers the first questions. **Save full log** stores up to the last ten minutes, with one row per frame.
+Select **Practice and tests**, then **Record a problem**. Enter VR, run the checks below and exit. The summary answers the first questions. **Save full log** stores up to the last ten minutes, with one row per frame.
 
 | Summary line | What to decide from it |
 | --- | --- |
@@ -85,17 +85,19 @@ Repeat each asymmetric case with left and right exchanged where applicable.
 
 | ID | Action | Expected observation |
 | --- | --- | --- |
-| H01 | Close with ×, point at the field to reopen it, then curl both hands. Turn and move the head. | The panel stays in the room. No carried-over click. Both maps read Typing. |
+| H01 | Close with ×, point at the field to reopen it, then curl both hands. Turn and move the head. | The panel stays in the room. No carried-over click. Both circles are ready. |
 | H02 | Enter *hello*, tap left, then tap right. | *hello* gains one space, then reopens with its five groups. |
 | H03 | Point with the right hand while swiping left with the left. Hold the ray over × without clicking. | The left hand still types. Nothing closes. |
 | H04 | Enter `4663`. Pinch right and hold for five seconds, let go. Pinch again, turn to the third word, let go. | Nothing, then exactly *gone* and one space. |
 | H05 | Enter *home*. Turn the left ring to each mark and back to the start, let go. Then enter a question mark and tap right. | Nothing, then *home?*, then *home* reopens. |
 | H06 | In SV enter *räksmörgås* and *smör* by swipes only. | Both words appear without pointing. |
-| H07 | Open 123 and ?!# in turn while the other hand types. Curl the pointing hand. | The typing hand keeps its map. The tray closes. No unsolicited edit. |
+| H07 | Open 123 and ?!# in turn while the other hand types. Curl the pointing hand. | The typing hand keeps its letters. The tray closes. No unsolicited edit. |
 | H08 | Start pointing with a pinch already held, wave across ×, release, then pinch ×. Reopen. | The first action does nothing. The deliberate close preserves the draft. |
 | H09 | Change pose mid-pinch, hide one hand, restore it, then open the headset menu. | No phantom space, deletion or mark. Recover without replay. |
 | H10 | Hold the right ring on a word and swipe with the left hand. | The swipe survives. The ring goes back to nothing with the new words. |
-| H13 | Pinch and turn outward as far as is comfortable, with each hand. | The options open on that side. The headset menu stays closed. |
+| H13 | Pinch with the left hand and turn outward to each symbol, up to =. | Each one can be reached in comfort. The headset menu stays closed. |
+| H14 | Write *I'm* twice: swipe I and M and choose it, then swipe I, turn outward to ', swipe M. | *I'm* both times. |
+| H15 | Move the hands apart, together, down and up while typing. | The circles stay side by side with the text on top. Only the lines stretch. |
 | H11 | Swipe a name that is not offered. Turn the right ring to Spell…, swipe each letter, tap left. Swipe the same name again. | No invented word. The name is accepted once, and offered first the second time. |
 | H12 | Turn away 90° and choose Recenter, or hold the headset's own button. | The panel returns ahead of you, level, with the text intact. |
 

@@ -33,7 +33,7 @@ export function compare(runs:Run[]){
 }
 export function report(runs:Run[]):string{
   const c=compare(runs)
-  if(!c)return 'Type the same practice sentences in Strict with both keyboards to compare their speed here.'
-  return c.sentences+(c.sentences===1?' matched sentence':' matched sentences')+' in Strict: TwinT9 '+c.twint9.toFixed(1)+
+  if(!c)return ''
+  return c.sentences+(c.sentences===1?' matched sentence':' matched sentences')+': TwinT9 '+c.twint9.toFixed(1)+
     ' wpm, system keyboard '+c.system.toFixed(1)+' wpm. TwinT9 reaches '+Math.round(c.ratio*100)+' % of its speed.'
 }

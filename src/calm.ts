@@ -1,15 +1,15 @@
 import * as T from 'three'
-import { marks } from './composer.ts'
 import type { Side } from './composer.ts'
-import { drawIcon, paper, typeface } from './hud.ts'
+import { paper, typeface } from './hud.ts'
+import { offer } from './offer.ts'
 import { around, circle, picture, spot } from './light.ts'
-import { LOW, plan, PX, split, TOP, W } from './look.ts'
+import { body, CARD_W, LOW, plan, PX, screen, split, TOP, W } from './look.ts'
 import type { Labels, Look } from './look.ts'
 import { colors } from './session.ts'
 
 // The look TwinT9 starts with. Dark glass, white letters and the color of each hand. Only four
 // things move, and each says something: the swiped plate, the last direction, the turn and the core.
-const radians=Math.PI/180, CW=440, GLASS='#0a1c31'
+const radians=Math.PI/180, GLASS='#0a1c31'
 
 function letters(g:CanvasRenderingContext2D,side:Side,labels:Labels){
   const color=colors[side], left=side==='left'
@@ -28,11 +28,7 @@ function letters(g:CanvasRenderingContext2D,side:Side,labels:Labels){
   }
   g.beginPath();g.arc(0,0,16.5,0,2*Math.PI);g.fillStyle=GLASS+'f0';g.fill()
   if(labels[9])text(labels[9],0,.8,19,paper)
-  // Below: a held pinch, its turn, and what it offers.
-  const w=left?70:66
-  g.beginPath();g.roundRect(-w/2,63,w,18,8);g.fillStyle=GLASS+'e0';g.fill();g.lineWidth=.5;g.strokeStyle=color+'70';g.stroke()
-  drawIcon(g,'pinch',-w/2+9.5,71.6,12,color,false,0,2.4);drawIcon(g,'turn',-w/2+22.5,72.6,11,color,!left,0,2.4)
-  text(left?marks.join('  '):'Words',14,72.6,left?13:11,paper)
+  offer(g,left,{fill:GLASS+'f2',line:color+'70',icon:color,round:8})
 }
 /** Drawn in white. Each hand gives it its color. */
 const ink='#ffffff'
@@ -46,29 +42,26 @@ const ring=()=>({
   veil:spot('#071627e0','#07162700'),
   glow:spot('#ffffff70','#ffffff00',.05),
   band:picture(176,1024,g=>{
-    circle(g,74,.7)
-    around(g,48,i=>{g.lineWidth=i%4?.4:.9;g.beginPath();g.moveTo(0,-74);g.lineTo(0,i%4?-71.6:-69.6);g.stroke()})
+    circle(g,62,.7)
+    around(g,48,i=>{g.lineWidth=i%4?.4:.9;g.beginPath();g.moveTo(0,-62);g.lineTo(0,i%4?-60:-58.6);g.stroke()})
   },ink),
-  heart:picture(90,512,g=>circle(g,30,.7),ink),
-  beam:picture(176,1024,g=>{arc(g,74,.17,2.4);g.lineWidth=1.2;g.beginPath();g.moveTo(0,-31.5);g.lineTo(0,-38);g.stroke()},ink),
-  echo:picture(176,1024,g=>arc(g,74,.15,1.8),ink)
+  heart:picture(90,512,g=>circle(g,28,.7),ink),
+  beam:picture(176,1024,g=>{arc(g,62,.17,2.4);g.lineWidth=1.2;g.beginPath();g.moveTo(0,-29.5);g.lineTo(0,-35);g.stroke()},ink),
+  echo:picture(176,1024,g=>arc(g,62,.15,1.8),ink)
 })
-function frame(g:CanvasRenderingContext2D,y:number,h:number,_choosing:boolean,signal=''){
-  g.beginPath();g.roundRect(3,y,CW-6,h,24);g.fillStyle='#0a1a30e2';g.fill()
-  g.lineWidth=signal?2:1.4;g.strokeStyle=signal||'#cfe6ff50';g.stroke()
+function display(g:CanvasRenderingContext2D,top:number,_choosing:boolean,signal=''){
+  g.lineJoin='round';screen(g,top,3,28,true);g.fillStyle='#071527e6';g.fill()
+  g.lineWidth=signal?3:1.3;g.strokeStyle=signal||'#cfe6ff38';g.stroke()
 }
-/** Two soft edges between the wheel and the text. */
-function strap(side:Side){
-  const k=document.createElement('canvas'),g=k.getContext('2d')!
-  k.width=256;k.height=128
-  const fill=g.createLinearGradient(0,0,256,0)
-  fill.addColorStop(0,colors[side]+'12');fill.addColorStop(1,'#0a1a30b8');g.fillStyle=fill;g.fillRect(0,2,256,124)
-  g.fillStyle=colors[side]+'80';g.fillRect(0,1,256,2.4);g.fillRect(0,124.6,256,2.4)
-  return k
+function frame(g:CanvasRenderingContext2D,y:number,h:number){
+  g.beginPath();g.roundRect(3,y,CARD_W-6,h,20);g.fillStyle='#0a1a30ea';g.fill();g.lineWidth=1.3;g.strokeStyle='#cfe6ff50';g.stroke()
+}
+function plate(g:CanvasRenderingContext2D){
+  body(g,65.5,14,true);g.fillStyle='#0d2038a6';g.fill();g.lineWidth=.6;g.strokeStyle='#cfe6ff5c';g.stroke()
 }
 const tint=(side:Side):[T.Color,T.Color]=>[new T.Color(colors[side]),new T.Color(colors[side])]
 export const calm:Look={
-  letters, wheel, ring, frame, strap,
+  letters, wheel, ring, frame, screen:display, body:plate, margin:4.5, reach:1,
   wheelTint:tint, ringTint:tint,
   fan:{line:'#c3d6fc50',bright:paper,rest:'#9fb4cf90',chip:GLASS+'ee',quiet:'#b8c8dd'},
   motion:{fly:.011,lift:.008,twist:0,hover:.0014,kick:.003,flash:.1,breathe:0,spin:0,grow:.14,shrink:.12,sway:0},

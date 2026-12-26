@@ -1,9 +1,15 @@
 import { Vector3 } from 'three'
+import { sides } from './composer.ts'
 import type { Side } from './composer.ts'
 
-// Where the keyboard at the hands goes. Sizes are metres at half a metre from the eye.
-export const WHEEL=.058
-export const CARD={w:.158,h:.068}
+// Where the keyboard goes. It is one piece: two circles side by side with the text on top, so the
+// eyes never have to cross the text to find the next letter. It hangs in the middle between the
+// hands, however far apart they are. Sizes are metres at half a metre from the eye.
+/** The radius of a circle, and the way from the middle of the keyboard to the middle of a circle. */
+export const WHEEL=.058, HALF=.062
+export const CARD={w:.236,h:.0675}
+/** The text rests on both circles. */
+export const ABOVE=HALF+CARD.h/2
 const degrees=Math.PI/180
 /** Resting hands can be 60° below eye level. The letters stop here and float above the hands. */
 export const LOWEST=37*degrees
@@ -23,7 +29,7 @@ export function float(eye:Vector3,hand:Vector3,out=new Vector3()){
   out.y=-distance*Math.sin(eased)
   return out.add(eye)
 }
-/** Follow a hand smoothly. A thumb gesture barely moves the letters, a real move carries them along. */
+/** Follow the hands smoothly. A thumb gesture barely moves the letters, a real move carries them along. */
 export class Follower {
   at=new Vector3()
   ready=false
@@ -35,60 +41,56 @@ export class Follower {
     this.at.lerp(target,1-Math.exp(-rate*dt))
   }
 }
-/** An orientation that faces the wearer. All parts share one upright, so text stays level. */
+/** A place that faces the wearer, with its right, its up and the way to the eye. Text stays level. */
 export type Facing={x:Vector3,y:Vector3,z:Vector3}
 export type Placement={at:Vector3}&Facing
 
 export class Rig {
-  private hands:Record<Side,Follower>={left:new Follower(),right:new Follower()}
+  private seen:Partial<Record<Side,Vector3>>={}
+  private middle=new Follower()
   private target=new Vector3()
   scale=1
-  /** 0 while the card fits between the wheels, 1 when it sits above them. */
-  raised=0
+  /** The middle of the keyboard. Every part lies in its plane. */
+  board:Placement=blank()
   wheels:Record<Side,Placement>={left:blank(),right:blank()}
   card:Placement=blank()
-  get ready(){return this.hands.left.ready&&this.hands.right.ready}
-  reset(){this.hands.left.ready=this.hands.right.ready=false}
-  /** Pass null for a hand that is lost or busy pointing. Its wheel waits where it was. */
-  update(eye:Vector3,hands:Record<Side,Vector3|null>,dt:number){
-    for(const side of ['left','right'] as Side[]){
-      const hand=hands[side]
-      if(hand)this.hands[side].step(float(eye,hand,this.target),dt)
+  get ready(){return this.middle.ready}
+  reset(){this.seen={};this.middle.ready=false}
+  /** Pass null for a hand that is lost or busy pointing. The other hand then carries the keyboard
+   * alone. `room` moves the circles apart, in metres, while both rings are open. */
+  update(eye:Vector3,hands:Record<Side,Vector3|null>,dt:number,room=0){
+    const {seen,board,middle}=this
+    for(const side of sides){
+      const hand=hands[side], other=side==='left'?'right':'left'
+      if(!hand)continue
+      if(!hands[other])seen[other]?.add(hand).sub(seen[side]??hand)
+      seen[side]=(seen[side]??new Vector3()).copy(hand)
     }
-    if(!this.ready)return
-    const {left,right}=this.wheels, middle=this.card.at
-    left.at.copy(this.hands.left.at);right.at.copy(this.hands.right.at)
-    middle.addVectors(left.at,right.at).multiplyScalar(.5)
-    const distance=middle.distanceTo(eye)
-    this.scale=Math.max(.85,Math.min(1.35,distance/NOMINAL))
-    const z=new Vector3().subVectors(eye,middle).normalize(), x=new Vector3().crossVectors(up,z)
+    if(!seen.left||!seen.right)return
+    middle.step(float(eye,this.target.addVectors(seen.left,seen.right).multiplyScalar(.5),this.target),dt)
+    board.at.copy(middle.at)
+    const {at,x,y,z}=board
+    z.subVectors(eye,at)
+    this.scale=Math.max(.85,Math.min(1.35,z.length()/NOMINAL))
+    z.normalize();x.crossVectors(up,z)
     if(x.lengthSq()<1e-6)x.set(1,0,0)
-    x.normalize()
-    const y=new Vector3().crossVectors(z,x), s=this.scale
-    // Close or crossed hands must not push the wheels into each other.
-    const apart=right.at.clone().sub(left.at).dot(x), least=(2*WHEEL+.012)*s, push=Math.max(0,least-apart)/2
-    left.at.addScaledVector(x,-push);right.at.addScaledVector(x,push)
-    const room=apart+2*push, needed=(2*WHEEL+CARD.w+.01)*s
-    const t=Math.max(0,Math.min(1,(needed+.05*s-room)/(.05*s)))
-    this.raised=t*t*(3-2*t)
-    middle.addScaledVector(y,(.004+this.raised*(WHEEL+CARD.h/2+.012))*s).addScaledVector(z,-.045*s)
-    for(const part of [left,right,this.card]){
-      part.y.copy(y)
-      part.z.subVectors(eye,part.at)
-      part.z.addScaledVector(y,-part.z.dot(y)).normalize()
-      part.x.crossVectors(y,part.z)
+    x.normalize();y.crossVectors(z,x)
+    const s=this.scale, place=(part:Placement,right:number,above:number)=>{
+      part.at.copy(at).addScaledVector(x,right).addScaledVector(y,above)
+      part.x.copy(x);part.y.copy(y);part.z.copy(z)
     }
+    place(this.wheels.left,-HALF*s-room,0);place(this.wheels.right,HALF*s+room,0);place(this.card,0,ABOVE*s)
   }
-  /** One elastic strap, from the inner edge of a wheel to the side of the card. */
-  strap(side:Side,out:Vector3[]){
-    const m=side==='left'?1:-1, wheel=this.wheels[side], {card,scale:s,raised:r}=this, a=r*50*degrees, reach=(WHEEL+.005)*s
-    const from=wheel.at.clone().addScaledVector(wheel.x,m*reach*Math.cos(a)).addScaledVector(wheel.y,reach*Math.sin(a))
-    // Beside the card it meets the side. Below a raised card it meets the lower edge.
-    const to=card.at.clone().addScaledVector(card.x,-m*CARD.w*(.5-.22*r)*s).addScaledVector(card.y,-CARD.h/2*r*s), pull=from.distanceTo(to)*.4
-    const p1=from.clone().addScaledVector(wheel.x,m*pull*Math.cos(a)).addScaledVector(wheel.y,pull*Math.sin(a)), p2=to.clone().addScaledVector(card.x,-m*pull*(1-r)).addScaledVector(card.y,-pull*.6*r)
+  /** The line from a circle to its hand. It leaves the circle on the outside, below the text. */
+  lead(side:Side,hand:Vector3,out:Vector3[]){
+    const m=side==='left'?-1:1, {at,x,y}=this.wheels[side], {scale:s}=this
+    const right=hand.clone().sub(at).dot(x)*m, above=hand.clone().sub(at).dot(y)
+    const angle=Math.max(-58*degrees,Math.min(12*degrees,Math.atan2(above,right)))
+    const way=x.clone().multiplyScalar(m*Math.cos(angle)).addScaledVector(y,Math.sin(angle)), from=at.clone().addScaledVector(way,(WHEEL+.0055)*s)
+    const reach=from.distanceTo(hand)*.45, p1=from.clone().addScaledVector(way,reach), p2=hand.clone().addScaledVector(y,reach*.8)
     out.forEach((p,i)=>{
       const t=i/(out.length-1), u=1-t
-      p.set(0,0,0).addScaledVector(from,u*u*u).addScaledVector(p1,3*u*u*t).addScaledVector(p2,3*u*t*t).addScaledVector(to,t*t*t)
+      p.set(0,0,0).addScaledVector(from,u*u*u).addScaledVector(p1,3*u*u*t).addScaledVector(p2,3*u*t*t).addScaledVector(hand,t*t*t)
     })
     return out
   }

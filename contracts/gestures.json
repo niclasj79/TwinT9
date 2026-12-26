@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "hudDistanceMetres": 1.1,
   "quest": {
     "profile": "oculus-hand",
@@ -94,6 +94,7 @@
     "turn": {
       "startDegrees": 12,
       "stepDegrees": 10,
+      "outwardStepDegrees": 7,
       "returnDegrees": 2.5
     },
     "left": "mark",
@@ -103,6 +104,15 @@
       ",",
       "?",
       "!"
+    ],
+    "symbols": [
+      "'",
+      "-",
+      "/",
+      "(",
+      ")",
+      "_",
+      "="
     ]
   }
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { sides } from './composer.ts'
+import { marks, sides } from './composer.ts'
 import type { Side } from './composer.ts'
-import { START, STEP } from './dial.ts'
+import { OUT, START, STEP } from './dial.ts'
 import { drawIcon, paper, typeface } from './hud.ts'
 import { canvasMap, clamp, lamp } from './light.ts'
 import type { Light } from './light.ts'
@@ -10,18 +10,24 @@ import type { Placement } from './rig.ts'
 import { colors } from './session.ts'
 import type { Session } from './session.ts'
 
-// A held pinch opens a ring of light around the thumb. It turns with the wrist and drags
+// A held pinch opens a ring of light in the place of the circle. It turns with the wrist and drags
 // echoes of itself behind, and letting go of nothing winds it back. Lengths are millimetres.
-/** The ring shows a turn three times larger than it is, so small turns are easy to see. */
-const GAIN=3, CHIPS=55
+/** The ring shows a turn about three times larger than it is, so small turns are easy to see.
+ * An option takes 30 degrees of the ring, or 24 where seven must fit on one side. */
+const GAIN=3, WIDE=30, TIGHT=24, CHIPS=47.5
 const radians=Math.PI/180
-const centre=(slot:number)=>(START+(slot+.5)*STEP)*GAIN
-/** Where the options lie, in degrees from the top toward the side the wrist turns to. */
-export const chipAngles=(count:number)=>Array.from({length:count},(_,i)=>centre(i))
+/** Where an option lies, in degrees from the top toward the side the wrist turns to. */
+export const chipAngle=(at:number,outward=false)=>START*GAIN+(at+.5)*(outward?TIGHT:WIDE)
+/** Where a turn points on the ring, so that every step lands on its option. */
+export const shown=(turn:number,outward=false)=>Math.min(turn,START)*GAIN+Math.max(0,turn-START)*(outward?TIGHT/OUT:WIDE/STEP)
 
-const FW=212, FH=184, FPX=5
+/** Moves a low or high sign toward the middle, but leaves it low or high enough to tell apart. */
+const lift=(sign:string)=>/[.,_]/.test(sign)?-.14:sign==="'"?.18:.04
+export const FW=212, FH=184, FPX=5
 /** The options and the current choice. They stay upright while everything else turns. */
-class Fan {
+export class Fan {
+  /** Where each option was drawn, in millimetres from the middle. */
+  chips:{x:number,y:number,w:number,h:number}[]=[]
   canvas=document.createElement('canvas')
   g=this.canvas.getContext('2d')!
   private side:Side
@@ -32,7 +38,7 @@ class Fan {
   draw(options:readonly string[],slot:number,way:number,spelling:boolean):boolean{
     const {g,side,ink:look}=this, key=[options.join(' '),slot,way,spelling].join('|')
     if(key===this.key)return false
-    this.key=key
+    this.key=key;this.chips=[]
     const color=colors[side], right=(side==='left'?1:-1)*way, words=side==='right'
     const text=(label:string,x:number,y:number,size:number,ink:string,max=200,align:CanvasTextAlign='center')=>{
       g.font='720 '+size+'px '+typeface;g.fillStyle=ink;g.textAlign=align;g.textBaseline='middle';g.fillText(label,x,y,max)
@@ -43,27 +49,31 @@ class Fan {
     g.lineWidth=2.2;g.lineCap='round';g.strokeStyle=slot<0&&options.length?look.bright:look.rest
     g.beginPath();g.arc(0,0,CHIPS,-Math.PI/2-rest,-Math.PI/2+rest);g.stroke()
     options.forEach((label,i)=>{
-      const on=i===slot, a=centre(i)*radians, x=right*Math.sin(a)*CHIPS, y=-Math.cos(a)*CHIPS
+      // The left ring shows both ways at once: marks toward the other hand, symbols away from it.
+      const out=!words&&i>=marks.length, on=i===slot, a=chipAngle(out?i-marks.length:i,out)*radians
+      const x=(words?right:out?-1:1)*Math.sin(a)*CHIPS, y=-Math.cos(a)*CHIPS
       g.save();g.fillStyle=on?color:look.chip;g.strokeStyle=on?look.bright:look.line;g.lineWidth=on?1.2:.7
       if(on&&look.halo){g.shadowColor=look.halo;g.shadowBlur=26}
       g.beginPath()
       if(words){
         g.font='720 12px '+typeface
         const w=Math.min(54,g.measureText(label).width+11), from=right>0?x-9:x+9-w
-        g.roundRect(from,y-9.5,w,19,8);g.fill();g.stroke();g.restore()
+        this.chips.push({x:from,y:y-9.5,w,h:19});g.roundRect(from,y-9.5,w,19,8);g.fill();g.stroke();g.restore()
         text(label,from+w/2,y+.7,12,on?'#07172c':paper,w-6)
       }else{
-        g.arc(x,y,on?12.5:11,0,2*Math.PI);g.fill();g.stroke();g.restore()
-        text(label,x,y-(label===','||label==='.'?4:-1),on?21:18,on?'#07172c':paper)
+        this.chips.push({x:x-9,y:y-9,w:18,h:18});g.arc(x,y,(on?11.5:10)-(out?1:0),0,2*Math.PI);g.fill();g.stroke();g.restore()
+        const size=on?20:17
+        text(label,x,y+lift(label)*size,size,on?'#07172c':paper)
       }
     })
     if(slot>=0){
       const label=options[slot]
       if(words)text(label,0,1,16,look.bright,50)
-      else text(label,0,label===','||label==='.'?-8:2,42,look.bright)
+      else text(label,0,lift(label)*40,40,look.bright)
     }else if(options.length){
-      drawIcon(g,'turn',0,-6,22,look.bright,right<0)
-      text('Turn',0,14,9.5,look.bright)
+      if(words)drawIcon(g,'turn',0,-6,21,look.bright,right<0)
+      else for(const m of [-1,1])drawIcon(g,'turn',m*10,-6,16,look.bright,m<0)
+      text('Turn',0,13,9.5,look.bright)
     }else text(!words?'':spelling?'Swipe a letter':'No word yet',0,1,8.5,look.quiet,50)
     return true
   }
@@ -72,7 +82,7 @@ class Fan {
 /** How far each echo trails behind the wrist, in seconds. */
 const ECHOES=[.07,.15,.27,.42]
 class Ring {
-  /** 0 is closed and 1 is open. The letters and the strap make room for it. */
+  /** 0 is closed and 1 is open. */
   open=0
   private side:Side
   private look:Look
@@ -91,7 +101,7 @@ class Ring {
     this.fan=new Fan(side,look.fan)
     const map=(part:RingPart)=>maps[part]??null
     const sheet=canvasMap(this.fan.canvas)
-    this.lights={veil:add(map('veil'),178,7,true),glow:add(map('glow'),230,7),band:add(map('band'),176,8),star:add(map('star'),140,8),heart:add(map('heart'),90,8),
+    this.lights={veil:add(map('veil'),162,7,true),glow:add(map('glow'),230,7),band:add(map('band'),176,8),star:add(map('star'),140,8),heart:add(map('heart'),90,8),
       beam:add(map('beam'),176,9),fan:add(sheet,1,10,true),cuff:add(map('band'),176,7),cuff2:add(map('band'),176,7),spark:add(map('glow'),60,11)}
     const fan=this.lights.fan
     fan.geometry.dispose();fan.geometry=new T.PlaneGeometry(FW/1000,FH/1000)
@@ -121,7 +131,8 @@ class Ring {
       // A pinch too short to be meant shows only a glimmer.
       this.open+=((dial.sure?1:.32)-this.open)*(1-Math.exp(-dt*16))
       this.spin+=(dt*14*motion.spin)+(-this.spin*(1-Math.exp(-dt*7)))*(this.spin<-1?1:0)
-      const edge=(START+dial.options.length*STEP)*GAIN, goal=Math.max(-edge,Math.min(edge,dial.turn*GAIN))
+      const {inward,outward}=s.ways(this.side), away=dial.turn<0, own=away&&outward!==undefined, count=own?outward!:inward
+      const goal=(away?-1:1)*Math.min(shown(Math.abs(dial.turn),own),START*GAIN+count*(own?TIGHT:WIDE))
       if(Math.abs(dial.turn)>START*.5)this.way=dial.turn<0?-1:1
       this.angle+=(goal-this.angle)*(1-Math.exp(-dt*30))
       if(this.fan.draw(dial.options,dial.slot,this.way,s.c.spelling&&!s.check))lights.fan.material.map!.needsUpdate=true
@@ -140,18 +151,19 @@ class Ring {
     const magic=clamp((this.open-.4)/.45)*(1-gone)
     for(const light of [lights.band,lights.star,lights.heart,lights.cuff,lights.cuff2])light.material.color.lerpColors(tints[0],tints[1],magic)
     for(const light of [lights.glow,lights.spark,lights.beam,...this.echoes])light.material.color.copy(tints[1])
-    this.place(lights.veil,at,size,0,-14,on*.8)
-    this.place(lights.glow,at,size,0,-12,on*(this.chosen?shine.burst:shine.glow))
-    this.place(lights.band,at,size,a+sense*this.spin*.4,-9,on*shine.band,sway)
-    this.place(lights.star,at,size,-a*.8-sense*this.spin,-2,on*shine.star,-sway)
-    this.place(lights.heart,at,size,a*1.6+sense*this.spin*1.5,5,on*shine.heart,sway*.5)
-    this.place(lights.beam,at,size,a,8,on*shine.beam*(dial?.options.length||this.chosen?1:.15))
+    const rim=size*this.look.reach
+    this.place(lights.veil,at,rim,0,-14,on*.8)
+    this.place(lights.glow,at,rim,0,-12,on*(this.chosen?shine.burst:shine.glow))
+    this.place(lights.band,at,rim,a+sense*this.spin*.4,-9,on*shine.band,sway)
+    this.place(lights.star,at,rim,-a*.8-sense*this.spin,-2,on*shine.star,-sway)
+    this.place(lights.heart,at,rim,a*1.6+sense*this.spin*1.5,5,on*shine.heart,sway*.5)
+    this.place(lights.beam,at,rim,a,8,on*shine.beam*(dial?.options.length||this.chosen?1:.15))
     this.place(lights.fan,at,size,0,12,dial?.sure?Math.min(1,on*1.15):on*(dial?0:.9))
     this.echoes.forEach((light,i)=>{
       const before=this.trail[i]
       this.trail[i]+=(this.angle-before)*(1-Math.exp(-dt/ECHOES[i]))
       // An echo shows only while it trails behind.
-      this.place(light,at,size,sense*this.trail[i],-4-i*5,on*Math.min(1,Math.abs(this.angle-this.trail[i])/14)*shine.echo*(1-.19*i))
+      this.place(light,at,rim,sense*this.trail[i],-4-i*5,on*Math.min(1,Math.abs(this.angle-this.trail[i])/14)*shine.echo*(1-.19*i))
     })
     const cuffs=[lights.cuff,lights.cuff2]
     if(!wrist)for(const light of cuffs)light.visible=false

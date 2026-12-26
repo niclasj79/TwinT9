@@ -15,7 +15,7 @@ try{
   // Five sentences are done already, to keep the simulation short.
   await page.addInitScript(()=>{
     localStorage.setItem('twint9-speed-v1',JSON.stringify([{date:'',times:{twint9:[24000],system:[]}}]))
-    localStorage.getItem('twint9-speed-v1-turn')??localStorage.setItem('twint9-speed-v1-turn',
+    localStorage.getItem('twint9-speed-v1-one')??localStorage.setItem('twint9-speed-v1-one',
       JSON.stringify([{date:'',times:{twint9:[1e4,1e4,1e4,1e4,1e4],system:[7e3,7e3,7e3,7e3,7e3]}}]))
   })
   // Render VR small. Slow frames would make the simulated fingers jump.
@@ -24,7 +24,7 @@ try{
     await page.setViewportSize({width:1280,height:860});await page.waitForTimeout(200)
     await page.screenshot({path:shots+'/speed-'+name+'.png'})
   }
-  const label=async()=>(await page.locator('#enter').textContent()).trim(), note=()=>page.locator('#speed-note').textContent()
+  const label=async()=>(await page.locator('#enter').textContent()).trim(), note=()=>page.locator('#note').textContent()
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/?trial=speed')
   await page.locator('#trial').waitFor()
   assert.match(await note(),/session 1 of at most 4\. First TwinT9, in VR/)
@@ -35,7 +35,7 @@ try{
   console.log(text.trim())
   assert.doesNotMatch(text,/FAIL/)
   // VR closes by itself and the page is ready for the other keyboard.
-  await page.waitForFunction(()=>/Now the Quest keyboard/.test(document.querySelector('#speed-note').textContent),{},{timeout:15000})
+  await page.waitForFunction(()=>/Now the Quest keyboard/.test(document.querySelector('#note').textContent),{},{timeout:15000})
   assert.equal(await label(),'Continue')
   await shot('system')
   await page.locator('#enter').click()
@@ -57,13 +57,13 @@ try{
   await page.getByRole('button',{name:'TwinT9',exact:true}).click()
   await page.waitForFunction(()=>/eyes on the text/.test(document.querySelector('#ask-text').textContent))
   await page.getByRole('button',{name:'No difference'}).click()
-  await page.waitForFunction(()=>/session 2 of at most 4\. First the Quest keyboard/.test(document.querySelector('#speed-note').textContent))
+  await page.waitForFunction(()=>/session 2 of at most 4\. First the Quest keyboard/.test(document.querySelector('#note').textContent))
   const result=await page.locator('#check-text').textContent()
   console.log('\n'+result+'\n')
-  assert.match(result,/^Speed test: 1 of at most 4 sessions done\.\nSession 1: TwinT9 \d+\.\d and Quest keyboard \d+\.\d words per minute\. TwinT9 reached \d+%\. Comfort: TwinT9\. Eyes on the text: No difference\.\nEarlier, with the floating panel and the old pinch: TwinT9 7\.0 words per minute\.$/)
+  assert.match(result,/^Speed test: 1 of at most 4 sessions done\.\nSession 1: TwinT9 \d+\.\d and Quest keyboard \d+\.\d words per minute\. TwinT9 reached \d+%\. Comfort: TwinT9\. Eyes on the text: No difference\.\nWith the design before this one: TwinT9 7\.0 words per minute\.$/)
   assert.equal(await label(),'Start typing')
   await shot('next')
-  const [saved]=await page.evaluate(()=>JSON.parse(localStorage.getItem('twint9-speed-v1-turn')))
+  const [saved]=await page.evaluate(()=>JSON.parse(localStorage.getItem('twint9-speed-v1-one')))
   assert.equal(saved.times.twint9[6],null)
   assert.ok(saved.times.twint9[5]>1000 && saved.times.system.length===7 && saved.times.system.every(t=>t>0))
   assert.deepEqual(errors,[])

@@ -1,27 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { palm, slotAt, START, STEP, turned } from '../src/dial.ts'
+import { OUT, palm, slotAt, START, STEP, turned } from '../src/dial.ts'
 import { AFTER_MS, BEFORE_MS, BLINK_MS, HandGate, OPEN_MS, SURE_MS } from '../src/hand.ts'
 import { Session } from '../src/session.ts'
 import { Check } from '../src/check.ts'
-import { bindings } from '../src/composer.ts'
+import { bindings, signs } from '../src/composer.ts'
 
 const curl={facing:.1,index:1.41,middle:1,thumb:.43,ray:true}, open={facing:.8,index:1.83,middle:1.92,thumb:1.3,ray:true}
 const TAP=1<<9, LEFT=1<<5, RIGHT=1<<6
 const spin=degrees=>{const a=degrees*Math.PI/180;return {axis:{x:0,y:0,z:-1},across:{x:-Math.sin(a),y:Math.cos(a),z:0}}}
 
 test('the first option needs a clear turn, each option is a wide step, and either direction works',()=>{
-  assert.deepEqual([START,STEP],[12,10])
+  assert.deepEqual([START,STEP,OUT],[12,10,7])
+  const both=n=>({inward:n})
   let slot=-1
   const seen=[]
-  for(let a=0;a<=60;a++){const next=slotAt(a,slot,4);if(next!==slot)seen.push([a,slot=next])}
+  for(let a=0;a<=60;a++){const next=slotAt(a,slot,both(4));if(next!==slot)seen.push([a,slot=next])}
   assert.deepEqual(seen,[[12,0],[22,1],[32,2],[42,3]])
-  for(const wobble of [-1.5,1.5,-2])assert.equal(slotAt(32+wobble,2,4),2,'trembling at an edge')
-  assert.equal(slotAt(9,0,4),-1,'back to nothing')
-  assert.equal(slotAt(-25,-1,4),1)
-  assert.equal(slotAt(80,-1,3),2)
-  assert.equal(slotAt(80,-1,0),-1)
-  assert.equal(slotAt(30,3,2),1,'the list got shorter')
+  for(const wobble of [-1.5,1.5,-2])assert.equal(slotAt(32+wobble,2,both(4)),2,'trembling at an edge')
+  assert.equal(slotAt(9,0,both(4)),-1,'back to nothing')
+  assert.equal(slotAt(-25,-1,both(4)),1)
+  assert.equal(slotAt(80,-1,both(3)),2)
+  assert.equal(slotAt(80,-1,both(0)),-1)
+  assert.equal(slotAt(30,3,both(2)),1,'the list got shorter')
+})
+
+test('the left hand has marks inward and symbols outward, and a turn never slips from one to the other',()=>{
+  const left={inward:4,outward:7}, seen=[]
+  let slot=-1
+  for(let a=0;a>=-70;a--){const next=slotAt(a,slot,left);if(next!==slot)seen.push([a,slot=next])}
+  assert.deepEqual(seen,[[-12,4],[-19,5],[-26,6],[-33,7],[-40,8],[-47,9],[-54,10]])
+  assert.equal(slotAt(-24.5,6,left),6,'trembling at an edge')
+  assert.equal(slotAt(-9,4,left),-1,'back to nothing')
+  // Tracking may jump across the start. The old side is forgotten.
+  assert.deepEqual([slotAt(15,10,left),slotAt(-15,3,left),slotAt(5,10,left)],[0,4,-1])
+  assert.deepEqual([slotAt(50,-1,{inward:0,outward:0}),slotAt(-50,-1,{inward:0,outward:0})],[-1,-1])
 })
 
 test('a turn is measured about the forearm, inward is positive on both hands, and an arm swing is not a turn',()=>{
@@ -32,9 +45,9 @@ test('a turn is measured about the forearm, inward is positive on both hands, an
 })
 
 /** Play a list of [duration, buttons, turn, pose] at a frame rate, and collect what comes out. */
-function play(script,{hz=90,side='right',count=3}={}){
+function play(script,{hz=90,side='right',ways={inward:3}}={}){
   const gate=new HandGate(side), source={}, out=[]
-  gate.count=count
+  gate.ways=ways
   let now=0, sign=side==='right'?1:-1
   for(const [ms,pressed,turn=0,pose=curl] of [[300,0],...script])for(let end=now+ms;now<end;now+=1000/hz){
     const button=gate.sample({source,pose,pressed,supported:true,palm:spin(sign*turn)},now)
@@ -54,6 +67,10 @@ test('a pinch alone enters nothing, however long it is held',()=>{
 test('turn and let go enters the option, on both hands and in both directions',()=>{
   for(const side of ['left','right'])for(const hz of [72,90])for(const way of [1,-1])for(const [turn,n] of [[8,0],[17,1],[27,2],[50,3]])
     assert.deepEqual(got([[120,1],[300,1,way*turn],[400,0,way*turn]],{hz,side}),['choice '+n],[side,hz,way,turn].join())
+})
+test('an outward turn of the left hand reaches every symbol at both frame rates',()=>{
+  for(const hz of [72,90])for(let i=0;i<7;i++)
+    assert.deepEqual(got([[120,1],[300,1,-(START+(i+.5)*OUT)],[400,0,-(START+(i+.5)*OUT)]],{hz,side:'left',ways:{inward:4,outward:7}}),['choice '+(5+i)])
 })
 test('turning back to the start and letting go enters nothing',()=>{
   assert.deepEqual(got([[100,1],[200,1,30],[200,1,3],[300,0]]),['choice 0'])
@@ -128,7 +145,20 @@ test('the left hand accepts the word and enters the mark',()=>{
   assert.deepEqual([s.c.text,s.c.tokens.length],['Come home? ',2])
   const empty=english('')
   choose(empty,'left',0);assert.equal(empty.c.text,'')
+  assert.equal(choose(empty,'left',signs.indexOf('(')),'(','a symbol can come first')
   choose(empty,'right',-1);assert.match(empty.message,/Swipe first/)
+})
+test('the text shows each sign as it will be entered, with its spaces',()=>{
+  const says=(before,word,sign)=>{const s=english(before);enter(s,word);const seen=choose(s,'left',signs.indexOf(sign));assert.equal(seen,s.c.text.trimEnd());return s.c.text}
+  assert.deepEqual("'-/()_=".split('').map(sign=>says('x ','of',sign)),["x of'",'x of-','x of/','x of (','x of) ','x of_','x of='])
+  const s=english('');enter(s,'a');s.route([{side:'left',button:9}])
+  assert.equal(choose(s,'left',signs.indexOf('=')),'A =');assert.equal(s.c.text,'A = ')
+  s.route([{side:'right',button:9}])
+  assert.equal(s.c.text,'A ','Delete takes the sign and its space back')
+  assert.equal(choose(s,'left',signs.indexOf("'")),"A'",'an apostrophe takes the space away')
+  // With a word chosen on the right hand at the same time.
+  const b=english('x ');enter(b,'home');for(const h of ['right','left']){b.grip(h);b.settle(h,false)};b.turn('right',27,1);b.turn('left',-37,signs.indexOf('('))
+  assert.equal(b.view.text,'x home (');b.letGo('left',signs.indexOf('('));assert.equal(b.c.text,'x home (')
 })
 test('with both hands turned, whoever lets go first enters what the text shows',()=>{
   const both=()=>{const s=english('Come ');enter(s,'home');for(const h of ['right','left']){s.grip(h);s.settle(h,false)};s.turn('right',27,1);s.turn('left',37,2);return s}
@@ -182,6 +212,8 @@ test('each option has its own sound, and lost hands enter nothing',()=>{
   s.onSignal=(e,n)=>heard.push(e+(n??''))
   s.grip('left');s.settle('left',false);s.turn('left',17,0);s.turn('left',27,1);s.turn('left',2,-1)
   assert.deepEqual(heard,['turn1','turn2','turn0'])
+  heard.length=0;s.turn('left',-15,4);s.turn('left',-23,5);s.turn('left',2,-1)
+  assert.deepEqual(heard,['turn1','turn2','turn0'],'outward starts from the same low note')
   s.turn('left',17,0);s.release('left')
   assert.equal(s.c.text,'x ')
   assert.equal(s.dial.left,undefined)

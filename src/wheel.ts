@@ -73,13 +73,14 @@ export class Wheel {
       const hot=add(lamp(null,slice(32.5,57,degrees*radians-.63,1.26,1),7));hot.material.color.set(colors[side])
       return {button,degrees,glass,hot,kick:0}
     })
-    const label=new T.PlaneGeometry(.076,.022);label.translate(0,-.072,0);cut(label,W,TOP+LOW,TOP)
+    const label=new T.PlaneGeometry(.118,.022);label.translate(0,-.072,0);cut(label,W,TOP+LOW,TOP)
     this.solid={core:add(lamp(sheet,slice(0,18.5,0,whole,W,TOP+LOW,TOP,40),7,true)),label:add(lamp(sheet,label,6,true))}
     const map=(part:WheelPart)=>maps[part]??null
     const full=(part:WheelPart,r0:number,r1:number,size:number,order:number)=>add(lamp(map(part),slice(r0,r1,up,whole,size),order))
     this.lamps={
-      rail:add(lamp(map('rail'),slice(62.5,73,-54*radians,288*radians,150),5)),sweep:full('sweep',59,62.4,150,5),
-      mark:add(lamp(map('mark'),slice(58,74.5,up-.23,.46,150),7)),
+      // Only on the outside. The text and the other circle take the rest.
+      rail:add(lamp(map('rail'),slice(62.5,73,(side==='left'?130:-54)*radians,104*radians,150),5)),sweep:full('sweep',59,62.4,150,5),
+      mark:add(lamp(map('mark'),slice(52,62,up-.27,.54,150),7)),
       coil:add(lamp(map('coil'),slice(19,27.6,up,whole,64,64,32,48),7)),dim:full('coil',19,27.6,64,7),turbine:full('turbine',26.4,31.4,64,7),
       bolt:add(lamp(map('bolt'),new T.PlaneGeometry(.05,.05),8)),shock:full('shock',40,52,120,8)
     }
@@ -149,7 +150,9 @@ export class Wheel {
     const m=this.apart, lost=mode==='lost'||mode==='unsupported'
     this.lit+=((lost?.3:this.broken||mode!=='changing'?1:.75)-this.lit)*near(18)
     this.loose+=((dial&&!opening?1:0)-this.loose)*near(26)
-    this.wanted+=((s.c.picker && !s.check && s.c.picker.side!==side?.28:1)-this.wanted)*near(16)
+    // The other hand needs the space, or the attention, for a moment.
+    const other=side==='left'?'right':'left', busy=s.dial[other]?.sure&&!dial
+    this.wanted+=((s.c.picker && !s.check && s.c.picker.side!==side?.28:busy?.42:1)-this.wanted)*near(16)
     this.offer+=((s.c.picker&&!s.check?.2:1)-this.offer)*near(16)
     this.fresh=Math.min(1,this.fresh+dt/.16)
     // The twelfth cell closes only while swipes count.

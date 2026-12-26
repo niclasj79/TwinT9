@@ -24,6 +24,9 @@ test('Quest inputs keep the four swipes, side tap, click and menu separate', () 
   assert.ok(pinch.turn.stepDegrees >= 10 && pinch.turn.startDegrees > pinch.turn.stepDegrees)
   assert.ok(pinch.turn.startDegrees + 3 * pinch.turn.stepDegrees <= 45, 'the last mark stays within easy reach')
   assert.deepEqual(pinch.marks, ['.', ',', '?', '!'])
+  // Outward, a relaxed wrist reaches about 80 degrees. The rarest symbols lie last.
+  assert.equal(pinch.symbols.join(''), "'-/()_=")
+  assert.ok(pinch.turn.startDegrees + 6 * pinch.turn.outwardStepDegrees <= 55)
   assert.deepEqual(pointing.modes, ['ABC', '123', '?!#'])
   for (const target of ['mode', 'suggestion', 'spell', 'close']) {
     assert.ok(pointing.targets.includes(target))

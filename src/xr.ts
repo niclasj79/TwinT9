@@ -118,7 +118,7 @@ export class TrackedHand {
     const rayPose=frame.getPose(src.targetRaySpace,space)
     const pressed=readButtons(src.gamepad)
     const pose=this.evidence=measure(this.joints,hand,eye,!!rayPose)
-    this.gate.count=(s.dial[hand]?.options??s.options(hand)).length
+    this.gate.ways=s.ways(hand)
     const button=this.gate.sample({source:src,pose,pressed,supported:isQuestHand(src),palm:palm(this.joints)},now)
     if(this.gate.event==='start'){this.thumbAt(this.grip.thumb);this.palmAt(this.grip.palm)}
     s.setHand(hand,this.gate.mode)

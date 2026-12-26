@@ -14,6 +14,10 @@ import {Drill} from '../src/speed.ts'
 import {parts,Wheel} from '../src/wheel.ts'
 import {calm} from '../src/calm.ts'
 import {hero} from '../src/hero.ts'
+import {HandKeyboard} from '../src/hand-keyboard.ts'
+import {HALF} from '../src/rig.ts'
+import {chipAngle,shown} from '../src/ring.ts'
+import {OUT,START,STEP} from '../src/dial.ts'
 
 globalThis.DOMPointReadOnly??=class {constructor(x,y,z,w){Object.assign(this,{x,y,z,w})}}
 globalThis.Path2D??=Path2D
@@ -286,6 +290,61 @@ test('IWER • write a new word with the hands alone. It is known the next time'
   frame(1)
 })
 
+for(const hz of [72,90])test('IWER '+hz+' Hz • write I’m without an apostrophe, and with one from an outward turn',()=>{
+  const {state:s,swipe,choose,gesture,frame}=setup(hz)
+  // A pinch right after a swipe of the same hand would take that swipe back.
+  swipe('im');frame(20)
+  const at=s.options('right').indexOf("I'm")
+  choose('right',17+10*at)
+  assert.equal(s.c.text,"I'm ")
+  swipe('i');frame(20)
+  choose('left',-16)
+  assert.equal(s.c.text,"I'm I'")
+  swipe('m');gesture('left','tap')
+  assert.equal(s.c.text,"I'm I'm ")
+})
+test('the mark on the ring lands on the option that is chosen, both ways',()=>{
+  for(const [n,step,out] of [[4,STEP,false],[7,OUT,true]])for(let i=0;i<n;i++)assert.ok(Math.abs(shown(START+(i+.5)*step,out)-chipAngle(i,out))<1e-9)
+  assert.ok(chipAngle(3)+chipAngle(6,true)<360-20,'the two sides do not meet')
+})
+test('IWER • the left hand reaches every symbol outward and every mark inward, and a swipe follows each',()=>{
+  const {state:s,swipe,choose}=setup(), {marks,symbols}=bindings.pinch
+  for(const [i,sign] of [...marks,...symbols].entries()){
+    const out=i-marks.length
+    s.c.clear();s.c.text='x';s.c.autoSpace=false
+    choose('left',out<0?17+10*i:-(16.5+7.7*out))
+    assert.ok(s.c.text.trim().slice(1).trim()===sign,sign+' gave '+s.c.text)
+    swipe('a');assert.equal(s.c.tokens.length,1,'the swipe after '+sign)
+  }
+})
+test('IWER • the whole keyboard stays one piece while the hands move, choose and get lost',()=>{
+  globalThis.document??={createElement:()=>createCanvas(1,1)}
+  const world=setup(90), {state:s,hands,tracked,swipe,choose,gesture,point,type,frame,eye}=world, scene=new T.Scene(), keyboard=new HandKeyboard(scene,s)
+  const thumbs={left:new T.Vector3(),right:new T.Vector3()}, gaps={apart:0,frames:0}
+  s.layout='hands'
+  world.eachFrame(now=>{
+    keyboard.update(eye,{left:tracked.left.thumbPlace(thumbs.left),right:tracked.right.thumbPlace(thumbs.right)},now,true,!s.pointer,tracked)
+    const {rig}=keyboard, {left,right}=rig.wheels
+    if(!rig.ready)return
+    gaps.frames++
+    const gap=left.at.distanceTo(right.at)/rig.scale-2*HALF, both=['left','right'].every(h=>s.dial[h]?.sure)
+    if(gap>.0005)gaps.apart++
+    assert.ok(gap>-1e-9&&gap<.049&&(both||gaps.ringing||gap<.0005),'gap '+gap)
+    if(both)gaps.ringing=true
+    assert.ok(Number.isFinite(rig.card.at.x)&&rig.card.at.clone().sub(rig.board.at).dot(rig.board.y)>HALF*rig.scale,'the text is on top')
+  })
+  frame(30);swipe('home');choose('right',27);gesture('left','swipe-right')
+  hands.left.position.x-=.2;hands.right.position.y-=.25;frame(40)
+  hands.right.connected=false;frame(20);hands.left.position.z-=.1;frame(20);hands.right.connected=true;frame(40)
+  assert.deepEqual([gaps.apart,gaps.frames>300],[0,true])
+  // Both rings open: only now do the circles make room.
+  type('left');type('right')
+  for(const h of ['left','right'])for(const v of [.3,.7,1]){hands[h].updatePinchValue(v);frame(2)}
+  frame(60);assert.ok(gaps.apart>20)
+  for(const h of ['left','right'])hands[h].updatePinchValue(0)
+  frame(120)
+  const {rig}=keyboard;assert.ok(rig.wheels.left.at.distanceTo(rig.wheels.right.at)/rig.scale-2*HALF<.0005,'back together')
+})
 test('IWER • either hand can aim at the star, which changes the look and back',()=>{
   const {state:s,point,pinch}=setup(), looks=[]
   s.layout='hands';s.onSkin=k=>looks.push(k)

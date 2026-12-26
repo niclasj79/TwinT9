@@ -4,7 +4,7 @@ import { XRDevice, metaQuest3 } from 'iwer'
 import { Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import { Hud, W, H } from '../src/hud.ts'
 import { panelWidth, pinPanel } from '../src/xr.ts'
-import { bindings, marks } from '../src/composer.ts'
+import { bindings, marks, signs } from '../src/composer.ts'
 import { prompts } from '../src/check.ts'
 
 export async function prepare(s,entry){
@@ -67,7 +67,8 @@ export async function prepare(s,entry){
   }
   /** Hold a pinch, turn to an option (0 is the first), and let go. */
   async function choose(side,slot){
-    const goal=17+10*slot
+    // The first four lie inward. The symbols of the left hand follow outward. The simulated wrist reads about a tenth low.
+    const out=side==='left'?slot-marks.length:-1, goal=out<0?17+10*slot:-(16.5+7.7*out)
     for(let v=.1;v<1;v+=.1){d.hands[side].updatePinchValue(v);await pause(16)}
     d.hands[side].updatePinchValue(1)
     await wait(()=>s.dial[side]?.sure,'the ring')
@@ -121,12 +122,19 @@ export async function prepare(s,entry){
     await choose('left',2)
     await wait(()=>s.c.text==='Come home? ','question mark by a turn')
     log('PASS left pinch, turn, let go / question mark')
+    await type('im')
+    await pause(250)
+    await choose('right',s.c.matches.indexOf("I'm"))
+    await wait(()=>s.c.text==="Come home? I'm ",'I’m without an apostrophe')
+    await choose('left',signs.indexOf('('))
+    await wait(()=>s.c.text==="Come home? I'm (",'a bracket by an outward turn')
+    log("PASS I'm, and an outward turn / (")
     aim('right','mode:123')
     await wait(()=>s.mode.right==='pointing' && s.hover.right==='mode:123','ray on 123')
     await pinch('right',()=>s.board==='123','digits by ray')
     aim('right','char:7')
     await wait(()=>s.hover.right==='char:7','ray on 7')
-    await pinch('right',()=>s.c.text==='Come home? 7','digit by ray')
+    await pinch('right',()=>s.c.text==="Come home? I'm (7",'digit by ray')
     log('PASS palm out and ray / 7')
     log('Trial passed')
     // With ?trial&trace, leave VR so the page shows the session log.

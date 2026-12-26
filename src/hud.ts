@@ -18,7 +18,6 @@ const ic:Record<string,string>={
   pointer:'M3 2l18 9-8 2-3 8z M14.5 14.5L21 21',
   check:'M3 13l6 6L21 5',
   space:'M3 9v8h18V9',
-  switch:'M4 8h16l-4-4M20 16H4l4 4',
   hand:'M7 12V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 1 1 3.2 0v7-4a1.6 1.6 0 1 1 3.2 0v7c0 5-3 8-7 8-3 0-5-1-6.5-3L2 12.5c-1.1-1.9 1.1-3.5 2.6-2.1L7 13z',
   star:'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z',
   spell:'M2.5 19L8 5l5.5 14M4.6 14h6.8M21.5 11.2v7.8M21.5 15a3.6 3.8 0 1 1-7.2 0 3.6 3.8 0 1 1 7.2 0',
@@ -34,7 +33,6 @@ export function drawIcon(g:CanvasRenderingContext2D,name:string,x:number,y:numbe
   g.stroke(new Path2D(ic[name]));g.restore()
 }
 const rotate:Record<number,number>={5:-90,6:90,7:0,8:180}
-const names:Record<number,string>={0:'pinch',5:'left',6:'right',7:'forward',8:'backward',9:'tap'}
 const modes={typing:'Typing',choosing:'Choosing',pointing:'Pointing',lost:'No hand',changing:'Ready?',unsupported:'Check XR'}
 const tasks:Record<Thumb,string>={tap:'Tap',left:'Swipe left',right:'Swipe right',forward:'Swipe forward',backward:'Swipe back'}
 const pointsTo:Record<Thumb,number|null>={tap:null,left:-90,right:90,forward:0,backward:180}
@@ -136,13 +134,14 @@ export class Hud {
     }
     this.groups(wordX,397,60,880,23)
   }
-  /** The text with its unfinished word. Returns where that word starts. */
-  writing(left:number,top:number,width:number,size:number,gap:number,rows:number){
+  /** The text with its unfinished word. Returns where that word starts. `low` fills the rows from below. */
+  writing(left:number,top:number,width:number,size:number,gap:number,rows:number,low=false){
     const g=this.g, k=size/40
     g.font='600 '+size+'px '+typeface
     const {text,start,by}=this.s.view, lines=this.wrap(text,width)
     const shown=lines.slice(-rows), ink=by?colors[by]:''
     let wordX=left
+    if(low)top+=(rows-shown.length)*gap
     shown.forEach(({from,to},i)=>{
       const y=top+i*gap, done=text.slice(from,Math.max(from,Math.min(to,start))), draft=text.slice(Math.max(from,start),to)
       g.font='600 '+size+'px '+typeface
@@ -199,15 +198,11 @@ export class Hud {
     const s=this.s,isLeft=hand==='left',x=isLeft?266:734, color=colors[hand],mode=s.mode[hand]
     const typing=mode==='typing', pointing=mode==='pointing', title=isLeft?'Left hand':'Right hand'
     const top=542, mid=724, g=this.g
-    if(!s.xr)this.hit('hand:'+hand,title+' · '+modes[mode]+'. Switch to '+(pointing?'typing':'pointing'),x-206,top,412,44,false)
-    const high=this.highlight('hand:'+hand)
-    if(high)this.rect(x-206,top,412,44,16,color+'13',high)
     this.icon(pointing?'pointer':'hand',x-178,top+22,29,color,0,isLeft&&!pointing)
     this.txt(title,x-154,top+23,this.small?28:25,paper,610,150,'left')
     this.rect(x+34,top+2,168,40,20,color+'18',pointing?color:color+'40')
     this.dot(x+54,top+22,6,typing||pointing?color:soft)
-    this.txt(modes[mode],x+(s.xr?124:112),top+23,this.small?25:21,color,660,s.xr?126:92)
-    if(!s.xr)this.icon('switch',x+182,top+22,20,color)
+    this.txt(modes[mode],x+124,top+23,21,color,660,126)
     const key=(b:number,mx:number,my:number,label:string)=>{
       const id=hand+b, hot=typing&&!!this.highlight(id), pressed=s.flash[hand]===id, action=b===9||b===0
       g.save()
@@ -224,22 +219,21 @@ export class Hud {
       else this.icon('del',mx,my-17,28,ink)
       this.txt(label,mx,my+18,b===0?22:this.small?32:27,pressed?'#081526':paper,660,124)
       g.restore()
-      if(!s.xr)this.hit(id,title+' '+names[b]+' '+label,mx-68,my-42,136,84,false)
     }
     const alphabet=bindings.alphabets[s.c.language] as Record<string,string>, {picker}=s.c, picks=picker?.side===hand?picker.letters:undefined
     for(const item of bindings.typing){
       const b=item.button
       key(b,x+(b===5?-146:b===6?146:0),mid+(b===7?-92:b===8?92:0),picks&&(isLeft||b!==9)?picks[b]??'':b===9?(isLeft?{check:'Accept',spell:'Spell',space:'Space','':''}[this.tapIcon()]:'Delete'):alphabet[item[hand]])
     }
-    key(0,x+(isLeft?-146:146),mid+92,isLeft?marks.join('  '):s.xr?'Words':'Next word')
+    key(0,x+(isLeft?-146:146),mid+92,isLeft?marks.join('  '):'Words')
   }
   /** What a left tap does now. Empty while spelling, when a tap has no use of its own. */
   tapIcon(){return tapIcon(this.s)}
   /** The word choice that is on show, or -1. */
   current(){const {c,dial}=this.s;return dial.right?.sure?dial.right.slot:c.pick??(c.exact?0:-1)}
   // Keep ray targets high. Aiming far down turns the palm away and ends pointing.
-  private controls(){
-    const s=this.s, y=482, h=48, on=!!s.pointer||!s.xr
+  protected controls(){
+    const s=this.s, y=482, h=48, on=!!s.pointer
     this.g.save();this.g.globalAlpha=on?1:.6
     let x=60
     const add=(id:string,label:string,w:number,active=false,accessible=label,icon?:string)=>{
@@ -249,11 +243,9 @@ export class Hud {
     if(!s.drill)add('language',s.c.language.toUpperCase(),104,false,s.c.language==='sv'?'Swedish. Switch to English':'English. Switch to Swedish','globe')
     if(s.sprint && !s.drill)add('practice','Practice',118,s.practice,s.practice?'Hide practice sentences':'Show practice sentences')
     if(!s.drill)add('reset','',56,false,'Reset text','reset')
-    if(s.xr){
-      add('recenter','Recenter',122)
-      add('guide','',52,false,'How to type','help')
-      add('exit','Exit VR',113)
-    }
+    add('recenter','Recenter',122)
+    add('guide','',52,false,'How to type','help')
+    add('exit','Exit VR',113)
     this.g.restore()
   }
   hint(){
@@ -266,9 +258,8 @@ export class Hud {
     if(s.sprint?.phase==='countdown')return 'Get ready…  '+s.sprint.count
     if(s.drill && s.sprint?.phase==='ready')return 'Curl your fingers on both hands. It starts by itself.'
     if(s.drill && s.sprint?.phase==='result')return s.drill.left.length>1?'Well done. The next sentence comes by itself.':'Well done. That was the last one.'
-    if(s.c.cycling)return 'Click again for the next mark. Right tap takes it back.'
     if(s.c.undo?.revision===s.c.revision)return 'Right tap reopens the last word.'
-    return s.xr?'Curl your fingers to type. Open a palm outward to point.':'Swipe with the arrow keys, or select a hand label to point.'
+    return s.xr?'Curl your fingers to type. Open a palm outward to point.':'Click a letter group, or use W A S D and the arrow keys.'
   }
   /** Practice prompt, directly above the text it asks for. */
   private prompt(){
@@ -286,10 +277,8 @@ export class Hud {
       this.pill('sprint:retry','Retry',670,16,130,48,true)
       this.pill('sprint:next','Next',810,16,130,48)
     }else{
-      this.pill('sprint:prev','‹',424,16,50,48,false,'Previous sentence')
-      this.pill('sprint:next','›',482,16,50,48,false,'Next sentence')
-      this.pill('sprint:forgiving','Forgiving',548,16,130,48,p.mode==='forgiving')
-      this.pill('sprint:strict','Strict',686,16,104,48,p.mode==='strict')
+      this.pill('sprint:prev','‹',686,16,50,48,false,'Previous sentence')
+      this.pill('sprint:next','›',746,16,50,48,false,'Next sentence')
       this.pill('sprint:start','Start',806,16,134,48,true)
     }
     g.font='600 30px '+typeface
@@ -306,8 +295,8 @@ export class Hud {
     const lines:[string,string,string][]=[
       ['Swipe for a letter group','Rest your hands and curl your fingers loosely. Slide a thumb along','the side of the index finger. Left hand A–L, right hand M–Z.'],
       ['Tap the side of the index finger','Left tap accepts the word you see and adds a space.','Right tap deletes. Right after Accept, it reopens the word.'],
-      ['Pinch and hold, turn your wrist, let go','Left hand: . , ? !  Right hand: words that fit, and Spell','for new words. A pinch without a turn does nothing.'],
-      ['Open a palm outward to point','Aim and pinch for digits, symbols and settings.','Curl your fingers to type again.']
+      ['Pinch and hold, turn your wrist, let go','Left hand: inward for . , ? !  Outward for \' - / ( ) _ =','Right hand: words that fit, and Spell for new words.'],
+      ['Open a palm outward to point','Aim and pinch for digits and settings.','Curl your fingers to type again.']
     ]
     lines.forEach(([a,b,c],i)=>{
       this.txt(a,500,166+i*114,31,i%2?lilac:mint,650)

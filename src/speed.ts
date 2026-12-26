@@ -93,10 +93,15 @@ export function describe(sessions:SpeedSession[]):string{
 const KEY='twint9-speed-v1'
 type Store=Pick<Storage,'getItem'|'setItem'>
 const local=()=>{try{return globalThis.localStorage}catch{return undefined}}
+const named=(name:string,store:Store|undefined):Store|undefined=>store&&{getItem:k=>store.getItem(k+name),setItem:(k,v)=>store.setItem(k+name,v)}
 /** Every change to how typing works gets its own results, or old and new speeds would mix.
  * The floating panel, with a pinch that typed by itself, keeps the name it always had. */
 export function speedStore(layout:Layout,store:Store|undefined=local()):Store|undefined{
-  return layout==='panel'?store:store&&{getItem:k=>store.getItem(k+'-turn'),setItem:(k,v)=>store.setItem(k+'-turn',v)}
+  return named(layout==='panel'?'':'-one',store)
+}
+/** The pace with the latest earlier design: a circle at each hand, or before that the panel. */
+export function earlier(store:Store|undefined=local()):number|null{
+  return pace(loadSpeed(named('-turn',store)))??pace(loadSpeed(store))
 }
 /** Times and answers stay on this device and hold no typed text. */
 export function loadSpeed(store:Store|undefined=local()):SpeedSession[]{

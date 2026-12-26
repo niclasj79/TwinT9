@@ -1,6 +1,6 @@
 import type { Side } from './composer.ts'
 import { slotAt, turned } from './dial.ts'
-import type { Palm } from './dial.ts'
+import type { Palm, Ways } from './dial.ts'
 
 export type HandMode = 'typing' | 'choosing' | 'pointing' | 'changing' | 'lost' | 'unsupported'
 export type Evidence = { facing:number, index:number, middle:number, thumb:number, ray:boolean, gap?:number }
@@ -71,8 +71,8 @@ type Grip=Hold&{seen:number,base:Palm|null,typing:boolean,pending:number,open:nu
 export class HandGate {
   side:Side
   mode:HandMode='lost'
-  /** How many options a pinch offers now. */
-  count=0
+  /** How many options a pinch offers now, each way. */
+  ways:Ways={inward:0}
   hold?:Hold
   /** What happened to a pinch in the last sample. `short` means it was not meant as one. */
   event:''|'start'|'sure'|'let go'|'short'|'cancelled'=''
@@ -152,7 +152,7 @@ export class HandGate {
       if(palm) {
         h.base??=palm
         h.turn=turned(h.base,palm,this.side)
-        const slot=slotAt(h.turn,h.slot,this.count)
+        const slot=slotAt(h.turn,h.slot,this.ways)
         if(slot!==h.slot) h.trail.push([now,h.slot=slot])
       }
       if(!h.sure && (h.slot>=0 || now-h.at>=SURE_MS)) {

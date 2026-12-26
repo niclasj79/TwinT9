@@ -4,7 +4,7 @@ import type { Joints } from './hand.ts'
 
 // A held pinch turns like a dial. The wrist starts on "nothing", and each option
 // is a wide step of its own, so trembling and the pinch itself choose nothing.
-export const {startDegrees:START,stepDegrees:STEP,returnDegrees:BACK}=bindings.pinch.turn
+export const {startDegrees:START,stepDegrees:STEP,outwardStepDegrees:OUT,returnDegrees:BACK}=bindings.pinch.turn
 
 type V={x:number,y:number,z:number}
 const sub=(a:V,b:V):V=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z})
@@ -32,10 +32,15 @@ export function turned(from:Palm,to:Palm,side:Side):number{
   const base=flat(carried,to.axis)
   return base?Math.atan2(dot(cross(base,to.across),to.axis),dot(base,to.across))*180/Math.PI*(side==='left'?1:-1):0
 }
-/** The option under this turn, or -1 for nothing. Either direction works. `slot` is the current one. */
-export function slotAt(turn:number,slot:number,count:number):number{
-  const angle=Math.abs(turn), edge=(i:number)=>START+i*STEP
-  while(slot<count-1 && angle>=edge(slot+1))slot++
-  while(slot>=0 && (slot>=count || angle<edge(slot)-BACK))slot--
-  return slot
+/** How many options lie toward the other hand, and how many away from it. The outward ones come
+ * last in the list. Without them, both directions offer the same options. */
+export type Ways={inward:number,outward?:number}
+/** The option under this turn, or -1 for nothing. `slot` is the current one. */
+export function slotAt(turn:number,slot:number,{inward,outward}:Ways):number{
+  const out=turn<0 && outward!==undefined, first=out?inward:0, count=out?outward!:inward
+  const angle=Math.abs(turn), edge=(i:number)=>START+i*(out?OUT:STEP)
+  let at=slot>=first&&slot<first+count?slot-first:-1
+  while(at<count-1 && angle>=edge(at+1))at++
+  while(at>=0 && angle<edge(at)-BACK)at--
+  return at<0?-1:first+at
 }

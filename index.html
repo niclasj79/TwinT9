@@ -12,10 +12,7 @@
 <body>
   <header>
     <div class="brand"><img src="%BASE_URL%mark.svg" alt="" width="50" height="42">TwinT9</div>
-    <nav aria-label="Practice controls">
-      <button id="sound" class="quiet" title="Toggle sound" aria-label="Sound" aria-pressed="true">
-        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="mute" d="m16 9 6 6m-6 0 6-6"/></svg>
-      </button>
+    <nav aria-label="Main">
       <button id="skin" class="quiet" aria-label="Superhero look" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="m12 2.5 2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>
       </button>
@@ -23,30 +20,28 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.3C12 12.5 12 13 12 14m0 3v.1"/></svg>
         <span>How to type</span>
       </button>
+      <button id="menu" class="quiet" aria-label="Practice and tests">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span>Practice and tests</span>
+      </button>
       <button id="enter">
         <svg viewBox="0 0 26 24"><path d="M6 5h14c2 0 3 1 3.5 3l1 7c.5 5-5 5-7 3l-2-2q-2.5-2-5 0l-2 2c-2 2-7.5 2-7-3l1-7C3 6 4 5 6 5Z"/><path d="M7 10v1m12-1v1"/></svg>
         <span>Enter VR</span>
       </button>
     </nav>
   </header>
-  <p class="sprint-switch">Pinch test build · <a href="./">Test</a> · <a href="?free">Type freely</a> · <a href="?free&amp;panel">Floating panel</a> · <a href="?check">Switching check</a> · <a href="?free&amp;trace=1">Record a test session</a> · <a href="https://niclasj79.github.io/TwinT9/">Published build</a> · <a href="%BASE_URL%THIRD-PARTY.txt">Data and asset credits</a></p>
   <main>
-    <h1 class="sr">TwinT9 typing test</h1>
-    <p id="check-note" class="note" hidden><b>Start here.</b> Put on the headset and select Start check. It asks for one thing at a time, between your hands, and gives the result. New: a pinch types nothing by itself. Hold it, turn your wrist to choose, then let go. About 2 minutes.</p>
-    <p id="speed-note" class="note" hidden></p>
+    <h1 class="sr">TwinT9 hand keyboard</h1>
+    <div id="place"><p id="note"></p><a id="back" href="./" hidden>Back to typing</a></div>
     <section id="ask" aria-labelledby="ask-text" hidden><h2 id="ask-text"></h2><div id="ask-buttons"></div></section>
     <div id="check-result" hidden><pre id="check-text"></pre><button class="quiet" id="check-copy">Copy result</button></div>
-    <p id="keys-note" class="note" hidden>Left hand A–L, right hand M–Z, clockwise from the left. Left tap accepts the word you see. Right tap deletes. Pinch and hold, turn your wrist and let go to choose: punctuation on the left hand, words on the right. Turn to Spell for a word it does not know.</p>
-    <p id="trace-note" class="note" hidden><b>Recording is on.</b> Enter VR, type test phrases, then exit to see the summary. Hand poses and timing stay on this device unless you save them. Don’t type anything private: the order of swipes can reveal it.</p>
-    <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
-    <div id="surface" role="group" aria-label="Two-hand practice keyboard">
+    <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Your text appears here" hidden>
+    <div id="surface" role="group" aria-label="Keyboard. It looks the same in VR">
       <canvas id="hud" aria-hidden="true"></canvas>
       <div id="targets"></div>
       <output id="text" class="sr" aria-live="polite"></output>
     </div>
-    <p id="results" class="note"></p>
-    <p id="own-words" class="note" hidden>You taught TwinT9 <span id="own-count"></span>, kept in this browser only. <button id="forget" class="link">Forget</button></p>
-    <div id="switchTip"><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg> Select a hand label to switch between typing and pointing.</div>
+    <p id="results" class="note" hidden></p>
   </main>
   <dialog id="guide" aria-labelledby="guideTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close guide">×</button></form>
@@ -57,23 +52,40 @@
       <h3>Tap the side to accept or delete</h3>
       <p>Tap the side of the curled index finger with your thumb. <b class="l">Left</b> accepts the word you see and adds a space. <b class="r">Right</b> deletes one step. Right after Accept, it reopens the word.</p>
       <h3>Pinch, turn and let go to choose</h3>
-      <p>Hold thumb and index fingertip together. A ring opens around your thumb. Turn your wrist, either way, until the one you want lights up. Let go to enter it. The <b class="l">left</b> hand has punctuation, the <b class="r">right</b> hand has words that fit. Changed your mind? Turn back to the start and let go. A pinch without a turn does nothing.</p>
+      <p>Hold thumb and index fingertip together. The circle opens into a ring. Turn your wrist until the one you want lights up. Let go to enter it. Changed your mind? Turn back to the start and let go. A pinch without a turn does nothing.</p>
+      <p><b class="l">Left</b> hand, turned toward the other hand: <b>. , ? !</b><br><b class="l">Left</b> hand, turned away: <b>' - / ( ) _ =</b><br><b class="r">Right</b> hand, either way: words that fit.</p>
+      <h3>I’m, don’t, it’s</h3>
+      <p>Skip the apostrophe. Swipe only the letters and choose the word.</p>
       <h3>A word TwinT9 does not know</h3>
-      <p>Swipe it as usual. Then pinch and hold with the <b class="r">right</b> hand, turn to <b>Spell…</b>, the last choice, and let go. The wheel now shows single letters: one swipe picks each one. Right tap takes a letter back. Left tap accepts the word, and TwinT9 knows it from then on.</p>
-      <h3>Point for everything else</h3>
-      <p>Open either palm outward. Aim and pinch to choose digits, symbols or settings. Curl your fingers to type again.</p>
-      <h3>Practising on a screen?</h3>
-      <p>Click the keys, or use W A S D and Space on the left, arrow keys and Backspace on the right. There is no wrist here, so the period key steps through punctuation and Enter through the words. Q and E switch a hand to pointing.</p>
+      <p>Swipe it as usual. Then pinch and hold with the <b class="r">right</b> hand, turn to <b>Spell…</b>, the last choice, and let go. The circles now show single letters: one swipe picks each one. Right tap takes a letter back. Left tap accepts the word, and TwinT9 knows it from then on.</p>
+      <h3>Point for digits and settings</h3>
+      <p>Open either palm outward and a panel appears. Aim and pinch to select. Curl your fingers to type again.</p>
+      <h3>Without a headset</h3>
+      <p>Click the circles. The label below each circle opens its ring. Keys work too: W A S D and Space for the left hand, arrow keys and Backspace for the right, and Enter for the next word.</p>
     </section>
     <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+  <dialog id="more" aria-labelledby="moreTitle">
+    <form method="dialog"><button class="dismiss" aria-label="Close menu">×</button></form>
+    <h2 id="moreTitle">Practice and tests</h2>
+    <p>You need none of these to type. Close this and select Enter VR.</p>
+    <nav class="choices" aria-label="Practice and tests">
+      <a href="?practice"><b>Practise sentences</b><i>any time</i><span>Copy short sentences and see your speed. Works here and in VR.</span></a>
+      <a href="?check"><b>Check my gestures</b><i>2 minutes in VR</i><span>It asks for one swipe, tap or pinch at a time and shows how many came through.</span></a>
+      <a href="?speed"><b>Compare with the Quest keyboard</b><i>10 minutes</i><span>Type the same sentences with both and see which is faster.</span></a>
+      <a href="?trace=1"><b>Record a problem</b><i>in VR</i><span>Something goes wrong? Repeat it, then save hand poses and timing to a file. No pictures.</span></a>
+    </nav>
+    <div class="setting"><span>Sound</span><button id="sound" class="quiet" aria-pressed="true">On</button></div>
+    <div class="setting" id="own-words" hidden><span>TwinT9 learned <span id="own-count"></span> from you. They stay in this browser.</span><button id="forget" class="quiet">Forget</button></div>
+    <p class="fine"><a href="%BASE_URL%THIRD-PARTY.txt">Data and asset credits</a></p>
   </dialog>
   <dialog id="issue" aria-labelledby="issueTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close">×</button></form>
     <h2 id="issueTitle">Open in Quest Browser</h2>
     <p id="detail"></p>
     <div class="address"><code id="address"></code><button class="primary" id="copy">Copy link</button></div>
-    <p>You can practise here by clicking the keys. Use the hand labels to switch between typing and pointing.</p>
-    <form method="dialog"><button class="primary">Back to practice</button></form>
+    <p>Without a headset, you can still try it here by clicking the circles.</p>
+    <form method="dialog"><button class="primary">Try it here</button></form>
   </dialog>
   <dialog id="log" aria-labelledby="logTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close">×</button></form>

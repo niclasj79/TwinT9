@@ -35,6 +35,17 @@ const everyday={sv:['hej'],en:['hi','ok']}
 // almost no everyday word. Some names are also common words, so those stay as they are.
 const NAME_RANK=3000, alsoWords={sv:['axel','ben','dan','hans','matt','max','per','tom'],en:['per']}
 const people=(lang:Language)=>names.filter(name=>!alsoWords[lang].includes(name.toLowerCase()))
+// The word list has no apostrophes. These are typed by their letters alone, so I and M give I’m.
+const short=`I'm don't it's that's can't you're I've I'll didn't doesn't isn't wasn't won't wouldn't couldn't
+    shouldn't haven't hasn't hadn't aren't weren't we're they're we'll you'll they'll he's she's there's what's
+    let's who's here's I'd you'd he'd we'd they'd we've you've they've`.split(/\s+/), SHORT_RANK=100
+// Rarer than side, and about as common as hell.
+const rarer="she'll he'll she'd it'll that'll where's how's when's ain't o'clock".split(' '), RARER_RANK=2500
+/** What can follow an apostrophe. */
+const endings=['s','t','m','re','ll','ve','d']
+const bare=(word:string)=>word.replaceAll("'",'')
+/** The start of a word, up to its nth letter. */
+const upTo=(word:string,n:number)=>{let at=0;for(;at<word.length&&n>0;at++)if(word[at]!=="'")n--;return word.slice(0,at)}
 type Entry={word:string,upper:string}
 const starter=(lang:Language)=>[...new Set([...people(lang),...words[lang].split(/\s+/)])]
 const keyMaps=Object.fromEntries((['sv','en'] as const).map(lang=>[
@@ -46,11 +57,13 @@ function candidates(tokens:string[],lang:Language){
   let index=indexes[lang]
   if(!index){
     index=indexes[lang]=new Map()
-    const originals=starter(lang), caseMap=new Map(originals.map(word=>[word.toLowerCase(),word]))
+    const originals=[...starter(lang),...(lang==='en'?[...short,...rarer]:[])], caseMap=new Map(originals.map(word=>[word.toLowerCase(),word]))
     const list=lang==='en'?englishBooks:flex, called=people(lang).map(name=>name.toLowerCase())
-    const ranked=new Set([...everyday[lang],...list.slice(0,NAME_RANK),...called,...list.slice(NAME_RANK),...caseMap.keys()])
+    const lower=(words:string[])=>lang==='en'?words.map(word=>word.toLowerCase()):[]
+    const ranked=new Set([...everyday[lang],...list.slice(0,SHORT_RANK),...lower(short),...list.slice(SHORT_RANK,RARER_RANK),...lower(rarer),
+      ...list.slice(RARER_RANK,NAME_RANK),...called,...list.slice(NAME_RANK),...caseMap.keys()])
     for(const lower of ranked){
-      const word=caseMap.get(lower)??lower, upper=word.toUpperCase()
+      const word=caseMap.get(lower)??lower, upper=bare(word).toUpperCase()
       const entry={word,upper}, first=keyFor(upper[0],lang)
       for(const key of upper.length===1?[first]:[first,first+keyFor(upper[1],lang)]){
         const bucket=index.get(key)
@@ -63,12 +76,23 @@ function candidates(tokens:string[],lang:Language){
 }
 
 type Token = string // A single T9 digit or an exact Unicode letter.
-export type State = Pick<Composer,'text'|'tokens'|'swiped'|'autoSpace'|'spelling'|'pick'|'revision'|'undo'|'cycle'>
+export type State = Pick<Composer,'text'|'tokens'|'swiped'|'autoSpace'|'spelling'|'pick'|'revision'|'undo'>
 /** The last choice of the right ring: pick the letters of this word one by one. */
 export const SPELL = 'Spell…'
 /** While spelling, letters lie clockwise from the left, the way the groups do. The tap is the fifth. */
 const clockwise = map.spelling.buttons
 export const marks = map.pinch.marks
+/** All that the left ring holds: marks inward, symbols outward. */
+export const signs = [...marks,...map.pinch.symbols]
+/** How a sign joins the text. `auto` says that the text ends with a space that Accept or a mark added. */
+export function attach(text:string, char:string, auto=false):{text:string,auto:boolean} {
+  const closes=/^[,.:;?!)]$/.test(char), joins=/^['/_]$/.test(char)
+  if ((closes || joins) && auto) text=text.slice(0,-1)
+  if (char==='(' && /[^\s(]$/.test(text)) text+=' '
+  // A dash or an equals sign joins the letters it follows. After a space, it gets one on both sides.
+  const space=closes || (/^[-=]$/.test(char) && /\s$/.test(text))
+  return {text:text+char+(space?' ':''),auto:space}
+}
 const group = (t: Token, lang: Language) =>
   (map.alphabets[lang] as Record<string,string>)[t] ?? t.toUpperCase()
 const ambiguous = (t: Token) => /^[2-9]$/.test(t)
@@ -91,18 +115,16 @@ export class Composer {
   revision = 0
   /** The state before the last accepted step. Any later edit makes it stale. */
   undo?: {revision:number,to:State}
-  /** The mark entered by the last click, which the next click replaces. */
-  cycle?: {revision:number,index:number}
 
   save(): State {
-    const {text,swiped,autoSpace,spelling,pick,revision,undo,cycle}=this
-    return {text,tokens:[...this.tokens],swiped,autoSpace,spelling,pick,revision,undo,cycle}
+    const {text,swiped,autoSpace,spelling,pick,revision,undo}=this
+    return {text,tokens:[...this.tokens],swiped,autoSpace,spelling,pick,revision,undo}
   }
   restore(state: State) { Object.assign(this,state) }
   /** Undo a step that was never meant, as if it had not happened. */
   takeBack(state: State) {
     const revision = this.revision+1, still = <T extends {revision:number}>(v?:T) => v && v.revision === state.revision ? {...v,revision} : v
-    this.restore({...state,tokens:[...state.tokens],revision,undo:still(state.undo),cycle:still(state.cycle)})
+    this.restore({...state,tokens:[...state.tokens],revision,undo:still(state.undo)})
   }
   clear() {
     this.text = ''
@@ -118,8 +140,6 @@ export class Composer {
     this.pick = null
     this.revision++
   }
-  /** True while the next click on the marks would replace the one just entered. */
-  get cycling() { return this.cycle?.revision === this.revision }
   get groups() { return this.tokens.map(t => group(t,this.language)) }
   get spellIndex() { return this.tokens.findIndex(ambiguous) }
   get spellingOptions() { return [...(this.groups[this.spellIndex] ?? '')] }
@@ -143,7 +163,7 @@ export class Composer {
     this.revision++
     this.onLearn(this.own)
   }
-  get startSentence() { return !this.text.trim() || /[.!?]\s*$/.test(this.text) }
+  get startSentence() { return /(?:^|[.!?])\s*['(]*$/.test(this.text) }
   private matchCache?:{signature:string,matches:string[]}
   get matches():string[]{
     const groups=this.groups
@@ -152,10 +172,10 @@ export class Composer {
     // Include actual state as forgiving Sprint can restore an earlier revision.
     const signature=[this.language,this.revision,sentence,...this.tokens].join(':')
     if(this.matchCache?.signature===signature)return this.matchCache.matches
-    const exact:string[]=[], longer:string[]=[]
-    for(const {word,upper} of [...this.own.map(word=>({word,upper:word.toUpperCase()})),...candidates(this.tokens,this.language)]){
-      if(word.length<groups.length||!groups.every((g,i)=>g.includes(upper[i])))continue
-      const bucket=word.length===groups.length?exact:longer, form=sentence?capitalize(word):word
+    const exact:string[]=[], longer:string[]=[], after=/\p{L}'$/u.test(this.text)?endings:[]
+    for(const {word,upper} of [...[...after,...this.own].map(word=>({word,upper:bare(word).toUpperCase()})),...candidates(this.tokens,this.language)]){
+      if(upper.length<groups.length||!groups.every((g,i)=>g.includes(upper[i])))continue
+      const bucket=upper.length===groups.length?exact:longer, form=sentence?capitalize(word):word
       if(bucket.length<3&&!bucket.some(w=>w.toLowerCase()===word.toLowerCase()))bucket.push(form)
       if(exact.length===3&&longer.length===3)break
     }
@@ -170,7 +190,7 @@ export class Composer {
   }
   get exact() {
     const first = this.matches[0]
-    return first && first.length === this.tokens.length ? first : ''
+    return first && bare(first).length === this.tokens.length ? first : ''
   }
   /** The word that Accept commits. Always the same word the draft shows. */
   get shown() {
@@ -181,7 +201,7 @@ export class Composer {
     if (!this.spelling) {
       if (this.pick !== null) return this.shown
       const match = this.matches[0]
-      if (match) return match.slice(0,this.tokens.length)
+      if (match) return upTo(match,this.tokens.length)
     }
     const mixed = this.tokens.map(t=>ambiguous(t)?'·':t).join('')
     return this.startSentence ? capitalize(mixed) : mixed
@@ -260,28 +280,14 @@ export class Composer {
     const same = this.startSentence ? (w:string) => capitalize(w) === word : (w:string) => w === word
     return this.own.some(same) || candidates(this.tokens,this.language).some(e => same(e.word))
   }
-  private before(): State { return {...this.save(),undo:undefined,cycle:undefined} }
+  private before(): State { return {...this.save(),undo:undefined} }
   mark(char: string): boolean {
-    const before = this.before(), trimSpace = this.autoSpace && !this.tokens.length && /^[,.:;?!]$/.test(char)
+    const before = this.before(), auto = this.autoSpace && !this.tokens.length
     if (!this.commit(false)) return false
-    if (trimSpace) this.text = this.text.slice(0,-1)
-    this.autoSpace = /^[,.:;?!]$/.test(char)
-    this.text += char + (this.autoSpace ? ' ' : '')
+    const joined = attach(this.text,char,auto)
+    this.text = joined.text
+    this.autoSpace = joined.auto
     this.undo = {revision:++this.revision,to:before}
-    return true
-  }
-  /** Enter the first mark, or replace the one the last click entered. Only the page uses this. */
-  nextMark(): boolean {
-    if (!this.cycling) {
-      if (!this.display.trim() || !this.mark(marks[0])) return false
-      this.cycle = {revision:this.revision,index:0}
-      return true
-    }
-    const index = (this.cycle!.index+1)%marks.length
-    this.text = this.text.slice(0,-2)+marks[index]+' '
-    this.revision++
-    this.cycle = {revision:this.revision,index}
-    if (this.undo) this.undo = {...this.undo,revision:this.revision}
     return true
   }
 }

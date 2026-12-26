@@ -1,16 +1,15 @@
 import * as T from 'three'
-import { marks } from './composer.ts'
 import type { Side } from './composer.ts'
-import { drawIcon, paper, typeface } from './hud.ts'
+import { paper, typeface } from './hud.ts'
+import { offer } from './offer.ts'
 import { around, BRIGHT, circle, EMERALD, GOLD, ICE, picture, spot, TECH } from './light.ts'
-import { LOW, plan, PX, split, TOP, W } from './look.ts'
+import { body, CARD_W, LOW, plan, PX, screen, split, TEXT, TOP, W } from './look.ts'
 import type { Labels, Look } from './look.ts'
 import { colors } from './session.ts'
 
 // The superhero look, an easter egg. The letters are a machine: four plates, a core and a rail.
 // A held pinch breaks it apart into a ring of green magic. Lengths are millimetres.
 const radians=Math.PI/180
-const CW=440
 
 /** A plate with cut outer corners, centred on an angle. */
 function plate(g:CanvasRenderingContext2D,a:number,r0:number,r1:number,half:number,corner:number){
@@ -48,12 +47,7 @@ function letters(g:CanvasRenderingContext2D,side:Side,labels:Labels){
   }
   g.beginPath();g.arc(0,0,17,0,2*Math.PI);g.fillStyle='#04121ff4';g.fill();g.lineWidth=1.1;g.strokeStyle=color;g.stroke()
   if(labels[9])text(labels[9],0,.8,19,paper)
-  // Below: a held pinch, its turn, and what it offers.
-  const label=left?marks.join('  '):'Words', w=left?72:68, x=w/2, y0=63, y1=81
-  g.beginPath();g.moveTo(-x+5,y0);g.lineTo(x-5,y0);g.lineTo(x,y0+5);g.lineTo(x,y1-5);g.lineTo(x-5,y1);g.lineTo(-x+5,y1);g.lineTo(-x,y1-5);g.lineTo(-x,y0+5);g.closePath()
-  g.fillStyle='#04121fe8';g.fill();g.lineWidth=.6;g.strokeStyle=EMERALD+'a8';g.stroke()
-  drawIcon(g,'pinch',-x+10.5,71.6,12,EMERALD,false,0,2.4);drawIcon(g,'turn',-x+23.5,72.6,11,EMERALD,!left,0,2.4)
-  text(label,14,72.6,left?13:11,paper)
+  offer(g,left,{fill:'#04121ff4',line:EMERALD+'a8',icon:EMERALD,round:0})
 }
 
 const arc=(g:CanvasRenderingContext2D,r:number,from:number,to:number,w:number)=>{g.lineWidth=w;g.beginPath();g.arc(0,0,r,from*radians,to*radians);g.stroke()}
@@ -77,8 +71,8 @@ const wheel=()=>({
     // A bracket that slides along the rail to the last swipe.
     mark:picture(150,768,g=>{
       g.lineCap='butt';g.strokeStyle=ICE
-      arc(g,72.4,-101,-79,1.5);for(const d of [-101,-79]){const a=d*radians;g.lineWidth=1.5;g.beginPath();g.moveTo(Math.cos(a)*73,Math.sin(a)*73);g.lineTo(Math.cos(a)*66,Math.sin(a)*66);g.stroke()}
-      g.fillStyle=GOLD;g.shadowColor=GOLD;g.beginPath();g.moveTo(-2.6,-71);g.lineTo(2.6,-71);g.lineTo(0,-66.6);g.closePath();g.fill()
+      arc(g,60.4,-104,-76,1.6);for(const d of [-104,-76]){const a=d*radians;g.lineWidth=1.6;g.beginPath();g.moveTo(Math.cos(a)*61,Math.sin(a)*61);g.lineTo(Math.cos(a)*54,Math.sin(a)*54);g.stroke()}
+      g.fillStyle=GOLD;g.shadowColor=GOLD;g.beginPath();g.moveTo(-2.4,-59);g.lineTo(2.4,-59);g.lineTo(0,-55);g.closePath();g.fill()
     },TECH),
     coil:picture(64,512,g=>{
       g.lineCap='butt'
@@ -139,37 +133,40 @@ const echo=()=>picture(176,1024,g=>{
   g.lineWidth=1;g.beginPath();g.moveTo(0,-29);g.lineTo(0,-64);g.stroke()
   g.lineWidth=.8;g.beginPath();g.arc(0,0,63,-Math.PI/2-.3,-Math.PI/2+.3);g.stroke()
 })
-/** A plate with cut corners, brackets and a gold notch. Green while a pinch is held. */
-function frame(g:CanvasRenderingContext2D,y:number,h:number,choosing:boolean,signal=''){
-  const line=signal||(choosing?EMERALD:TECH), strong=!!signal, x0=3, x1=CW-3, y1=y+h, c=15
-  const path=(d:number)=>{g.beginPath();g.moveTo(x0+c,y+d);g.lineTo(x1-c,y+d);g.lineTo(x1-d,y+c);g.lineTo(x1-d,y1-c);g.lineTo(x1-c,y1-d);g.lineTo(x0+c,y1-d);g.lineTo(x0+d,y1-c);g.lineTo(x0+d,y+c);g.closePath()}
-  path(1);g.fillStyle='#061524e8';g.fill();g.lineWidth=strong?2.4:1.4;g.strokeStyle=line+(strong?'':'80');g.stroke()
-  g.lineWidth=3.4;g.strokeStyle=strong?line:line===TECH?ICE:line
-  for(const [x,m] of [[x0+1,1],[x1-1,-1]] as const)for(const [at,n] of [[y+1,1],[y1-1,-1]] as const){
-    g.beginPath();g.moveTo(x,at+n*(c+13));g.lineTo(x,at+n*c);g.lineTo(x+m*c,at);g.lineTo(x+m*(c+20),at);g.stroke()
+/** Cut corners, brackets and a gold notch. Green while a pinch is held. */
+function display(g:CanvasRenderingContext2D,top:number,choosing:boolean,signal=''){
+  const line=signal||(choosing?EMERALD:TECH), strong=!!signal, x0=4, x1=CARD_W-4, c=18
+  g.lineJoin='miter';screen(g,top,3,c,false);g.fillStyle='#051322ee';g.fill();g.lineWidth=strong?2.8:1.5;g.strokeStyle=line+(strong?'':'90');g.stroke()
+  g.lineWidth=3.6;g.strokeStyle=strong?line:line===TECH?ICE:line
+  for(const [x,m] of [[x0,1],[x1,-1]] as const){
+    g.beginPath();g.moveTo(x,top+c+18);g.lineTo(x,top+c+3);g.lineTo(x+m*c,top+4);g.lineTo(x+m*(c+24),top+4);g.stroke()
+    g.beginPath();g.moveTo(x,top+TEXT-34);g.lineTo(x,top+TEXT-11);g.lineTo(x+m*8,top+TEXT-4);g.lineTo(x+m*32,top+TEXT-4);g.stroke()
   }
-  g.fillStyle=GOLD;g.fillRect(CW/2-13,y,26,3)
+  g.fillStyle=GOLD;g.fillRect(CARD_W/2-16,top+2,32,3.4)
 }
-/** Two edges and a row of arrows toward the text. They spread apart as the strap gets longer. */
-function strap(side:Side){
-  const k=document.createElement('canvas'),g=k.getContext('2d')!
-  k.width=256;k.height=128
-  const fill=g.createLinearGradient(0,0,256,0)
-  fill.addColorStop(0,TECH+'2c');fill.addColorStop(1,'#071627cc');g.fillStyle=fill;g.fillRect(0,2,256,124)
-  g.fillStyle=TECH+'b4';g.fillRect(0,1,256,3);g.fillRect(0,124,256,3)
-  g.lineWidth=5;g.lineJoin='miter'
-  for(let i=0;i<5;i++){
-    const x=(side==='left'?1:-1)*11, at=30+i*47
-    g.strokeStyle=(i===2?GOLD:colors[side])+(i===2?'c0':'88')
-    g.beginPath();g.moveTo(at-x,24);g.lineTo(at+x,64);g.lineTo(at-x,104);g.stroke()
+function frame(g:CanvasRenderingContext2D,y:number,h:number){
+  const x0=3, x1=CARD_W-3, c=14, y1=y+h
+  g.beginPath();g.moveTo(x0+c,y);g.lineTo(x1-c,y);g.lineTo(x1,y+c);g.lineTo(x1,y1-c);g.lineTo(x1-c,y1);g.lineTo(x0+c,y1);g.lineTo(x0,y1-c);g.lineTo(x0,y+c);g.closePath()
+  g.fillStyle='#061524ee';g.fill();g.lineWidth=1.5;g.strokeStyle=TECH+'90';g.stroke()
+}
+/** The chassis: two edges, a honeycomb and gold bolts. */
+function chassis(g:CanvasRenderingContext2D){
+  body(g,76,16,false);g.fillStyle='#071c2fb0';g.fill()
+  g.save();g.clip();g.strokeStyle=TECH+'16';g.lineWidth=.5;g.beginPath()
+  for(let i=-16;i<17;i++)for(let k=-20;k<14;k++){
+    const x=i*9.6+(k%2?4.8:0), y=k*8.3
+    for(let n=0;n<=6;n++){const t=(n*60+30)*radians;n?g.lineTo(x+5.2*Math.cos(t),y+5.2*Math.sin(t)):g.moveTo(x+5.2*Math.cos(t),y+5.2*Math.sin(t))}
   }
-  return k
+  g.stroke();g.restore()
+  g.save();g.shadowColor=TECH;g.shadowBlur=14;body(g,76,16,false);g.lineWidth=1;g.strokeStyle=TECH+'d0';g.stroke();g.restore()
+  body(g,73.6,15,false);g.lineWidth=.35;g.strokeStyle=TECH+'70';g.stroke()
+  g.fillStyle=GOLD;for(const m of [-1,1])g.fillRect(m*137.6-.7,-20,1.4,12)
 }
 /** From this machine's blue to the ring's green, and back. */
 const white=new T.Color(1,1,1), blue=new T.Color(TECH), green=new T.Color(EMERALD)
 const over=(a:T.Color,b:T.Color)=>new T.Color(a.r/b.r,a.g/b.g,a.b/b.b)
 export const hero:Look={
-  letters, wheel, frame, strap,
+  letters, wheel, frame, screen:display, body:chassis, margin:15, reach:.84,
   ring:()=>({veil:spot('#03120ad8','#03120a00'),glow:spot(EMERALD+'90',EMERALD+'00',.05),band:band(),star:star(),heart:heart(),beam:beam(),echo:echo()}),
   wheelTint:()=>[white,over(green,blue)],
   ringTint:()=>[over(blue,green),white],

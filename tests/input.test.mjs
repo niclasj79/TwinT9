@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Session } from '../src/session.ts'
+import { Session, trays } from '../src/session.ts'
 import { HandGate, SWIPE_GRACE_MS } from '../src/hand.ts'
-import { bindings, Composer } from '../src/composer.ts'
+import { bindings, Composer, signs } from '../src/composer.ts'
 import { Sprint } from '../src/sprint.ts'
 
 const curl={facing:.1,index:1.41,middle:1,thumb:.43,ray:true}
@@ -83,7 +83,8 @@ test('hand ray alone does not imply pointing or enable clicks',()=>{
 const enter=(c,word)=>{
   for(const l of word.toUpperCase())c.add(Object.keys(bindings.alphabets[c.language]).find(k=>bindings.alphabets[c.language][k].includes(l)))
 }
-const pinch=(s,side,revision=s.c.revision)=>s.route([{side,button:0,rest:true,revision}])
+/** On the page, Enter steps through the words. */
+const step=s=>s.desktop('right0')
 const tap=(s,side)=>s.route([{side,button:9}])
 function english(text=''){
   const s=new Session()
@@ -108,23 +109,23 @@ test('real word frequency ranks the choices',()=>{
   }
 })
 
-test('on the page, a right click steps through the choices and Accept commits the word on show',()=>{
+test('on the page, Enter steps through the choices and Accept commits the word on show',()=>{
   const s=english('Come ')
   enter(s.c,'home')
   assert.deepEqual(s.c.matches,['good','home','gone'])
   for(const word of ['home','gone','good','home']){
-    pinch(s,'right')
+    step(s)
     assert.equal(s.c.display,'Come '+word)
     assert.equal(s.c.text,'Come ')
   }
   tap(s,'left')
   assert.equal(s.c.text,'Come home ')
   // Another swipe starts from the groups again, not from the earlier choice.
-  enter(s.c,'hom');pinch(s,'right');enter(s.c,'e')
+  enter(s.c,'hom');step(s);enter(s.c,'e')
   assert.equal(s.c.draft,'good')
 })
 
-test('a pinch can show a longer word, and Accept never commits a word the draft does not show',()=>{
+test('a longer word can be on show, and Accept never commits a word the draft does not show',()=>{
   const s=english('See you '), refused=[]
   s.onRefuse=side=>refused.push(side)
   enter(s.c,'tomorr')
@@ -132,7 +133,7 @@ test('a pinch can show a longer word, and Accept never commits a word the draft 
   tap(s,'left')
   assert.equal(s.c.text,'See you ')
   s.c.spelling=false
-  pinch(s,'right')
+  step(s)
   assert.equal(s.c.draft,'tomorrow')
   tap(s,'left')
   assert.equal(s.c.text,'See you tomorrow ')
@@ -140,16 +141,17 @@ test('a pinch can show a longer word, and Accept never commits a word the draft 
   tap(s,'left')
   assert.equal(s.c.text,'See you tomorrow ','an unfinished spelling')
   s.c.clear()
-  pinch(s,'right')
-  assert.deepEqual(refused,['left','left','right'])
+  step(s)
+  assert.match(s.message,/Type a word first/)
+  assert.deepEqual(refused,['left','left'])
 })
 
 test('Delete right after Accept reopens the word with its choice',()=>{
   const s=english('Come ')
-  enter(s.c,'home');pinch(s,'right');tap(s,'left')
+  enter(s.c,'home');step(s);tap(s,'left')
   tap(s,'right')
   assert.deepEqual([s.c.text,s.c.draft,s.c.tokens.length],['Come ','home',4])
-  pinch(s,'right');tap(s,'left')
+  step(s);tap(s,'left')
   assert.equal(s.c.text,'Come gone ')
   tap(s,'right');tap(s,'right')
   assert.equal(s.c.tokens.length,3,'the second Delete removes one group')
@@ -158,33 +160,52 @@ test('Delete right after Accept reopens the word with its choice',()=>{
   assert.equal(s.c.text,'Come home')
 })
 
-test('on the page, a left click steps through punctuation and Delete takes the whole step back',()=>{
+test('on the page, a click opens a ring, the next one chooses, and any other click closes it',()=>{
   const s=english('Come ')
-  enter(s.c,'home');pinch(s,'right')
-  for(const mark of ['.',',','?','!','.']){
-    pinch(s,'left')
-    assert.equal(s.c.text,'Come home'+mark+' ')
-  }
+  enter(s.c,'home')
+  s.desktop('pinch:right')
+  assert.deepEqual(s.dial.right.options,['good','home','gone','Spell…'])
+  s.desktop('pick:right:1')
+  assert.equal(s.c.text,'Come home ')
+  assert.equal(s.dial.right,undefined)
+  s.desktop('pinch:left');s.desktop('pick:left:2')
+  assert.equal(s.c.text,'Come home? ','an accepted word gives up its automatic space')
+  s.desktop('pinch:left');s.desktop('left6')
+  assert.deepEqual([s.dial.left,s.c.tokens.length],[undefined,1],'a swipe closes the ring')
+  s.desktop('pinch:right');s.desktop('pinch:left')
+  assert.deepEqual(Object.keys(s.dial),['left'],'one ring at a time')
+  s.desktop('pinch:left')
+  assert.deepEqual([s.dial.left,s.c.text],[undefined,'Come home? '],'a second click closes it')
+})
+test('on the page, signs come straight from the keys, and Delete takes a sign back with its word',()=>{
+  const s=english()
+  for(const id of ['left6',"sign:'",'right5','left9'])s.desktop(id)
+  assert.equal(s.c.text,"I'm ")
+  enter(s.c,'home');s.desktop('sign:.')
+  assert.equal(s.c.text,"I'm good. ")
   tap(s,'right')
-  assert.deepEqual([s.c.text,s.c.draft],['Come ','home'])
-  tap(s,'left');pinch(s,'left')
-  assert.equal(s.c.text,'Come home. ','an accepted word gives up its automatic space')
-  enter(s.c,'of');tap(s,'left');pinch(s,'left')
-  assert.equal(s.c.text,'Come home. Of. ','typing starts a new mark')
-  const empty=english();pinch(empty,'left')
+  assert.deepEqual([s.c.text,s.c.draft],["I'm ",'good'])
+  const empty=english();empty.desktop('sign:.')
   assert.equal(empty.c.display,'')
 })
-
-test('a pinch is dropped when the other hand changed the word in the same frame',()=>{
-  const s=english('x ')
-  enter(s.c,'home')
-  const revision=s.c.revision
-  s.route([{side:'right',button:0,rest:true,revision},{side:'left',button:7}])
-  assert.equal(s.c.pick,null)
-  assert.equal(s.c.tokens.length,5)
-  s.c.clear();s.c.text='x ';enter(s.c,'home')
-  s.route(['left','right'].map(side=>({side,button:0,rest:true,revision:s.c.revision})))
-  assert.equal(s.c.text,'x good. ')
+test('contractions need no apostrophe, and common words keep their place',()=>{
+  const first=(word,text='x ')=>{const {c}=english(text);enter(c,word);return c.matches}
+  for(const [letters,word] of [['dont',"don't"],['thats',"that's"],['cant',"can't"],['youre',"you're"],['didnt',"didn't"],['ill',"I'll"],['hell',"he'll"]])
+    assert.equal(first(letters)[0],word)
+  for(const [letters,word] of [['im',"I'm"],['its',"it's"],['were',"we're"],['well',"we'll"],['id',"I'd"]])
+    assert.ok(first(letters).includes(word),word+' '+first(letters))
+  for(const word of ['in','its','were','well','he','side'])assert.equal(first(word)[0],word)
+  assert.equal(first('dont','')[0],"Don't")
+  const {c}=english('x ')
+  enter(c,'don');assert.equal(c.draft,'don','the draft shows as many letters as were swiped')
+  enter(c,'t');assert.equal(c.draft,"don't")
+  assert.equal(c.commit(true),true);assert.equal(c.text,"x don't ")
+})
+test('after an apostrophe come the short endings, in small letters',()=>{
+  const {c}=english('x')
+  for(const [text,letters,want] of [["I'",'m','m'],["it'",'s','s'],["don'",'t','t'],["we'",'re','re'],["I'",'ve','ve'],["we'",'ll','ll'],["he'",'d','d']]){
+    c.clear();c.text=text;enter(c,letters);assert.equal(c.draft,want,text)
+  }
 })
 
 test('Swedish letters sit in the ABC and MNO groups',()=>{
@@ -242,17 +263,21 @@ test('both hands can enter a group in the same frame and invalidate a stale sugg
 
 test('a tray keeps the opposite hand live, digits persist and punctuation closes',()=>{
   const s=new Session()
-  s.desktop('hand:right')
-  s.desktop('mode:123')
-  s.desktop('left5')
+  const select=target=>s.route([{side:'right',button:0,target,revision:s.c.revision}])
+  s.setHand('right','pointing')
+  select('mode:123')
+  s.route([{side:'left',button:5}])
   assert.deepEqual(s.c.tokens,['2'])
   s.c.erase()
-  s.desktop('char:1');s.desktop('char:2')
+  select('char:1');select('char:2')
   assert.equal(s.board,'123')
-  s.desktop('mode:?!#');s.desktop('char:!')
+  select('mode:?!#');select('char:!')
   assert.equal(s.board,'ABC')
   assert.equal(s.c.text,'12! ')
-  s.desktop('hand:right')
-  s.desktop('char:1')
+  s.setHand('right','typing')
+  select('char:1')
   assert.equal(s.c.text,'12! ')
+})
+test('every symbol of the ring is also on the tray',()=>{
+  for(const sign of signs)assert.ok(trays['?!#'].includes(sign),sign)
 })

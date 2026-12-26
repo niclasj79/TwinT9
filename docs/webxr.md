@@ -6,10 +6,10 @@
 
 [Open the practice build](https://twint9.niclasj.chatgpt.site/). The field is focused on entry. Pinch × and then the field to exercise refocusing.
 
-- [main.ts](../src/main.ts) starts WebXR from a trusted button click and supplies the desktop controls.
+- [main.ts](../src/main.ts) starts WebXR from a trusted button click and opens the practice and test pages.
 - [xr.ts](../src/xr.ts) reads the frames and rays. [hand.ts](../src/hand.ts) checks each device and gates button edges against its pose.
 - [trace.ts](../src/trace.ts) keeps the opt-in session log in memory. [trial.js](../tests/trial.js) is the development simulation.
-- [session.ts](../src/session.ts) orders simultaneous events. [composer.ts](../src/composer.ts) maintains the draft and ranks local matches. [hud.ts](../src/hud.ts) draws the panel and defines the hit areas. [hand-keyboard.ts](../src/hand-keyboard.ts) places the wheels and the card at the hands. [wheel.ts](../src/wheel.ts) moves the letters and [ring.ts](../src/ring.ts) the ring of a held pinch. [calm.ts](../src/calm.ts) and [hero.ts](../src/hero.ts) draw them. [dial.ts](../src/dial.ts) measures the turn of the wrist.
+- [session.ts](../src/session.ts) orders simultaneous events. [composer.ts](../src/composer.ts) maintains the draft and ranks local matches. [hud.ts](../src/hud.ts) draws the panel and defines the hit areas. [rig.ts](../src/rig.ts) places the keyboard between the hands, and [hand-keyboard.ts](../src/hand-keyboard.ts) puts its parts together. [card.ts](../src/card.ts) draws the text, [wheel.ts](../src/wheel.ts) moves the letters, [ring.ts](../src/ring.ts) the ring of a held pinch and [lead.ts](../src/lead.ts) the lines to the hands. [page.ts](../src/page.ts) shows the same keyboard on the page. [calm.ts](../src/calm.ts) and [hero.ts](../src/hero.ts) draw them. [dial.ts](../src/dial.ts) measures the turn of the wrist.
 
 ## Headset design and trial
 
@@ -23,7 +23,7 @@ Work from `XRSession.inputSources` and match each `source.hand` by `handedness`,
 
 | Quest hand button | Role in TwinT9 |
 | --- | --- |
-| 0 | Index fingertip pinch. At rest: hold, turn and let go for a mark (left) or a word (right). While pointing: select |
+| 0 | Index fingertip pinch. At rest: hold, turn and let go for a mark or a symbol (left) or a word (right). While pointing: select |
 | 1–3 | Unused |
 | 4 | Reserved for menu, never a keyboard action |
 | 5 / 6 | Left / right swipe |
@@ -49,10 +49,10 @@ The thumb brushes the index finger on its way to the fingertip and back. The hea
 1. **Any pinch outside pointing opens the ring.** It enters nothing by itself, so it needs no settled pose first.
 2. **A pinch is meant once it lasts 160 ms or turns to an option.** A shorter one is ignored, and a tap that came with it counts. A tap near the fingertip can look like both.
 3. **When a pinch is meant, a swipe or tap from the last 200 ms before it is undone.** The text goes back to exactly what it was.
-4. **While it is held, only the turn counts.** The turn is measured about the forearm, from the wrist and two knuckles, relative to the hand's pose when the pinch began. Going back a step needs 2.5° extra, so trembling at an edge changes nothing.
+4. **While it is held, only the turn counts.** The turn is measured about the forearm, from the wrist and two knuckles, relative to the hand's pose when the pinch began. Toward the other hand is positive, and on the left hand the sign decides between marks and symbols. Going back a step needs 2.5° extra, so trembling at an edge changes nothing.
 5. **It must stay open for 60 ms to count as let go.** Tracking can flicker while the wrist turns. A hand may vanish for 200 ms. After that, the pinch ends and enters nothing.
 6. **Letting go uses the option from 70 ms before.** Opening the fingers can jerk the wrist.
-7. **For 250 ms after letting go, swipes and taps are ignored.** The core of the wheel keeps a gap for as long. After pointing, the pause is 150 ms.
+7. **For 250 ms after letting go, swipes and taps are ignored.** The core of the circle keeps a gap for as long. After pointing, the pause is 150 ms.
 
 These times are estimates. The check and the session log report how close real accidents come to them.
 
@@ -60,7 +60,7 @@ These times are estimates. The check and the session log report how close real a
 
 Use separate input adapters and a pure text reducer. Keep one state per hand, one draft per field and one immutable list of visible targets per frame. Process events in observed time order. For an exact frame tie, take direct entries first, left then right, followed by pointer actions, left then right. Record ties because their physical order is unknowable. Deduplicate identical pointer hits on the same target in the same frame. Keep both independent direct entries.
 
-Bind suggestion IDs to the draft revision. Reject stale or hidden targets instead of picking a different word under a moving ray. If a click on × wins, stop routing to that field. The demo includes [example words](../contracts/examples.json) and a small set of alternatives. In the version 4 contract, each word’s `tokens` string holds one swipe digit per letter. In Swedish, å and ä belong to group 2 and ö to group 6. Spell replaces a digit with a literal letter, and the matcher then checks that exact letter. Exact-length words rank first, in word-frequency order. Do not send hand data or entered text to a service.
+Bind suggestion IDs to the draft revision. Reject stale or hidden targets instead of picking a different word under a moving ray. If a click on × wins, stop routing to that field. The demo includes [example words](../contracts/examples.json) and a small set of alternatives. In the version 6 contract, each word’s `tokens` string holds one swipe digit per letter. In Swedish, å and ä belong to group 2 and ö to group 6. Spell replaces a digit with a literal letter, and the matcher then checks that exact letter. Exact-length words rank first, in word-frequency order. Do not send hand data or entered text to a service.
 
 ## References
 

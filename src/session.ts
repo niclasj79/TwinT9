@@ -1,13 +1,14 @@
 import type { Sprint } from './sprint.ts'
-import { bindings, Composer, marks, sides, SPELL } from './composer.ts'
+import { attach, bindings, Composer, marks, sides, signs, SPELL } from './composer.ts'
 import type {Side, State} from './composer.ts'
 import type {HandMode} from './hand.ts'
 import { Check } from './check.ts'
 import type { CheckResult } from './check.ts'
 import type { Drill } from './speed.ts'
+import type { Ways } from './dial.ts'
 
 export const colors={left:'#72f7d8',right:'#c1acff'}
-export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/@"]}
+export const trays={'123':[...'1234567890'],'?!#':[...",.?!:;'-/()_=@"]}
 /** Where the letters are in VR: in wheels at the hands, or on one panel pinned in the room. */
 export type Layout='hands'|'panel'
 /** The look at the hands. The superhero one is an easter egg. */
@@ -15,8 +16,8 @@ export type Skin='calm'|'hero'
 export const egg=/(?:^|[^\p{L}])(?:superhero|superhjälte)\P{L}*$/iu
 export type Board = 'ABC'|keyof typeof trays
 /** `late` marks a swipe the hand gate accepted just after the pose left typing.
- * `rest` marks a click on a pinch key of the page. In VR, see `Dial`. */
-export type Press = {side:Side, button:number, target?:string, revision?:number, late?:boolean, rest?:boolean}
+ * Button 0 is a pinch while pointing. For a held one, see `Dial`. */
+export type Press = {side:Side, button:number, target?:string, revision?:number, late?:boolean}
 /** A held pinch. Turning the wrist moves `slot` along the options, and letting go enters it. */
 export type Dial = {options:readonly string[], slot:number, turn:number, sure:boolean, revision:number}
 export type Signal = 'key'|'click'|'erase'|'finish'|'turn'
@@ -172,13 +173,18 @@ export class Session {
     return true
   }
   private finished():Signal|undefined{return this.sprint?.phase==='result'?'finish':undefined}
-  /** What a held pinch offers: marks on the left hand, words on the right. */
+  /** What a held pinch offers: marks and symbols on the left hand, words on the right. */
   options(side:Side):readonly string[]{
     if(this.check)return this.check.options(side)
     if(this.drill?.done || this.sprint?.native || !this.focus || this.guide)return []
-    if(side==='left')return marks
+    if(side==='left')return signs
     // The way out when no word fits is always the last option.
     return this.c.spelling?[]:this.c.spellIndex===-1?this.c.matches:[...this.c.matches,SPELL]
+  }
+  /** The left hand turns inward for marks and outward for symbols. Words lie both ways. */
+  ways(side:Side):Ways{
+    const {length}=this.dial[side]?.options??this.options(side), inward=side==='left'?Math.min(marks.length,length):length
+    return side==='left'?{inward,outward:length-inward}:{inward}
   }
   /** Fingertips meet. Nothing is chosen yet. */
   grip(side:Side){
@@ -209,7 +215,8 @@ export class Session {
     dial.turn=turn
     if(slot!==dial.slot){
       dial.slot=slot
-      this.onSignal('turn',slot+1)
+      // Both ways start from the lowest note.
+      this.onSignal('turn',side==='left'&&slot>=marks.length?slot-marks.length+1:slot+1)
       this.dirty()
     }
     return true
@@ -226,7 +233,7 @@ export class Session {
       return
     }
     if(value===SPELL){this.c.spell();this.entered(side,side+'0','click');return}
-    if(side==='left' && !this.c.display.trim()){this.notify('Type a word first.');this.onRefuse(side);return}
+    if(side==='left' && marks.includes(value) && !this.c.display.trim()){this.notify('Type a word first.');this.onRefuse(side);return}
     // With both hands turned, the text shows the right hand's word and this mark. Enter both.
     const word=side==='left'?this.dial.right?.options[this.dial.right.slot]:undefined, {pick}=this.c, before=this.c.save()
     if(word!==undefined && this.c.matches.includes(word))this.c.pick=this.c.matches.indexOf(word)
@@ -253,21 +260,16 @@ export class Session {
     const c=this.c, plain={text:c.display,start:c.text.length}, {left,right}=this.dial
     if(this.check)return plain
     const pointed=right?.options[right.slot], word=pointed===SPELL?undefined:pointed, mark=left?.options[left.slot]
-    if(word!==undefined)return {text:c.text+word+(mark??''),start:c.text.length,by:'right'}
-    if(mark===undefined || !plain.text.trim() || (c.tokens.length&&!c.shown))return c.pick===null?plain:{...plain,by:'right'}
-    const text=c.tokens.length?c.text+c.shown:c.autoSpace?c.text.slice(0,-1):c.text
-    return {text:text+mark,start:c.tokens.length?c.text.length:text.length,by:'left'}
+    if(word!==undefined)return {text:mark===undefined?c.text+word:attach(c.text+word,mark).text.trimEnd(),start:c.text.length,by:'right'}
+    if(mark===undefined || (marks.includes(mark) && !plain.text.trim()) || (c.tokens.length&&!c.shown))return c.pick===null?plain:{...plain,by:'right'}
+    const text=attach(c.text+(c.tokens.length?c.shown:''),mark,c.autoSpace&&!c.tokens.length).text.trimEnd()
+    return {text,start:c.tokens.length?c.text.length:text.length-1,by:'left'}
   }
-  /** On the page, a click steps through the marks or the words. */
-  private pinch({side,revision}:Press):boolean{
-    // The other hand just changed the text, so this pinch answers an old word.
-    if(this.sprint?.native || !this.focus || this.guide || revision!==this.c.revision)return false
-    this.message=''
-    const write=()=>side==='left'?this.c.nextMark():this.c.nextWord()
-    const done=this.sprint?this.sprint.apply(this.c,write):write()
-    this.entered(side,side+'0',this.finished()??'click')
-    if(!done)this.notify(side==='right'?(this.c.tokens.length?'No other word. Select Spell to pick letters.':'Type a word first.'):
-      this.c.tokens.length?'Not a whole word yet. Pick its letters.':'')
+  /** On the page, the Enter key steps through the words. */
+  private nextWord():boolean{
+    const write=()=>this.c.nextWord(), done=this.sprint?this.sprint.apply(this.c,write):write()
+    this.entered('right','right0',this.finished()??'click')
+    if(!done)this.notify(this.c.tokens.length?'No other word. Choose Spell to pick letters.':'Type a word first.')
     return done
   }
   // Pointer targets belong to the last presented frame. Attach the text revision
@@ -276,24 +278,26 @@ export class Session {
     const ordered=sides.flatMap(h=>presses.filter(p=>p.side===h))
     if(this.xr && this.check){this.routeCheck(ordered);return}
     for(const p of ordered) if(p.button!==0) this.routeDirect(p)
-    for(const p of ordered) if(p.rest && !this.pinch(p)) this.onRefuse(p.side)
     const used=new Set<string>()
-    for(const {side,button,target:id,revision,rest} of ordered) {
-      if(button!==0 || rest || !id || this.mode[side]!=='pointing' || used.has(id)) continue
+    for(const {side,button,target:id,revision} of ordered) {
+      if(button!==0 || !id || this.mode[side]!=='pointing' || used.has(id)) continue
       if((id.startsWith('word:')||id.startsWith('spell:'))&&revision!==this.c.revision) continue
       used.add(id)
       if(!this.focus && !['open','exit'].includes(id)) continue
-      const activate=()=>this.action(id)
-      const edits=/^(char:|word:|spell:)/.test(id)
-      if(edits && this.sprint?.native)continue
-      if(!(this.sprint&&edits?this.sprint.apply(this.c,activate):activate()))continue
-      this.entered(side,id,edits?this.finished()??'click':'click')
-      if(['close','open','exit','reset','guide'].includes(id)) break
+      if(this.select(side,id) && ['close','open','exit','reset','guide'].includes(id)) break
     }
   }
+  /** Use one control. False when it had nothing to do. */
+  private select(side:Side,id:string):boolean{
+    const activate=()=>this.action(id), edits=/^(char:|word:|spell:)/.test(id)
+    if(edits && this.sprint?.native)return false
+    if(!(this.sprint&&edits?this.sprint.apply(this.c,activate):activate()))return false
+    this.entered(side,id,edits?this.finished()??'click':'click')
+    return true
+  }
   private routeCheck(presses:Press[]){
-    for(const {side,button,target,rest} of presses){
-      if(button || rest){
+    for(const {side,button,target} of presses){
+      if(button){
         this.entered(side,side+button,'key')
         if(this.check!.press(side,button)){this.check=undefined;break}
       }else if(target && this.mode[side]==='pointing'){
@@ -357,25 +361,21 @@ export class Session {
     }
     return false
   }
-  // Screen controls simulate a change of posture explicitly. Pointing must
-  // still be selected before any ray-only keyboard actions.
+  /** A click or a key on the page. There is no wrist here, so a click opens a ring and the next
+   * click chooses from it. */
   desktop(id:string) {
     if(this.xr) return
-    if(id.startsWith('sprint:')){this.sprintControl(id);return}
-    if(id.startsWith('hand:')){
-      const h=id.slice(5) as Side
-      this.setHand(h,this.mode[h]==='typing'?'pointing':'typing')
-      this.onSignal('click')
-    }else if(/^(left|right)[05-9]$/.test(id)){
-      const side=id.slice(0,-1) as Side
-      if(this.mode[side]!=='typing') return this.notify('Switch this hand back to Typing first.')
-      const button=Number(id.slice(-1))
-      this.route([{side,button,rest:!button,revision:this.c.revision}])
-    }else if(['reset','language','open','guide','practice','drill:skip','spell'].includes(id)){
-      this.action(id)
-      this.dirty()
-    }else if(this.pointer){
-      this.route([{side:this.pointer,button:0,target:id,revision:this.c.revision}])
-    }else this.notify('Select a hand label above the keys to start pointing.')
+    const [kind,side,slot]=id.split(':') as [string,Side,string], open=sides.find(h=>this.dial[h])
+    const choose=(h:Side,at:number)=>{this.settle(h,false);this.turn(h,0,at);this.letGo(h,at)}
+    if(kind==='pick'){choose(side,Number(slot));return}
+    // Any other click closes an open ring.
+    for(const h of sides)this.release(h)
+    if(kind==='pinch'){if(open!==side){this.grip(side);this.settle(side,false)}}
+    else if(kind==='sign'){if(!this.sprint?.native){this.grip('left');choose('left',signs.indexOf(id.slice(5)))}}
+    else if(id==='right0'){if(!this.sprint?.native)this.nextWord()}
+    else if(/^(left|right)[5-9]$/.test(id))this.route([{side:id.slice(0,-1) as Side,button:Number(id.slice(-1)),revision:this.c.revision}])
+    else if(kind==='sprint')this.sprintControl(id)
+    else this.select(kind==='char'?'left':'right',id)
+    this.dirty()
   }
 }
