@@ -4,6 +4,15 @@
 
 See [how the design evolved](docs/design-progression.md), from the first floating panel to letters around each thumb.
 
+## Thumb Flight
+
+Choose **Try Thumb Flight** on the practice screen or open **How to type**. The trainer opens in a separate tab and leaves the keyboard draft alone. Use **Svenska** for Swedish. With the development server running you can also open `/flight/index.html?lang=sv`.
+
+- Tap a letter group or swipe on either pad. On a keyboard use WASD for the left hand and the arrow keys for the right. Comma, Å, Ä and Ö use separate targets.
+- Practise with hints, then turn them off. Mistakes keep you on the same letter. Repeat just the missed letters or try your own phrase.
+- Accuracy counts correct group or pointer selections divided by attempts. Spaces advance automatically. This exercise does not measure words per minute, prediction, or headset tracking.
+- Only best scores for the preset routes are stored locally, separately by language and hint mode. Custom phrases stay in the tab.
+
 ## Experiments
 
 Try [Default v5](https://twint9.niclasj.chatgpt.site/), [Wrists](https://twint9.niclasj.chatgpt.site/wrist/?wrist=1), or [Big Lists](https://twint9.niclasj.chatgpt.site/big-lists/). The two experiments are opt-in.
