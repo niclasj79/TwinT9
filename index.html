@@ -6,21 +6,26 @@
   <meta name="theme-color" content="#07192c">
   <meta name="description" content="Type with two thumbs in Quest Browser. A guided hand-tracking keyboard for WebXR, with Swedish and English word prediction.">
   <title>TwinT9 · Hand-tracked typing</title>
-  <link rel="icon" type="image/svg+xml" href="/TwinT9/mark.svg">
-  <link rel="preload" href="/TwinT9/lake.webp" as="image">
-  <script type="module" crossorigin src="/TwinT9/assets/index-DdrCs0qG.js"></script>
-  <link rel="stylesheet" crossorigin href="/TwinT9/assets/index-DRJMVnjp.css">
+  <link rel="icon" type="image/svg+xml" href="/TwinT9/pinch/mark.svg">
+  <link rel="preload" href="/TwinT9/pinch/lake.webp" as="image">
+  <script type="module" crossorigin src="/TwinT9/pinch/assets/index-CpYk5fwg.js"></script>
+  <link rel="stylesheet" crossorigin href="/TwinT9/pinch/assets/index-BXCyown8.css">
 </head>
 <body>
   <header>
-    <div class="brand"><img src="/TwinT9/mark.svg" alt="" width="50" height="42">TwinT9</div>
-    <nav aria-label="Practice controls">
-      <button id="sound" class="quiet" title="Toggle sound" aria-label="Sound" aria-pressed="true">
-        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="mute" d="m16 9 6 6m-6 0 6-6"/></svg>
+    <div class="brand"><img src="/TwinT9/pinch/mark.svg" alt="" width="50" height="42">TwinT9</div>
+    <nav aria-label="Main">
+      <a class="lab" href="https://tjugo-dorrar.niclasj.chatgpt.site/verk/03.html?trial=sentences" target="_blank" rel="noopener noreferrer">Private Lab</a>
+      <button id="skin" class="quiet" aria-label="Superhero look" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="m12 2.5 2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>
       </button>
       <button id="help" class="quiet" aria-label="How to type">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.3C12 12.5 12 13 12 14m0 3v.1"/></svg>
         <span>How to type</span>
+      </button>
+      <button id="menu" class="quiet" aria-label="Practice and tests">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span>Practice and tests</span>
       </button>
       <button id="enter">
         <svg viewBox="0 0 26 24"><path d="M6 5h14c2 0 3 1 3.5 3l1 7c.5 5-5 5-7 3l-2-2q-2.5-2-5 0l-2 2c-2 2-7.5 2-7-3l1-7C3 6 4 5 6 5Z"/><path d="M7 10v1m12-1v1"/></svg>
@@ -28,41 +33,63 @@
       </button>
     </nav>
   </header>
-  <p class="sprint-switch">TwinT9 · <a href="https://twint9.niclasj.chatgpt.site/quest-ready/">Classic headset-tested build</a> · <a href="https://twint9.niclasj.chatgpt.site/sprint/?native=1">System keyboard comparison</a> · <a href="?trace=1">Record a test session</a> · <a href="/TwinT9/THIRD-PARTY.txt">Data and asset credits</a></p>
   <main>
-    <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Press Start to type here" hidden>
-    <h1 class="sr">TwinT9 Sentence Sprint</h1>
-    <p id="wrist-note" hidden>Rest your arms. Roll the left wrist inward for symbols, and the right wrist inward for words. Pinch to choose. Reach forward to aim at 123; use the left wrist for digits.</p>
-    <p id="trace-note" hidden><b>Recording is on.</b> Enter VR, type test phrases, then exit to see the summary. Hand poses and timing stay on this device unless you save them. Don’t type anything private: the order of swipes can reveal it.</p>
-    <div id="surface" role="group" aria-label="Two-hand practice keyboard">
+    <h1 class="sr">TwinT9 hand keyboard</h1>
+    <div id="place"><p id="note"></p><a id="back" href="./" hidden>Back to typing</a></div>
+    <section id="ask" aria-labelledby="ask-text" hidden><h2 id="ask-text"></h2><div id="ask-buttons"></div></section>
+    <div id="check-result" hidden><pre id="check-text"></pre><button class="quiet" id="check-copy">Copy result</button></div>
+    <input id="native-text" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="System keyboard typing input" placeholder="Your text appears here" hidden>
+    <div id="surface" role="group" aria-label="Keyboard. It looks the same in VR">
       <canvas id="hud" aria-hidden="true"></canvas>
       <div id="targets"></div>
       <output id="text" class="sr" aria-live="polite"></output>
     </div>
-    <div id="switchTip"><svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg> Select a hand label to switch between typing and pointing.</div>
+    <p id="results" class="note" hidden></p>
   </main>
   <dialog id="guide" aria-labelledby="guideTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close guide">×</button></form>
     <h2 id="guideTitle">How to type</h2>
     <section>
-      <h3>Swipe for a letter</h3>
-      <p>Loosely curl your fingers. Slide your thumb along the side of your index finger and lift. Forward means up, back means down. Each swipe enters one letter group. Watch the word change as you go.</p>
-      <h3>Tap the side to confirm or delete</h3>
-      <p>Tap the side of the curled index finger with your thumb. <b class="l">Left</b> accepts the word and adds a space. <b class="r">Right</b> deletes one step.</p>
-      <h3>Pinch the fingertips to click</h3>
-      <p>Open either palm outward. Aim and pinch to choose a word, symbol, mode or ×. Å, Ä and Ö each have their own button. For “Hej, Åsa”, pinch the comma, release, then pinch Å with the same hand. Curl to resume typing.</p>
-      <h3>Practising on a screen?</h3>
-      <p>Select the glowing keys, then click either hand label to enable pointing. You can also use W A S D and Space on the left, arrow keys and Backspace on the right. Q and E switch hands independently.</p>
+      <h3>Swipe for a letter group</h3>
+      <p>Rest your hands and curl your fingers loosely. Slide your thumb along the side of your index finger and lift. Forward means up, back means down. The groups run clockwise from the left: <b class="l">A–L</b> on the left hand, <b class="r">M–Z</b> on the right. In Swedish, Å and Ä are with ABC, and Ö is with MNO.</p>
+      <h3>Tap the side to accept or delete</h3>
+      <p>Tap the side of the curled index finger with your thumb. <b class="l">Left</b> accepts the word you see and adds a space. <b class="r">Right</b> deletes one step. Right after Accept, it reopens the word.</p>
+      <h3>Pinch, turn and let go to choose</h3>
+      <p>Hold thumb and index fingertip together. The circle opens into a ring. Turn your wrist until the one you want lights up. Let go to enter it. Changed your mind? Turn back to the start and let go. A pinch without a turn does nothing.</p>
+      <p><b class="l">Left</b> hand, turned toward the other hand: <b>. , ? !</b><br><b class="l">Left</b> hand, turned away: <b>' - / ( ) _ =</b><br><b class="r">Right</b> hand, either way: words that fit.</p>
+      <h3>I’m, don’t, it’s</h3>
+      <p>Skip the apostrophe. Swipe only the letters and choose the word.</p>
+      <h3>A word TwinT9 does not know</h3>
+      <p>Swipe it as usual. Then pinch and hold with the <b class="r">right</b> hand, turn to <b>Spell…</b>, the last choice, and let go. The circles now show single letters: one swipe picks each one. Right tap takes a letter back. Left tap accepts the word, and TwinT9 knows it from then on.</p>
+      <h3>Point for digits and settings</h3>
+      <p>Open either palm outward and a panel appears. Aim and pinch to select. Curl your fingers to type again.</p>
+      <h3>Without a headset</h3>
+      <p>Click the circles. The label below each circle opens its ring. Keys work too: W A S D and Space for the left hand, arrow keys and Backspace for the right, and Enter for the next word.</p>
     </section>
     <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+  <dialog id="more" aria-labelledby="moreTitle">
+    <form method="dialog"><button class="dismiss" aria-label="Close menu">×</button></form>
+    <h2 id="moreTitle">Practice and tests</h2>
+    <p>You need none of these to type. Close this and select Enter VR.</p>
+    <nav class="choices" aria-label="Practice and tests">
+      <a href="?practice"><b>Practise sentences</b><i>any time</i><span>Copy short sentences and see your speed. Works here and in VR.</span></a>
+      <a href="https://tjugo-dorrar.niclasj.chatgpt.site/verk/03.html?trial=sentences" target="_blank" rel="noopener noreferrer"><b>Sentence A/B trial</b><i>Private Lab</i><span>Compare Original and Bridge on desktop, including words you need to spell. Owner sign-in required.</span></a>
+      <a href="?check"><b>Check my gestures</b><i>2 minutes in VR</i><span>It asks for one swipe, tap or pinch at a time and shows how many came through.</span></a>
+      <a href="?speed"><b>Compare with the Quest keyboard</b><i>10 minutes</i><span>Type the same sentences with both and see which is faster.</span></a>
+      <a href="?trace=1"><b>Record a problem</b><i>in VR</i><span>Something goes wrong? Repeat it, then save hand poses and timing to a file. No pictures.</span></a>
+    </nav>
+    <div class="setting"><span>Sound</span><button id="sound" class="quiet" aria-pressed="true">On</button></div>
+    <div class="setting" id="own-words" hidden><span>TwinT9 learned <span id="own-count"></span> from you. They stay in this browser.</span><button id="forget" class="quiet">Forget</button></div>
+    <p class="fine"><a href="/TwinT9/pinch/THIRD-PARTY.txt">Data and asset credits</a></p>
   </dialog>
   <dialog id="issue" aria-labelledby="issueTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close">×</button></form>
     <h2 id="issueTitle">Open in Quest Browser</h2>
     <p id="detail"></p>
     <div class="address"><code id="address"></code><button class="primary" id="copy">Copy link</button></div>
-    <p>You can practise here by clicking the keys. Use the hand labels to switch between typing and pointing.</p>
-    <form method="dialog"><button class="primary">Back to practice</button></form>
+    <p>Without a headset, you can still try it here by clicking the circles.</p>
+    <form method="dialog"><button class="primary">Try it here</button></form>
   </dialog>
   <dialog id="log" aria-labelledby="logTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close">×</button></form>
