@@ -15,5 +15,13 @@ test-results/
 *.pfx
 .local/
 captures/
+twint9-trace-*.json
+TwinT9-*.json
+TwinT9-*.csv
+TwinT9-Demo.mp4
+session-exports/
+private/
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db

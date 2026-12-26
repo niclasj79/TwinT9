@@ -114,3 +114,21 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Swedish predictor corpus (swedish-flex.json): Flex, Niklas Zechner /
+Språkbanken (2025), https://doi.org/10.23695/7kq9-6n10,
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.
+TwinT9 filtered and ranked the first 20,000 Swedish forms by forum frequency.
+
+English predictor corpus (english-books.json): Lists of the most frequently used
+(top) English words, david47k:
+https://github.com/david47k/top-english-wordlists/tree/b7585f32cee8e140001054ad5b0bbf373245c360
+CC BY 3.0 Unported: https://creativecommons.org/licenses/by/3.0/.
+Based on Google Books Ngrams English 20120701, 1950–2012:
+https://books.google.com/ngrams/info
+TwinT9 filtered to unique lowercase ASCII tokens of 2–24 letters, kept
+the first 20,000 by the original frequency order, and serialized as JSON.
+
+Generic hand contours: WebXR Input Profiles assets, Meta-contributed
+generic-hand models, distributed under MIT. See hands/LICENSE.txt.
+https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets

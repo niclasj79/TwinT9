@@ -1,0 +1,59 @@
+<section id="pairs" hidden>
+<div class="kicker">Hands-on test &nbsp; / &nbsp; Desktop</div>
+<div id="setPair">
+<h1>Compare two keyboards</h1>
+<div class="row" role="group" aria-label="Trial type">
+<button id="sentenceMode" aria-pressed="false">Full sentences</button>
+<button id="wordMode" aria-pressed="true">Matched words</button>
+</div>
+<div id="sentenceSetup" hidden>
+<p>Copy each sentence on both keyboards, including names and words outside the predictions. The first keyboard alternates. Try Original and Bridge to compare vocabularies with the same gestures.</p>
+<details><summary>Use your own sentences</summary>
+<label for="customAB">One per line, up to 12. Leave blank for the built-in set.</label>
+<textarea id="customAB" rows="3" maxlength="2612" placeholder="Ålvea har en födelsedagspresent.&#10;Var är cykelnyckeln?" spellcheck="false"></textarea>
+<p class="caption">Custom lines run in order and override the list and pair count. Use fictional names. Downloads include prompt text.</p>
+</details>
+</div>
+<div id="wordSetup">
+<p>Enter the same words on two keyboards. A warm-up teaches each layout. The starting layout alternates every pair. Use either physical keys or on-screen controls throughout.</p></div>
+<div class="card">
+<div class="row"><label class="left">A <select id="sideA"></select></label><label class="right">B <select id="sideB"></select></label>
+<select id="copyLang" aria-label="Prompt language"><option value="en">English</option><option value="sv">Svenska</option></select>
+<select id="pairCount" aria-label="Pairs"><option value="4">4 pairs</option><option selected value="8">8 pairs</option><option value="12">12 pairs</option></select>
+<select id="leadAB" aria-label="First layout"><option value="A">A first</option><option value="B">B first</option></select>
+<select id="rankMatch" aria-label="Prediction rank filter"><option value="all">Any top-three rank</option><option value="same">Match prediction rank</option></select><label>List <input type="number" id="listSeed" required min="0" max="99999" value="42"></label></div>
+<p id="sentenceHelp" class="caption" hidden>Use A W D S and the arrow keys or tap the groups. Pick a prediction with 1–3 or Space for the first. If the word is missing, choose Spell (Enter), then pick each letter by number and press Space. Enter punctuation when prompted. Spaces, case and apostrophes are automatic.</p>
+<p id="wordHelp" class="caption">Read each word, then enter one letter group per character with A W D S and the four arrow keys. Confirm the right prediction with 1, 2 or 3. Space picks the first. Backspace undoes one group. Choose Match prediction rank to keep the winning slot identical on both layouts.</p>
+<div class="row"><button id="readyAB" class="primary">Prepare warm-up</button><span id="pairWarn" role="alert"></span></div>
+</div></div>
+<div id="liveAB" hidden>
+<div class="row top"><strong id="pairTitle"></strong><button id="stopPair">End session</button></div>
+<progress id="steps"></progress>
+<div class="grid" id="doPair">
+<div class="card">
+<div class="kicker" id="kindAB"></div>
+<div id="promptAB" aria-live="polite"></div>
+<div id="copyAB" hidden></div>
+<div id="enteredAB"></div>
+<div class="row" id="suggestAB"></div>
+<p id="infoAB" role="status"></p>
+<div class="row"><button id="beginAB" class="primary">Reveal word</button><button id="undoAB">⌫ Undo</button></div>
+</div>
+<div class="card"><div id="inputsAB"></div>
+<p id="liveSentenceHelp" class="caption" hidden>Space picks the first word. Enter starts spelling when needed. Use Backspace to correct the current word. Leaving this tab restarts the sentence.</p>
+<p id="liveWordHelp" class="caption">One group per letter. Press Space for the first prediction or 1–3 to pick. Use Backspace to correct a group. Leaving this tab restarts the current word.</p></div>
+</div>
+</div>
+<div id="dataAB" hidden>
+<div class="row top"><h2 id="measuredAB">Your comparison</h2><div class="row"><button id="csvAB">Save CSV</button><button id="jsonAB">Session JSON</button><button id="resetAB">New test</button></div></div>
+<div class="card"><div id="statsAB"></div>
+<div class="matrix"><table><thead><tr><th>Layout</th><th>Median ms</th><th>Median WPM</th><th>Actions</th><th id="retriedAB">Retried words</th><th>L / R groups</th></tr></thead><tbody id="pairedAB"></tbody></table></div>
+<div id="coverageAB" hidden><h3>Spelling fallback</h3>
+<div class="matrix"><table><thead><tr><th>Layout</th><th>Spelled / words</th><th>Fallback rate</th><th>Letters spelled</th><th>First choices</th></tr></thead><tbody id="fallbackAB"></tbody></table></div>
+<p id="missingAB"></p></div>
+<div id="diffAB"></div><p id="adviceAB"></p><div class="row"><button id="drillAB" hidden>Practise missed groups</button><span id="practiceAB"></span></div>
+<details><summary>Each attempt</summary><div class="matrix"><table><thead><tr><th>Pair</th><th id="unitAB">Word</th><th>Layout</th><th>ms</th><th id="rankAB">Rank</th><th>Undo</th><th>Wrong picks</th><th>Input</th></tr></thead><tbody id="eachAB"></tbody></table></div></details>
+</div></div>
+<p id="sentenceLimits" class="caption" hidden>Desktop copy time runs from reveal to the final entry, including spelling and corrections. WPM uses five characters per word. Only completed pairs count. Every prompt is kept regardless of prediction rank. Learned words are off. These prompts deliberately stress vocabulary and cannot measure Quest tracking or typical spelling rates. Results stay in this tab until you download them.</p>
+<p id="wordLimits" class="caption">This measures desktop copy time from prompt reveal through correct selection. WPM uses five characters per word. Only prompts in both top-three lists are eligible. Timing excludes warm-ups and incomplete pairs. Hand counts are group assignments. Prediction rank, familiarity and repeated exposure can influence the difference. These trials cannot estimate wrist tracking or headset comfort. Nothing is uploaded or saved automatically.</p>
+</section>

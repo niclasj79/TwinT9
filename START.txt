@@ -1,0 +1,73 @@
+TwinT9 Lab 03 • 26 December 2026
+https://niclasj79.github.io/TwinT9/lab/
+
+SVENSKA
+
+Välj A/B trial, Full sentences och Svenska. Original och Bridge får samma meningar i växlande ordning. Välj Spell med Enter när ordet saknas, välj varje bokstav med siffrorna och bekräfta med mellanslag. Skriv skiljetecken när de visas. Övningen räknas inte. Du kan ange egna meningar, en per rad. Använd påhittade namn. Exporterna innehåller texten.
+
+Öppna Thumb flight för att öva på skärmen. Välj SV, tangentbord och bana. Växla Vägledning och välj Öva på missarna efter en bana. Det här är övning, inte ett mätresultat från Quest.
+
+1. Öppna webbsidan ovan eller public/lab/index.html i Chrome eller Edge. Ingen installation behövs på datorn.
+2. Välj SV, välj Bridge och öppna Open keyboard. Skriv hej med D, W och S. Tryck mellanslag för att bekräfta, Backspace för att ångra. Prova sedan OrbitPlus med dess nya bokstavsgrupper. Klicka på grupperna för att slippa tangenter.
+3. Under Gesture replay finns en märkt, simulerad inspelning. Import JSON läser en egen v3-logg från TwinT9 lokalt. Next failure går till nästa avvikelse. En inspelning kan avslöja text genom gesterna. Använd övningsmeningar.
+4. Research öppnar rapporten på engelska. Den kan skrivas ut.
+
+ENGLISH
+
+Choose A/B trial, then Full sentences for Original against Bridge. Use Spell (Enter), the numbered letters and Space for words outside the three predictions. Include punctuation. See experiment/README.md for scoring, custom prompts and exports.
+
+1. Open the link above or public/lab/index.html directly in a modern desktop browser. It contains the keyboards and all data. No setup or network needed for desktop use.
+2. Start with Original, type Come home. Then try Bridge. Use W A S D and the arrow keys or click the circles. Enter cycles choices, Space accepts, Backspace reopens. The header link returns to the lab.
+3. Pick SV or EN before launching. The test corpus changes too. In Practice and tests select Record a problem in a headset. After exiting the headset view choose Save full log. Gesture replay reads the version 3 JSON. The fixture is synthetic. Raw gestures could reveal text. No traces are sent to a service.
+4. Research contains the print-ready draft and references. The demonstration video is a silent, captioned desktop capture. Its timing is edited. It makes no claim about human writing speed.
+5. The Quest path requires the HTML page at a secure HTTPS origin accessible to Quest Browser with hand tracking. The public Lab has not been validated on physical hardware. The desktop file works by itself. A browser file preview might block scripts. In that case download it and open with Chrome or Edge.
+
+LIMITS
+
+The same upstream recognition engine and gestures are retained. The candidate grouping, lookup order, keyboard help, storage namespaces and experiment links change at build time or from the query string. Existing headset comparison and speed prompts are English. The trace viewer decodes the v3 schema only, reconstructs classifications and flags errors. It cannot infer intended text or track finger positions absent from a trace. Mode transitions to lost are derived events in the viewer. Test data are text proxies. Wordfreq simulations are draws from the development distribution. Independent UD test text was used only for evaluation. See TwinT9-Research.md for exact limitations and evidence.
+
+FOR DEVELOPERS
+
+The Lab uses the same src/, public/ and contracts/ as the default pinch keyboard. From the repository root, npm ci and npm run build ship the existing standalone page. Rebuild public/lab/index.html with npm run build:lab and Pandoc on PATH after changing shared code or Lab templates. Run npm test. The complete data pipeline below is optional.
+
+Use Node 24, npm, Pandoc, Python 3.12 with wordfreq 3.1.1 and NumPy. The browser scripts need Playwright, a CHROMIUM_PATH and FFmpeg for the film. Commands from the extracted directory are optional. The shipped data let you rebuild the lab without fetching the test corpora.
+
+npm ci
+npm test
+npm run build
+node experiment/export.mjs
+python experiment/benchmark.py
+node experiment/sample.mjs
+node experiment/build.mjs
+node --test experiment/*.test.mjs
+python experiment/sentences-browser.py
+python experiment/browser.py
+python experiment/film.py
+
+The benchmark fetches the two pinned Universal Dependencies test files into sibling folders if missing. The build script inserts the experiment into the stock app using esbuild. The adapted and expanded word lists in experiment and the corresponding embedded data retain CC BY-SA 4.0. See experiment/wordfreq-notices.txt for upstream sources, and the original LICENSE and public notices for the app, dictionaries and models. The two test-text corpora are not redistributed.
+
+Verification on this build
+
+• 163 upstream tests passed. The unmodified base also built successfully with TypeScript and Vite.
+• All seven choices opened in English and Swedish on Chromium, including both language-dependent mappings and desktop key entry. The 375 px-wide lab fit the browser width.
+• The viewer imported a v3 fixture generated by the actual Trace class and found a staged dropped input. Playback, seeking and Research loaded.
+• Physical hand and wrist accuracy, headset performance and comfort remain unmeasured.
+
+NYTT I UTGÅVA TVÅ • A/B trial
+
+1. Välj SV och sedan A/B trial. Behåll Bridge och OrbitPlus för att testa samma ordlista med olika bokstavsgrupper. Match prediction rank ser till att ordet ligger på samma plats i båda förslagslistorna.
+2. Välj Prepare warm-up och Reveal word. A W D S styr vänster hand och pilarna höger. Tryck en gång per bokstav. Välj ord med 1, 2 eller 3. Mellanslag tar första förslaget. Backspace ångrar en grupp. De två första orden är övning.
+3. Varje ord följs av samma ord på nästa layout. Turordningen växlar. Avbrott startar om det aktuella ordet. Avsluta med End session eller skriv färdigt.
+4. Spara CSV eller Session JSON innan du byter test. Resultaten stannar i fliken. Öva på fellästa grupper efteråt. Tiderna visar ett kort skrivprov vid skärmen. Varken handspårning eller bekvämlighet i headset prövas här.
+
+SECOND EDITION • A/B trial
+
+Open the A/B trial tab for a local paired copy test with four, eight or twelve words in either language. Start with Bridge versus OrbitPlus. See Research section 7 for the protocol and limitations. JSON includes first-position effects, pair-level timing differences, confusion records, excluded interruption count and test configuration. CSV includes the raw completed attempts. Pair zero is the guided warm-up. Warm-ups and unpaired words are excluded from summary calculations. The optional film script reproduces the earlier demo.
+
+From the extracted project root, after npm ci with Node 24, Pandoc, Python and Playwright installed
+    node experiment/build.mjs
+    node --test experiment/pairs.test.mjs
+    python experiment/pairs-browser.py
+    python experiment/browser.py
+
+The second-edition build passed 163 original tests and the TypeScript/Vite build. Three added tests exercise all 21 layout pairings in both languages and both input orders, rank matching, reproducibility and metric calculations. Chromium covered a Swedish four-pair session, input mistakes, interruption handling, missed-group practice, CSV/JSON export, and a narrow 375 px English test with on-screen buttons. Browser tests are software checks only and yield no participant timings.

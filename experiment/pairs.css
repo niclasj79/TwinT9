@@ -1,0 +1,43 @@
+#pairs [hidden]{display:none!important}
+#pairs h1{font-size:clamp(28px,4vw,51px)}
+#pairs h2{margin-block:12px}
+#pairs button:disabled{opacity:.55;cursor:default}
+#pairs button:focus-visible,#pairs select:focus-visible{outline:2px solid #ffdb82;outline-offset:3px}
+#pairs #listSeed{width:93px}
+#inputsAB{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#inputsAB button{text-align:left;padding:11px 12px;display:flex;align-items:center;font-size:clamp(15px,1.4vw,21px);font-weight:600;gap:7px}
+#inputsAB button span{font-size:15px;display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:10px;background:#060c1c}
+#inputsAB .left{border-color:#5cd2c477;background:#15413f88}
+#inputsAB .right{border-color:#c89fff77;background:#3b255c66}
+#inputsAB .glow{outline:2px solid #ffe7b0}
+#promptAB{font-size:clamp(34px,4.6vw,65px);font-weight:700;letter-spacing:-.03em;line-height:1.04;margin:16px 0}
+#enteredAB{min-height:44px;font-size:23px}
+#suggestAB{min-height:48px}
+#suggestAB button{padding:9px}
+#infoAB,#pairWarn{color:#ffdc95}
+#statsAB {font-size:19px;margin:6px 0 16px}
+#steps{width:100%;height:8px;accent-color:#74efdb}
+#pairs summary{cursor:pointer;color:#76efd4;margin:12px auto}
+#practiceAB{font-size:17px}
+@media(max-width:600px){#doPair{gap:9px;margin:5px 0}#doPair .card{padding:12px}#inputsAB button{padding:6px 9px}#promptAB{margin:8px 0}#infoAB{margin:5px auto}#enteredAB{min-height:30px}#suggestAB{gap:6px}#suggestAB button{font-size:14px;padding:5px 7px}}
+
+.pairDiff{display:grid;grid-template-columns:90px minmax(50px,1fr) 165px;align-items:center;gap:12px;line-height:1.75}
+.pairDiff span{display:block;position:relative;background:#081727;height:21px;border-radius:4px}
+.pairDiff span:after{content:'';position:absolute;left:50%;width:1px;height:100%;background:#7890a3}
+.pairDiff i{position:absolute;height:11px;top:5px;border-radius:4px}
+.pairDiff small{text-align:right;font-size:13px}
+@media(max-width:600px){.pairDiff{grid-template-columns:63px minmax(42px,1fr) 120px;font-size:13px;gap:6px}.pairDiff small{font-size:11px}}
+
+#pairs [aria-pressed=true]{color:#071923;background:#76efd4}
+#customAB{display:block;width:100%;margin-top:8px;resize:vertical;border-radius:12px;padding:12px;background:#06131f;color:inherit;border:1px solid #609196;font:inherit}
+#pairs.sentences #promptAB{font-size:clamp(23px,3vw,38px);line-height:1.28}
+#pairs.sentences #promptAB strong{color:#ffdc95;text-decoration:underline;text-underline-offset:.14em}
+#copyAB{font-size:1.125rem;color:#76efd4}
+#pairs.sentences :is(#promptAB,#copyAB,#enteredAB,#missingAB,#suggestAB button,.pairDiff){overflow-wrap:anywhere;white-space:normal}
+#pairs.sentences #enteredAB{font-size:1rem;min-height:1.6em}
+#pairs.sentences #doPair>*{min-width:0}
+#pairs.sentences .pairDiff{grid-template-columns: minmax(0,1.4fr) minmax(40px,1fr) minmax(95px,.7fr);padding:5px 0;line-height:1.35}
+#pairs.sentences #suggestAB button{max-width:100%}
+#pairs.sentences .matrix{max-width:100%;overflow-x:auto}
+#pairs.sentences #infoAB{margin:.5em 0}
+#pairs.sentences #suggestAB{min-height:40px}

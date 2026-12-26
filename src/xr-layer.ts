@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {NativeStartupGlError} from './xr-startup.ts'
 
 const vertexSource=`#version 300 es
 out vec2 uv;
@@ -61,12 +62,44 @@ function collectErrors(gl:WebGL2RenderingContext){
   return values
 }
 
+// A headset always supplies a framebuffer, so a missing one is a real failure there.
+// The development emulator draws to the canvas itself and reports null.
+function nativeFramebuffer(layer:XRWebGLLayer,emulated:boolean){
+  if(!layer.framebuffer && !emulated)throw new Error('The headset did not provide a base-layer framebuffer.')
+  return layer.framebuffer
+}
+
+// No Three state is initialized for this first submission. Use the same
+// bind/viewport/clear/unbind sequence as the physical Quest startup check.
+export function clearNativeStartup(gl:WebGL2RenderingContext,layer:XRWebGLLayer,emulated=false){
+  const framebuffer=nativeFramebuffer(layer,emulated)
+  const earlier=collectErrors(gl)
+  function step(label:string,op:()=>void){
+    op()
+    const errors=collectErrors(gl)
+    if(errors.length)throw new NativeStartupGlError(label,errors)
+  }
+  let failure:unknown
+  try{
+    step('Bind headset framebuffer',()=>gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer))
+    step('Set headset viewport',()=>gl.viewport(0,0,layer.framebufferWidth,layer.framebufferHeight))
+    step('Disable scissor',()=>gl.disable(gl.SCISSOR_TEST))
+    step('Enable color writes',()=>gl.colorMask(true,true,true,true))
+    step('Set clear color',()=>gl.clearColor(.027,.12,.25,1))
+    step('Clear headset framebuffer',()=>gl.clear(gl.COLOR_BUFFER_BIT))
+  }catch(e){failure=e}
+  try{step('Unbind headset framebuffer',()=>gl.bindFramebuffer(gl.FRAMEBUFFER,null))}catch(e){failure??=e}
+  if(failure)throw failure
+  return earlier
+}
+
 // Render into a normal color/depth target; the opaque WebXR framebuffer is used
 // only by the browser's documented bind, clear and draw path within a session frame.
 // Never inspect, attach, blit, or delete its attachments, even indirectly via Three.
-export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2RenderingContext, layer:XRWebGLLayer){
+export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2RenderingContext, layer:XRWebGLLayer, emulated=false){
   const width=layer.framebufferWidth,height=layer.framebufferHeight
-  const target=new T.WebGLRenderTarget(width,height,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false})
+  // Three writes linear light here. Eight linear bits band badly in the dark, so store sRGB.
+  const target=new T.WebGLRenderTarget(width,height,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,colorSpace:T.SRGBColorSpace})
   const camera=new T.PerspectiveCamera()
   camera.matrixAutoUpdate=false
   let program:WebGLProgram|undefined, vao:WebGLVertexArrayObject|null=null
@@ -79,8 +112,7 @@ export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2Render
     }
   }
   function bindNative(){
-    const buffer=layer.framebuffer
-    if(!buffer)throw new Error('The headset did not provide a base-layer framebuffer.')
+    const buffer=nativeFramebuffer(layer,emulated)
     gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
     gl.viewport(0,0,width,height)
     gl.disable(gl.SCISSOR_TEST)
@@ -94,18 +126,9 @@ export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2Render
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     renderer.resetState()
   }
-  function showStartupFrame(){
-    // This first submitted frame is independent of Three, textures, fonts and hands.
-    startupErrors=collectErrors(gl)
-    try{
-      bindNative()
-      assertClean('Headset framebuffer binding')
-      gl.clearColor(.027,.12,.25,1)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      assertClean('Native headset clear')
-    }finally{reset()}
-  }
-  function draw(scene:T.Scene,views:readonly XRView[]){
+  function draw(scene:T.Scene,all:readonly XRView[]){
+    // The emulator's single-eye preview gives the right eye no width on purpose.
+    const views=emulated?all.filter(view=>layer.getViewport(view)?.width):all
     if(!views.length) return false
     const rectangles=views.map(view=>{
       const v=layer.getViewport(view)
@@ -150,7 +173,7 @@ export function makeBaseLayerPresenter(renderer:T.WebGLRenderer, gl:WebGL2Render
       return true
     }finally{reset()}
   }
-  return {draw,showStartupFrame,dispose(){
+  return {draw,dispose(){
     reset()
     if(vao)gl.deleteVertexArray(vao)
     if(program)gl.deleteProgram(program)

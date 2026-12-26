@@ -1,0 +1,1692 @@
+{
+  "sizes": {
+    "en": {
+      "stock": 20188,
+      "expanded": 52839
+    },
+    "sv": {
+      "stock": 20131,
+      "expanded": 54824
+    }
+  },
+  "schemes": {
+    "Original": [
+      "abcåä",
+      "def",
+      "ghi",
+      "jkl",
+      "mnoö",
+      "pqrs",
+      "tuv",
+      "wxyz"
+    ],
+    "Motion": [
+      "wxyz",
+      "pqrs",
+      "ghi",
+      "jkl",
+      "mnoö",
+      "abcåä",
+      "tuv",
+      "def"
+    ],
+    "Frequency": [
+      "abcåä",
+      "def",
+      "ghi",
+      "jkl",
+      "mnoö",
+      "pqrs",
+      "tuv",
+      "wxyz"
+    ],
+    "Orbit": [
+      "hsu",
+      "dox",
+      "mrz",
+      "gpväå",
+      "bknö",
+      "efjw",
+      "cit",
+      "alqy"
+    ],
+    "OrbitRank": [
+      "hsu",
+      "dox",
+      "mrz",
+      "gpväå",
+      "bknö",
+      "efjw",
+      "cit",
+      "alqy"
+    ],
+    "Bridge": [
+      "abcåä",
+      "def",
+      "ghi",
+      "jkl",
+      "mnoö",
+      "pqrs",
+      "tuv",
+      "wxyz"
+    ],
+    "OrbitPlus": [
+      "hsu",
+      "dox",
+      "mrz",
+      "gpväå",
+      "bknö",
+      "efjw",
+      "cit",
+      "alqy"
+    ]
+  },
+  "pins": {
+    "en": [
+      "UD_English-EWT",
+      "491be069d36e378f67c29f183699eea88308ea42",
+      "en_ewt"
+    ],
+    "sv": [
+      "UD_Swedish-Talbanken",
+      "0185ae1fb4728ae501bf2a329b958e6c6acb9c8d",
+      "sv_talbanken"
+    ]
+  },
+  "data": {
+    "en": {
+      "n": 2077,
+      "ci": {
+        "Original": [
+          0.0,
+          0.0
+        ],
+        "Motion": [
+          0.0,
+          0.0
+        ],
+        "Frequency": [
+          0.14315053556301863,
+          0.441873024401461
+        ],
+        "Orbit": [
+          2.7558591187660517,
+          3.416884569867562
+        ],
+        "OrbitRank": [
+          1.6541807277993705,
+          2.327457897023222
+        ],
+        "Bridge": [
+          3.60026252603922,
+          4.222901562415729
+        ],
+        "OrbitPlus": [
+          6.319543044223559,
+          7.179857510669065
+        ]
+      },
+      "external": {
+        "Original": {
+          "words": 21670,
+          "letters": 95792,
+          "top1": 18413,
+          "top3": 19647,
+          "oov": 1917,
+          "ambiguous": 10186,
+          "ring": 1234,
+          "spell": 2023,
+          "extra": 13660,
+          "repeat": 9469,
+          "reversal": 8826,
+          "left": 75254,
+          "actions": 131122,
+          "within": 109452,
+          "same": 52473,
+          "examples": [
+            [
+              86,
+              "if",
+              [
+                "he",
+                "if",
+                "i'd"
+              ]
+            ],
+            [
+              70,
+              "me",
+              [
+                "of",
+                "me",
+                "ne"
+              ]
+            ],
+            [
+              59,
+              "com",
+              [
+                "ann",
+                "con",
+                "com"
+              ]
+            ],
+            [
+              51,
+              "no",
+              [
+                "on",
+                "no",
+                "mm"
+              ]
+            ],
+            [
+              48,
+              "go",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              39,
+              "i'm",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              38,
+              "food",
+              [
+                "done",
+                "food",
+                "fond"
+              ]
+            ],
+            [
+              36,
+              "us",
+              [
+                "up",
+                "us",
+                "tr"
+              ]
+            ]
+          ]
+        },
+        "Motion": {
+          "words": 21670,
+          "letters": 95792,
+          "top1": 18413,
+          "top3": 19647,
+          "oov": 1917,
+          "ambiguous": 10186,
+          "ring": 1234,
+          "spell": 2023,
+          "extra": 13660,
+          "repeat": 9469,
+          "reversal": 7962,
+          "left": 62491,
+          "actions": 131122,
+          "within": 109452,
+          "same": 51633,
+          "examples": [
+            [
+              86,
+              "if",
+              [
+                "he",
+                "if",
+                "i'd"
+              ]
+            ],
+            [
+              70,
+              "me",
+              [
+                "of",
+                "me",
+                "ne"
+              ]
+            ],
+            [
+              59,
+              "com",
+              [
+                "ann",
+                "con",
+                "com"
+              ]
+            ],
+            [
+              51,
+              "no",
+              [
+                "on",
+                "no",
+                "mm"
+              ]
+            ],
+            [
+              48,
+              "go",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              39,
+              "i'm",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              38,
+              "food",
+              [
+                "done",
+                "food",
+                "fond"
+              ]
+            ],
+            [
+              36,
+              "us",
+              [
+                "up",
+                "us",
+                "tr"
+              ]
+            ]
+          ]
+        },
+        "Frequency": {
+          "words": 21670,
+          "letters": 95792,
+          "top1": 18477,
+          "top3": 19665,
+          "oov": 1917,
+          "ambiguous": 10186,
+          "ring": 1188,
+          "spell": 2005,
+          "extra": 13586,
+          "repeat": 9469,
+          "reversal": 8826,
+          "left": 75269,
+          "actions": 131048,
+          "within": 109378,
+          "same": 52431,
+          "examples": [
+            [
+              86,
+              "if",
+              [
+                "he",
+                "if",
+                "i'd"
+              ]
+            ],
+            [
+              70,
+              "me",
+              [
+                "of",
+                "me",
+                "md"
+              ]
+            ],
+            [
+              59,
+              "com",
+              [
+                "ann",
+                "con",
+                "com"
+              ]
+            ],
+            [
+              51,
+              "no",
+              [
+                "on",
+                "no",
+                "mm"
+              ]
+            ],
+            [
+              48,
+              "go",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              39,
+              "i'm",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              38,
+              "food",
+              [
+                "done",
+                "food",
+                "dome"
+              ]
+            ],
+            [
+              36,
+              "us",
+              [
+                "up",
+                "us",
+                "vs"
+              ]
+            ]
+          ]
+        },
+        "Orbit": {
+          "words": 21670,
+          "letters": 95792,
+          "top1": 19083,
+          "top3": 19662,
+          "oov": 1917,
+          "ambiguous": 10378,
+          "ring": 579,
+          "spell": 2008,
+          "extra": 13586,
+          "repeat": 9085,
+          "reversal": 8121,
+          "left": 63846,
+          "actions": 131048,
+          "within": 109378,
+          "same": 51764,
+          "examples": [
+            [
+              59,
+              "com",
+              [
+                "tom",
+                "com",
+                "tor"
+              ]
+            ],
+            [
+              31,
+              "www",
+              [
+                "few",
+                "fee",
+                "jew"
+              ]
+            ],
+            [
+              26,
+              "use",
+              [
+                "she",
+                "use",
+                "sue"
+              ]
+            ],
+            [
+              26,
+              "its",
+              [
+                "it's",
+                "its",
+                "tis"
+              ]
+            ],
+            [
+              16,
+              "war",
+              [
+                "far",
+                "war",
+                "ear"
+              ]
+            ],
+            [
+              12,
+              "th",
+              [
+                "is",
+                "th",
+                "ch"
+              ]
+            ],
+            [
+              12,
+              "fast",
+              [
+                "east",
+                "fast"
+              ]
+            ],
+            [
+              11,
+              "net",
+              [
+                "bet",
+                "net",
+                "nec"
+              ]
+            ]
+          ]
+        },
+        "OrbitRank": {
+          "words": 21670,
+          "letters": 95792,
+          "top1": 18847,
+          "top3": 19649,
+          "oov": 1917,
+          "ambiguous": 10378,
+          "ring": 802,
+          "spell": 2021,
+          "extra": 13634,
+          "repeat": 9085,
+          "reversal": 8121,
+          "left": 63622,
+          "actions": 131096,
+          "within": 109426,
+          "same": 51987,
+          "examples": [
+            [
+              164,
+              "on",
+              [
+                "ok",
+                "on",
+                "db"
+              ]
+            ],
+            [
+              59,
+              "com",
+              [
+                "tom",
+                "com",
+                "tor"
+              ]
+            ],
+            [
+              32,
+              "it's",
+              [
+                "its",
+                "it's",
+                "tis"
+              ]
+            ],
+            [
+              31,
+              "www",
+              [
+                "few",
+                "fee",
+                "jew"
+              ]
+            ],
+            [
+              26,
+              "use",
+              [
+                "she",
+                "use",
+                "sue"
+              ]
+            ],
+            [
+              17,
+              "let",
+              [
+                "yet",
+                "let",
+                "aft"
+              ]
+            ],
+            [
+              16,
+              "guys",
+              [
+                "phys",
+                "guys"
+              ]
+            ],
+            [
+              12,
+              "uk",
+              [
+                "un",
+                "uk",
+                "sn"
+              ]
+            ]
+          ]
+        },
+        "Bridge": {
+          "words": 21670,
+          "letters": 95792,
+          "top1": 19259,
+          "top3": 20524,
+          "oov": 879,
+          "ambiguous": 12624,
+          "ring": 1265,
+          "spell": 1146,
+          "extra": 6794,
+          "repeat": 9469,
+          "reversal": 8826,
+          "left": 72033,
+          "actions": 124256,
+          "within": 102586,
+          "same": 49042,
+          "examples": [
+            [
+              86,
+              "if",
+              [
+                "he",
+                "if",
+                "i'd"
+              ]
+            ],
+            [
+              70,
+              "me",
+              [
+                "of",
+                "me",
+                "md"
+              ]
+            ],
+            [
+              59,
+              "com",
+              [
+                "ann",
+                "con",
+                "cnn"
+              ]
+            ],
+            [
+              51,
+              "no",
+              [
+                "on",
+                "no",
+                "mm"
+              ]
+            ],
+            [
+              48,
+              "go",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              39,
+              "i'm",
+              [
+                "in",
+                "i'm",
+                "go"
+              ]
+            ],
+            [
+              38,
+              "food",
+              [
+                "done",
+                "food",
+                "dome"
+              ]
+            ],
+            [
+              36,
+              "us",
+              [
+                "up",
+                "us",
+                "vs"
+              ]
+            ]
+          ]
+        },
+        "OrbitPlus": {
+          "words": 21670,
+          "letters": 95792,
+          "top1": 19876,
+          "top3": 20580,
+          "oov": 879,
+          "ambiguous": 12655,
+          "ring": 704,
+          "spell": 1090,
+          "extra": 6538,
+          "repeat": 9085,
+          "reversal": 8121,
+          "left": 61140,
+          "actions": 124000,
+          "within": 102330,
+          "same": 48201,
+          "examples": [
+            [
+              59,
+              "com",
+              [
+                "tom",
+                "com",
+                "tor"
+              ]
+            ],
+            [
+              31,
+              "www",
+              [
+                "few",
+                "fee",
+                "wwe"
+              ]
+            ],
+            [
+              26,
+              "use",
+              [
+                "she",
+                "use",
+                "sue"
+              ]
+            ],
+            [
+              26,
+              "its",
+              [
+                "it's",
+                "its",
+                "tis"
+              ]
+            ],
+            [
+              16,
+              "war",
+              [
+                "far",
+                "war",
+                "ear"
+              ]
+            ],
+            [
+              12,
+              "th",
+              [
+                "is",
+                "th",
+                "ch"
+              ]
+            ],
+            [
+              12,
+              "fast",
+              [
+                "east",
+                "fast"
+              ]
+            ],
+            [
+              11,
+              "net",
+              [
+                "bet",
+                "net",
+                "nfc"
+              ]
+            ]
+          ]
+        }
+      },
+      "model": {
+        "Original": {
+          "words": 1000000,
+          "letters": 4422768,
+          "top1": 905787,
+          "top3": 953269,
+          "oov": 43289,
+          "ambiguous": 490995,
+          "ring": 47482,
+          "spell": 46731,
+          "extra": 321327,
+          "repeat": 432090,
+          "reversal": 390013,
+          "left": 3324326,
+          "actions": 5744095,
+          "within": 4744095,
+          "same": 2242666,
+          "examples": []
+        },
+        "Motion": {
+          "words": 1000000,
+          "letters": 4422768,
+          "top1": 905787,
+          "top3": 953269,
+          "oov": 43289,
+          "ambiguous": 490995,
+          "ring": 47482,
+          "spell": 46731,
+          "extra": 321327,
+          "repeat": 432090,
+          "reversal": 351967,
+          "left": 2775218,
+          "actions": 5744095,
+          "within": 4744095,
+          "same": 2182028,
+          "examples": []
+        },
+        "Frequency": {
+          "words": 1000000,
+          "letters": 4422768,
+          "top1": 909737,
+          "top3": 954321,
+          "oov": 43289,
+          "ambiguous": 490995,
+          "ring": 44584,
+          "spell": 45679,
+          "extra": 316855,
+          "repeat": 432090,
+          "reversal": 390013,
+          "left": 3325159,
+          "actions": 5739623,
+          "within": 4739623,
+          "same": 2240556,
+          "examples": []
+        },
+        "Orbit": {
+          "words": 1000000,
+          "letters": 4422768,
+          "top1": 931059,
+          "top3": 955217,
+          "oov": 43289,
+          "ambiguous": 501628,
+          "ring": 24158,
+          "spell": 44783,
+          "extra": 312937,
+          "repeat": 391910,
+          "reversal": 384146,
+          "left": 2857514,
+          "actions": 5735705,
+          "within": 4735705,
+          "same": 2189149,
+          "examples": []
+        },
+        "OrbitRank": {
+          "words": 1000000,
+          "letters": 4422768,
+          "top1": 917881,
+          "top3": 954615,
+          "oov": 43289,
+          "ambiguous": 501628,
+          "ring": 36734,
+          "spell": 45385,
+          "extra": 315221,
+          "repeat": 391910,
+          "reversal": 384146,
+          "left": 2845543,
+          "actions": 5737989,
+          "within": 4737989,
+          "same": 2197515,
+          "examples": []
+        },
+        "Bridge": {
+          "words": 1000000,
+          "letters": 4422768,
+          "top1": 938962,
+          "top3": 988314,
+          "oov": 6749,
+          "ambiguous": 605472,
+          "ring": 49352,
+          "spell": 11686,
+          "extra": 45940,
+          "repeat": 432090,
+          "reversal": 390013,
+          "left": 3197889,
+          "actions": 5468708,
+          "within": 4468708,
+          "same": 2109291,
+          "examples": []
+        },
+        "OrbitPlus": {
+          "words": 1000000,
+          "letters": 4422768,
+          "top1": 960888,
+          "top3": 989655,
+          "oov": 6749,
+          "ambiguous": 605094,
+          "ring": 28767,
+          "spell": 10345,
+          "extra": 39832,
+          "repeat": 391910,
+          "reversal": 384146,
+          "left": 2753382,
+          "actions": 5462600,
+          "within": 4462600,
+          "same": 2050261,
+          "examples": []
+        }
+      }
+    },
+    "sv": {
+      "n": 1219,
+      "ci": {
+        "Original": [
+          0.0,
+          0.0
+        ],
+        "Motion": [
+          0.0,
+          0.0
+        ],
+        "Frequency": [
+          0.16298356927068589,
+          0.43635695076459624
+        ],
+        "Orbit": [
+          3.153374446352262,
+          3.8849120064601457
+        ],
+        "OrbitRank": [
+          3.272095827151196,
+          4.006281582245179
+        ],
+        "Bridge": [
+          4.1198517988749845,
+          4.754525642187248
+        ],
+        "OrbitPlus": [
+          7.520845529612288,
+          8.43992097612432
+        ]
+      },
+      "external": {
+        "Original": {
+          "words": 18139,
+          "letters": 97759,
+          "top1": 14783,
+          "top3": 15951,
+          "oov": 2153,
+          "ambiguous": 9102,
+          "ring": 1168,
+          "spell": 2188,
+          "extra": 26442,
+          "repeat": 11674,
+          "reversal": 6910,
+          "left": 80174,
+          "actions": 142340,
+          "within": 124201,
+          "same": 56032,
+          "examples": [
+            [
+              91,
+              "så",
+              [
+                "på",
+                "så",
+                "sa"
+              ]
+            ],
+            [
+              86,
+              "år",
+              [
+                "är",
+                "år",
+                "as"
+              ]
+            ],
+            [
+              58,
+              "vid",
+              [
+                "the",
+                "vid",
+                "tid"
+              ]
+            ],
+            [
+              51,
+              "u",
+              [
+                "t",
+                "v",
+                "u"
+              ]
+            ],
+            [
+              48,
+              "få",
+              [
+                "då",
+                "få",
+                "fb"
+              ]
+            ],
+            [
+              40,
+              "får",
+              [
+                "där",
+                "får",
+                "far"
+              ]
+            ],
+            [
+              39,
+              "dem",
+              [
+                "den",
+                "dem",
+                "fem"
+              ]
+            ],
+            [
+              31,
+              "här",
+              [
+                "har",
+                "här",
+                "går"
+              ]
+            ]
+          ]
+        },
+        "Motion": {
+          "words": 18139,
+          "letters": 97759,
+          "top1": 14783,
+          "top3": 15951,
+          "oov": 2153,
+          "ambiguous": 9102,
+          "ring": 1168,
+          "spell": 2188,
+          "extra": 26442,
+          "repeat": 11674,
+          "reversal": 6228,
+          "left": 63220,
+          "actions": 142340,
+          "within": 124201,
+          "same": 60887,
+          "examples": [
+            [
+              91,
+              "så",
+              [
+                "på",
+                "så",
+                "sa"
+              ]
+            ],
+            [
+              86,
+              "år",
+              [
+                "är",
+                "år",
+                "as"
+              ]
+            ],
+            [
+              58,
+              "vid",
+              [
+                "the",
+                "vid",
+                "tid"
+              ]
+            ],
+            [
+              51,
+              "u",
+              [
+                "t",
+                "v",
+                "u"
+              ]
+            ],
+            [
+              48,
+              "få",
+              [
+                "då",
+                "få",
+                "fb"
+              ]
+            ],
+            [
+              40,
+              "får",
+              [
+                "där",
+                "får",
+                "far"
+              ]
+            ],
+            [
+              39,
+              "dem",
+              [
+                "den",
+                "dem",
+                "fem"
+              ]
+            ],
+            [
+              31,
+              "här",
+              [
+                "har",
+                "här",
+                "går"
+              ]
+            ]
+          ]
+        },
+        "Frequency": {
+          "words": 18139,
+          "letters": 97759,
+          "top1": 14837,
+          "top3": 15951,
+          "oov": 2153,
+          "ambiguous": 9102,
+          "ring": 1114,
+          "spell": 2188,
+          "extra": 26438,
+          "repeat": 11674,
+          "reversal": 6910,
+          "left": 80233,
+          "actions": 142336,
+          "within": 124197,
+          "same": 56046,
+          "examples": [
+            [
+              91,
+              "så",
+              [
+                "på",
+                "så",
+                "sa"
+              ]
+            ],
+            [
+              86,
+              "år",
+              [
+                "är",
+                "år",
+                "as"
+              ]
+            ],
+            [
+              51,
+              "u",
+              [
+                "t",
+                "v",
+                "u"
+              ]
+            ],
+            [
+              48,
+              "få",
+              [
+                "då",
+                "få",
+                "da"
+              ]
+            ],
+            [
+              40,
+              "får",
+              [
+                "där",
+                "får",
+                "far"
+              ]
+            ],
+            [
+              39,
+              "dem",
+              [
+                "den",
+                "dem",
+                "fem"
+              ]
+            ],
+            [
+              31,
+              "här",
+              [
+                "har",
+                "här",
+                "går"
+              ]
+            ],
+            [
+              25,
+              "hos",
+              [
+                "gör",
+                "hos",
+                "hör"
+              ]
+            ]
+          ]
+        },
+        "Orbit": {
+          "words": 18139,
+          "letters": 97759,
+          "top1": 15418,
+          "top3": 15960,
+          "oov": 2153,
+          "ambiguous": 7377,
+          "ring": 542,
+          "spell": 2179,
+          "extra": 26371,
+          "repeat": 8816,
+          "reversal": 7448,
+          "left": 69131,
+          "actions": 142269,
+          "within": 124130,
+          "same": 60596,
+          "examples": [
+            [
+              86,
+              "år",
+              [
+                "är",
+                "år",
+                "vm"
+              ]
+            ],
+            [
+              51,
+              "u",
+              [
+                "s",
+                "h",
+                "u"
+              ]
+            ],
+            [
+              28,
+              "barnet",
+              [
+                "namnet",
+                "barnet"
+              ]
+            ],
+            [
+              25,
+              "t",
+              [
+                "i",
+                "c",
+                "t"
+              ]
+            ],
+            [
+              23,
+              "per",
+              [
+                "vem",
+                "ger",
+                "per"
+              ]
+            ],
+            [
+              20,
+              "ex",
+              [
+                "jo",
+                "ex",
+                "ed"
+              ]
+            ],
+            [
+              16,
+              "ger",
+              [
+                "vem",
+                "ger",
+                "per"
+              ]
+            ],
+            [
+              14,
+              "bör",
+              [
+                "kör",
+                "bör"
+              ]
+            ]
+          ]
+        },
+        "OrbitRank": {
+          "words": 18139,
+          "letters": 97759,
+          "top1": 15439,
+          "top3": 15964,
+          "oov": 2153,
+          "ambiguous": 7377,
+          "ring": 525,
+          "spell": 2175,
+          "extra": 26383,
+          "repeat": 8816,
+          "reversal": 7448,
+          "left": 69156,
+          "actions": 142281,
+          "within": 124142,
+          "same": 60601,
+          "examples": [
+            [
+              86,
+              "år",
+              [
+                "är",
+                "år",
+                "gm"
+              ]
+            ],
+            [
+              51,
+              "u",
+              [
+                "s",
+                "h",
+                "u"
+              ]
+            ],
+            [
+              25,
+              "t",
+              [
+                "i",
+                "t",
+                "c"
+              ]
+            ],
+            [
+              23,
+              "per",
+              [
+                "vem",
+                "ger",
+                "per"
+              ]
+            ],
+            [
+              20,
+              "ex",
+              [
+                "jo",
+                "ex",
+                "fd"
+              ]
+            ],
+            [
+              16,
+              "ger",
+              [
+                "vem",
+                "ger",
+                "per"
+              ]
+            ],
+            [
+              10,
+              "k",
+              [
+                "b",
+                "n",
+                "k"
+              ]
+            ],
+            [
+              10,
+              "gå",
+              [
+                "på",
+                "gå",
+                "pp"
+              ]
+            ]
+          ]
+        },
+        "Bridge": {
+          "words": 18139,
+          "letters": 97759,
+          "top1": 15589,
+          "top3": 16767,
+          "oov": 1298,
+          "ambiguous": 11150,
+          "ring": 1178,
+          "spell": 1372,
+          "extra": 17813,
+          "repeat": 11674,
+          "reversal": 6910,
+          "left": 76171,
+          "actions": 133711,
+          "within": 115572,
+          "same": 52141,
+          "examples": [
+            [
+              91,
+              "så",
+              [
+                "på",
+                "så",
+                "sa"
+              ]
+            ],
+            [
+              86,
+              "år",
+              [
+                "är",
+                "år",
+                "as"
+              ]
+            ],
+            [
+              51,
+              "u",
+              [
+                "t",
+                "v",
+                "u"
+              ]
+            ],
+            [
+              48,
+              "få",
+              [
+                "då",
+                "få",
+                "da"
+              ]
+            ],
+            [
+              40,
+              "får",
+              [
+                "där",
+                "får",
+                "far"
+              ]
+            ],
+            [
+              39,
+              "dem",
+              [
+                "den",
+                "dem",
+                "fem"
+              ]
+            ],
+            [
+              31,
+              "här",
+              [
+                "har",
+                "här",
+                "går"
+              ]
+            ],
+            [
+              25,
+              "hos",
+              [
+                "gör",
+                "hos",
+                "hör"
+              ]
+            ]
+          ]
+        },
+        "OrbitPlus": {
+          "words": 18139,
+          "letters": 97759,
+          "top1": 16227,
+          "top3": 16787,
+          "oov": 1298,
+          "ambiguous": 9757,
+          "ring": 560,
+          "spell": 1352,
+          "extra": 17692,
+          "repeat": 8816,
+          "reversal": 7448,
+          "left": 65753,
+          "actions": 133590,
+          "within": 115451,
+          "same": 56399,
+          "examples": [
+            [
+              86,
+              "år",
+              [
+                "är",
+                "år",
+                "vm"
+              ]
+            ],
+            [
+              51,
+              "u",
+              [
+                "s",
+                "h",
+                "u"
+              ]
+            ],
+            [
+              28,
+              "barnet",
+              [
+                "namnet",
+                "barnet"
+              ]
+            ],
+            [
+              25,
+              "t",
+              [
+                "i",
+                "c",
+                "t"
+              ]
+            ],
+            [
+              23,
+              "per",
+              [
+                "vem",
+                "ger",
+                "per"
+              ]
+            ],
+            [
+              21,
+              "atp",
+              [
+                "liv",
+                "lig",
+                "atg"
+              ]
+            ],
+            [
+              20,
+              "ex",
+              [
+                "jo",
+                "ex",
+                "ed"
+              ]
+            ],
+            [
+              16,
+              "ger",
+              [
+                "vem",
+                "ger",
+                "per"
+              ]
+            ]
+          ]
+        }
+      },
+      "model": {
+        "Original": {
+          "words": 1000000,
+          "letters": 4224678,
+          "top1": 885379,
+          "top3": 956765,
+          "oov": 38635,
+          "ambiguous": 621338,
+          "ring": 71386,
+          "spell": 43235,
+          "extra": 362954,
+          "repeat": 479029,
+          "reversal": 320753,
+          "left": 3353855,
+          "actions": 5587632,
+          "within": 4587632,
+          "same": 2088501,
+          "examples": []
+        },
+        "Motion": {
+          "words": 1000000,
+          "letters": 4224678,
+          "top1": 885379,
+          "top3": 956765,
+          "oov": 38635,
+          "ambiguous": 621338,
+          "ring": 71386,
+          "spell": 43235,
+          "extra": 362954,
+          "repeat": 479029,
+          "reversal": 238087,
+          "left": 2622861,
+          "actions": 5587632,
+          "within": 4587632,
+          "same": 2199569,
+          "examples": []
+        },
+        "Frequency": {
+          "words": 1000000,
+          "letters": 4224678,
+          "top1": 887857,
+          "top3": 957468,
+          "oov": 38635,
+          "ambiguous": 621338,
+          "ring": 69611,
+          "spell": 42532,
+          "extra": 360411,
+          "repeat": 479029,
+          "reversal": 320753,
+          "left": 3354746,
+          "actions": 5585089,
+          "within": 4585089,
+          "same": 2088027,
+          "examples": []
+        },
+        "Orbit": {
+          "words": 1000000,
+          "letters": 4224678,
+          "top1": 930106,
+          "top3": 959607,
+          "oov": 38635,
+          "ambiguous": 508855,
+          "ring": 29501,
+          "spell": 40393,
+          "extra": 351440,
+          "repeat": 390464,
+          "reversal": 304008,
+          "left": 2904208,
+          "actions": 5576118,
+          "within": 4576118,
+          "same": 2289221,
+          "examples": []
+        },
+        "OrbitRank": {
+          "words": 1000000,
+          "letters": 4224678,
+          "top1": 928375,
+          "top3": 959100,
+          "oov": 38635,
+          "ambiguous": 508855,
+          "ring": 30725,
+          "spell": 40900,
+          "extra": 353138,
+          "repeat": 390464,
+          "reversal": 304008,
+          "left": 2903449,
+          "actions": 5577816,
+          "within": 4577816,
+          "same": 2290439,
+          "examples": []
+        },
+        "Bridge": {
+          "words": 1000000,
+          "letters": 4224678,
+          "top1": 920902,
+          "top3": 994439,
+          "oov": 0,
+          "ambiguous": 737448,
+          "ring": 73537,
+          "spell": 5561,
+          "extra": 22136,
+          "repeat": 479029,
+          "reversal": 320753,
+          "left": 3196275,
+          "actions": 5246814,
+          "within": 4246814,
+          "same": 1930098,
+          "examples": []
+        },
+        "OrbitPlus": {
+          "words": 1000000,
+          "letters": 4224678,
+          "top1": 964443,
+          "top3": 997085,
+          "oov": 0,
+          "ambiguous": 639002,
+          "ring": 32642,
+          "spell": 2915,
+          "extra": 10486,
+          "repeat": 390464,
+          "reversal": 304008,
+          "left": 2774775,
+          "actions": 5235164,
+          "within": 4235164,
+          "same": 2119282,
+          "examples": []
+        }
+      }
+    }
+  }
+}

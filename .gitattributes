@@ -1,0 +1,2 @@
+# Bundled vendor shaders contain whitespace in their string literals.
+public/lab/index.html linguist-generated=true -whitespace text eol=lf
