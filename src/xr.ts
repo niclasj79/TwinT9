@@ -31,6 +31,7 @@ function skyDome(){
   return new T.Mesh(geometry,new T.MeshBasicMaterial({map:texture,vertexColors:true,side:T.BackSide,depthWrite:false}))
 }
 
+const molten=new T.Color('#ff9a37')
 const axis=new T.Vector3(0,1,0)
 const vec=new T.Vector3()
 const transform=new T.Object3D()
@@ -71,6 +72,18 @@ export class TrackedHand {
   hide(){
     this.ray.visible=this.cursor.visible=this.dots.visible=this.bones.visible=false
     if(this.contour)this.contour.root.visible=false
+  }
+  get tip(){return this.joints['thumb-tip'] as T.Vector3|undefined}
+  private lit=false
+  illuminate(amount:number){
+    if(!amount&&!this.lit)return
+    this.lit=amount>0
+    const base=colors[this.side]
+    const paint=(m:T.Material|T.Material[])=>{
+      if(m instanceof T.MeshBasicMaterial)m.color.set(base).lerp(molten,amount*.86)
+    }
+    paint(this.dots.material);paint(this.bones.material)
+    if(this.contour)paint(this.contour.mesh.material)
   }
   capture(frame:XRFrame,src:XRInputSource,space:XRReferenceSpace){
     if(!src.hand || !frame.getJointPose) return false
@@ -284,7 +297,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   let pinned=false, needed=0
   // Pin again on the next frame, after a Recenter or a move of the headset's origin.
   const resetAnchor=()=>{pinned=false;keyboard.rig.reset()}
-  const keyboard=new HandKeyboard(scene,s), thumbs={left:new T.Vector3(),right:new T.Vector3()}
+  const keyboard=new HandKeyboard(scene,s,sky.material.map!), thumbs={left:new T.Vector3(),right:new T.Vector3()}
   /** The keyboard at the hands holds only typing. Everything else needs the panel. */
   const panelOnly=()=>s.check?s.check.phase==='ready'||s.check.phase==='result':s.layout==='panel'||s.guide||!s.focus||!!s.drill?.done||!!s.sprint?.native
   function showPanel(now:number){
@@ -466,6 +479,9 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
     waitingAt('drawing the immersive frame')
     redraw()
     keyboard.update(eye,{left:hands.left.thumbPlace(thumbs.left),right:hands.right.thumbPlace(thumbs.right)},now,!panelOnly(),!panel.visible,hands)
+    const {left,right}=keyboard.intensity
+    sky.material.color.setScalar(1-.24*Math.max(left,right)-.08*Math.min(left,right))
+    hands.left.illuminate(left);hands.right.illuminate(right)
     if(presenter?.draw(scene,viewer.views)){
       if(!firstPaint){
         firstPaint=true;startup.painted()

@@ -58,7 +58,7 @@ export type Look={
   wheelTint(side:Side):[T.Color,T.Color]
   ringTint(side:Side):[T.Color,T.Color]
   shards?:[T.Color,T.Color]
-  fan:{line:string,bright:string,rest:string,chip:string,quiet:string,halo?:string}
+  fan:{line:string,bright:string,rest:string,chip:string,quiet:string,halo?:string,seal?:boolean}
   /** How far the body reaches above the text area, in millimetres. */
   margin:number
   /** The size of the ring of light, where 1 is as drawn. */

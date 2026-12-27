@@ -32,7 +32,8 @@ export class Card extends Hud {
       const start=this.promptStart(all,progress,4)
       const lines=all.slice(start,start+4), high=44+lines.length*31, y=top-looks[s.skin].margin/UNIT-10-high
       looks[s.skin].frame(g,y,high)
-      this.txt((drill?.label??p.label)+(done?'  ·  '+p.wpm.toFixed(0)+' words per minute':''),18,y+21,17.5,done?colors.left:soft,640,CW-36,'left')
+      this.txt((drill?.label??p.label)+(done?'  ·  '+p.wpm.toFixed(0)+' words per minute':''),18,y+21,17.5,done?colors.left:soft,640,s.skin==='hero'&&done&&p.record?CW-186:CW-36,'left')
+      if(s.skin==='hero'&&done&&p.record)this.txt('PERSONAL BEST',CW-16,y+21,16,'#54ffae',800,142,'right')
       const first=y+52
       g.font='600 23px '+typeface
       lines.forEach(({from,to},i)=>{
@@ -42,7 +43,10 @@ export class Card extends Hud {
     }
     this.screen()
     // The line in progress is always the lower one, close to the letters.
+    const cast=s.skin==='hero'&&(s.flash.left==='left0'||s.flash.right==='right0'||s.flash.left==='left9')
+    if(cast){g.save();g.shadowColor=p?.record?'#47ffad':'#ffb634';g.shadowBlur=12}
     const x=this.writing(24,top+36,CW-64,31,41,2,true)
+    if(cast)g.restore()
     this.groups(x,top+113,18,CW-36,18)
     this.options(top+129)
   }
@@ -98,6 +102,15 @@ export class Card extends Hud {
     matches.forEach((word,i)=>{
       this.hit('word:'+word,'Accept '+word,12+w*i+3,y+2,w-6,48)
       this.rect(12+w*i+3,y+2,w-6,48,15,i===on?ink+'38':'#b8cdff12',i===on?ink:'#c3d6fc35',i===on&&s.dial.right?2.5:1.5)
+      if(s.skin==='hero'&&i===on){
+        const g=this.g
+        g.save();g.strokeStyle=s.dial.right?.sure?'#ffbf57':'#9af4ff';g.lineWidth=3
+        for(const m of [-1,1])for(const n of [-1,1]){
+          const x=12+w*(i+.5)+m*(w/2-4), t=y+26+n*23
+          g.beginPath();g.moveTo(x-12*m,t);g.lineTo(x,t);g.lineTo(x,t-9*n);g.stroke()
+        }
+        g.restore()
+      }
       this.txt(word,12+w*(i+.5),y+27,25,i===on?ink:paper,620,w-18)
     })
   }

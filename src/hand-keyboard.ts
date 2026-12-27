@@ -2,6 +2,7 @@ import * as T from 'three'
 import { sides } from './composer.ts'
 import type { Side } from './composer.ts'
 import { calm } from './calm.ts'
+import { HeroEffects } from './hero-effects.ts'
 import { hero } from './hero.ts'
 import { canvasMap, lamp } from './light.ts'
 import type { Light } from './light.ts'
@@ -23,13 +24,18 @@ export class HandKeyboard {
   private sets:Record<Skin,{wheels:Record<Side,Wheel>,rings:Rings,body:Light}>
   private card:{draw:Card,mesh:Light}
   private unseen:Light[]
+  private warming?:Light
   private leads:Record<Side,Lead>
   private matrix=new T.Matrix4()
   private painted=-1
   private last=NaN
   /** 0 to 1: the circles make room for each other while both rings are open. */
   private room=0
-  constructor(scene:T.Scene,s:Session){
+  private fx:HeroEffects
+  private tips:Record<Side,T.Vector3|null>={left:null,right:null}
+  intensity={left:0,right:0}
+  constructor(scene:T.Scene,s:Session,sky?:T.Texture){
+    this.fx=new HeroEffects(scene,sky)
     this.s=s;this.skin=s.skin
     const show=(light:Light)=>{scene.add(light);return light}
     // Both looks are ready from the start, so that a change never stops the picture.
@@ -48,13 +54,16 @@ export class HandKeyboard {
     this.card.mesh.geometry.translate(0,(PRACTICE-DIP)/2*unit,0)
     this.leads={left:new Lead('left',scene),right:new Lead('right',scene)}
     const all=({wheels,rings,body}:typeof this.sets.calm)=>[...sides.flatMap(h=>wheels[h].all),...rings.all,body]
+    // Each luminous sheet is a single surface. No second transparent back-face pass.
+    for(const light of all(this.sets.hero))light.material.forceSinglePass=true
     // Taken from the end: first the look in use, then the other one.
     this.unseen=[...all(this.sets[s.skin==='calm'?'hero':'calm']),...sides.flatMap(h=>this.leads[h].all),...all(this.sets[s.skin])]
   }
   get ready(){return this.rig.ready}
   /** `hands` holds the thumb's place on the index finger, or null while a hand is lost or pointing. */
-  update(eye:T.Vector3,hands:Record<Side,T.Vector3|null>,now:number,shown:boolean,text:boolean,arms:Record<Side,{forearm(at:T.Vector3,along:T.Vector3):boolean}>){
+  update(eye:T.Vector3,hands:Record<Side,T.Vector3|null>,now:number,shown:boolean,text:boolean,arms:Record<Side,{forearm(at:T.Vector3,along:T.Vector3):boolean,tip?:T.Vector3}>){
     const {s,rig}=this, before=this.sets[this.skin], changed=this.skin!==s.skin, dt=Number.isNaN(this.last)?0:Math.min(.05,Math.max(0,(now-this.last)/1000))
+    if(this.warming){this.warming.visible=false;this.warming=undefined}
     this.last=now
     this.room+=((sides.every(h=>s.dial[h]?.sure)?1:0)-this.room)*(1-Math.exp(-dt*14))
     rig.update(eye,hands,dt,.024*this.room*rig.scale)
@@ -65,17 +74,30 @@ export class HandKeyboard {
       for(const side of sides){before.wheels[side].hide();wheels[side].rebuild()}
     }
     const visible=shown&&rig.ready
-    if(rig.ready)rings.update(s,rig.wheels,rig.scale,dt,rig.card.at,(side,at,along)=>arms[side].forearm(at,along))
+    if(this.skin==='hero'&&!visible)rings.hide()
+    else if(rig.ready)rings.update(s,rig.wheels,rig.scale,dt,rig.card.at,(side,at,along)=>arms[side].forearm(at,along))
     for(const side of sides){
       wheels[side].update(s,visible,dt,rig.wheels[side],rig.scale,arms[side].forearm(wristAt,wristTo)?wristAt:null,wristTo)
       this.leads[side].update(s,rig,hands[side],visible&&s.mode[side]!=='pointing',dt)
     }
     body.visible=visible&&text
     if(body.visible){this.set(body,rig.board);body.material.opacity=1}
+    if(this.skin==='hero'&&visible){
+      for(const h of sides){
+        this.tips[h]=hands[h]?(arms[h].tip??hands[h]):null
+        const dial=s.dial[h]
+        this.intensity[h]+=((dial?.sure?1:dial?.36:s.flash[h]?.23:0)-this.intensity[h])*(1-Math.exp(-dt*13))
+      }
+      this.fx.update(s,rig,rings,eye,this.tips,dt)
+      body.material.color.setRGB(1+.25*(this.intensity.left+this.intensity.right),1,1)
+    }else{
+      this.fx.hide();this.intensity.left=this.intensity.right=0
+    }
     const next=visible?this.unseen.pop():undefined
-    if(next && !next.visible){next.visible=true;next.material.opacity=.003;next.scale.setScalar(.001)}
+    if(next && !next.visible){this.warming=next;next.visible=true;next.material.opacity=.003;next.scale.setScalar(.001)}
     this.card.mesh.visible=visible&&text
     if(this.card.mesh.visible){
+      this.card.mesh.renderOrder=s.skin==='hero'?9.5:7.5
       this.set(this.card.mesh,rig.card)
       if(this.painted!==s.changes){this.painted=s.changes;this.card.draw.draw();this.card.mesh.material.map!.needsUpdate=true}
     }

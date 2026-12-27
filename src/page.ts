@@ -1,3 +1,4 @@
+import { HeroPreview } from './hero-preview.ts'
 import { bindings, sides } from './composer.ts'
 import type { Side } from './composer.ts'
 import { Card, CH, CW, looks, PRACTICE } from './card.ts'
@@ -15,6 +16,8 @@ const radians=Math.PI/180
 /** The page shows the keyboard as it looks in VR, and every part of it can be clicked. */
 export class Page extends Hud {
   private card:Card
+  private preview?:HeroPreview
+  private painted=-1
   private sheets:Record<Side,{g:CanvasRenderingContext2D,written:string}>
   private fans:Record<Side,Fan>
   constructor(canvas:HTMLCanvasElement,state:Session){
@@ -41,9 +44,12 @@ export class Page extends Hud {
     if(this.plain){super.draw();return}
     const look=looks[s.skin], y=this.height-BELOW
     g.clearRect(0,0,this.width,this.height);this.hits=[]
-    g.save();g.translate(X,y);g.scale(S,S);look.body(g);g.restore()
+    g.save();g.translate(X,y);g.scale(S,S)
+    if(s.skin==='hero'){this.preview??=new HeroPreview();this.preview.begin(g)}
+    else{this.preview?.reset();look.body(g)}
+    g.restore()
     for(const side of sides)this.wheel(side,X+(side==='left'?-1:1)*HALF*1000*S,y)
-    this.card.draw()
+    if(s.skin!=='hero'||this.painted!==s.changes){this.card.draw();this.painted=s.changes}
     const k=UNIT*S, left=X-CW/2*k, top=y-(ABOVE*1000+CARD.h*500)*S-PRACTICE*k
     g.drawImage(this.card.panel,left,top,CW*k,CH*k)
     for(const h of this.card.hits){
@@ -61,9 +67,11 @@ export class Page extends Hud {
     const labels:Labels=picks??Object.fromEntries(bindings.typing.filter(t=>t.button!==9).map(t=>[t.button,alphabet[t[side]]]))
     const key=[s.skin,this.loaded,...Object.entries(labels)].join()
     if(key!==this.sheets[side].written){this.sheets[side].written=key;looks[s.skin].letters(sheet,side,labels)}
-    if(open)return
+    if(open&&s.skin!=='hero')return
     g.save();g.translate(x,y);g.scale(S,S);g.globalAlpha=shy?.4:1
-    g.drawImage(sheet.canvas,-WIDE/2,-TOP,WIDE,TOP+LOW)
+    if(s.skin==='hero')this.preview!.draw(g,s,side,sheet.canvas)
+    else g.drawImage(sheet.canvas,-WIDE/2,-TOP,WIDE,TOP+LOW)
+    if(open){g.restore();return}
     const lit=(id:string)=>s.flash[side]===id?.55:this.mouseOver===id?.24:0
     for(const [button,degrees] of plan){
       const a=-degrees*radians, id=side+button, on=lit(id), dx=Math.round(Math.cos(a)), dy=Math.round(Math.sin(a))
@@ -73,7 +81,8 @@ export class Page extends Hud {
     }
     const icon=side==='right'?'del':tapIcon(s), id=side+9
     if(lit(id)){g.save();g.globalAlpha=lit(id);g.fillStyle=color;g.beginPath();g.arc(0,0,22,0,7);g.fill();g.restore()}
-    g.lineWidth=2;g.strokeStyle=color;g.beginPath();g.arc(0,0,23,0,7);g.stroke()
+    if(s.skin==='calm'){g.lineWidth=2;g.strokeStyle=color;g.beginPath();g.arc(0,0,23,0,7);g.stroke()}
+    else g.globalAlpha*=1-this.preview!.hands[side].amount
     if(icon)drawIcon(g,icon,0,.2,21,paper,false,0,2.7)
     g.restore()
     this.hit(id,name+(side==='right'?'delete':labels[9]??{check:'accept the word',space:'space',spell:'spell the word','':'no action'}[icon as 'check']),x-19*S,y-19*S,38*S,38*S)
@@ -82,10 +91,10 @@ export class Page extends Hud {
     this.hit(pinch,name+(side==='left'?'pinch for punctuation and symbols':'pinch for words'),x-57*S,y+63*S,114*S,18.4*S)
   }
   private ring(side:Side,x:number,y:number){
-    const {s,g}=this, dial=s.dial[side]!, fan=this.fans[side], over=dial.options.findIndex((_,i)=>this.mouseOver==='pick:'+side+':'+i)
+    const {s,g}=this, dial=s.dial[side]!, fan=s.skin==='hero'?this.preview!.hands[side].fan:this.fans[side], over=dial.options.findIndex((_,i)=>this.mouseOver==='pick:'+side+':'+i)
     fan.draw(dial.options,over,1,s.c.spelling)
     g.save();g.translate(x,y);g.scale(S,S)
-    g.fillStyle='#071627c8';g.beginPath();g.arc(0,0,62,0,7);g.fill();g.lineWidth=.9;g.strokeStyle=colors[side];g.stroke()
+    if(s.skin==='calm'){g.fillStyle='#071627c8';g.beginPath();g.arc(0,0,62,0,7);g.fill();g.lineWidth=.9;g.strokeStyle=colors[side];g.stroke()}
     g.drawImage(fan.canvas,-FW/2,-FH/2,FW,FH)
     g.restore()
     fan.chips.forEach((c,i)=>this.hits.push({id:'pick:'+side+':'+i,label:'Choose '+dial.options[i],x:x+c.x*S,y:y+c.y*S,w:c.w*S,h:c.h*S,ray:false}))

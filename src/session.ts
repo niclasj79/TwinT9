@@ -64,15 +64,17 @@ export class Session {
   changes=0
   info: Record<Side,string>={left:'',right:''}
   /** `step` raises the note of a turn, so the options can be told apart by ear. */
-  onSignal: (event:Signal,step?:number)=>void=()=>{}
+  onSignal: (event:Signal,step?:number,side?:Side)=>void=()=>{}
   /** A recognized swipe or tap that the text rules refused. */
   onRefuse: (side:Side)=>void=()=>{}
   exit: ()=>void=()=>{}
   recenter: ()=>void=()=>{}
   dirty(){this.changes++}
+  onHero:(cue:'suit'|'open'|'reverse'|'cast'|'dual',side?:Side)=>void=()=>{}
   setSkin(skin:Skin){
     this.skin=skin
     this.onSkin(skin)
+    if(skin==='hero')this.onHero('suit')
     this.notify(skin==='hero'?'Superhero mode! Write superhero again to switch back.':'Back to the calm look.')
   }
   /** Writing the magic word changes the look, but never during a test. */
@@ -146,7 +148,8 @@ export class Session {
   private entered(side:Side,key:string,event:Signal){
     this.flash[side]=key
     this.until[side]=performance.now()+155
-    this.onSignal(event)
+    if(this.skin==='hero'&&key===side+'0')this.onHero(this.dial[side==='left'?'right':'left']?.sure?'dual':'cast',side)
+    this.onSignal(event,0,side)
     this.dirty()
   }
   private routeDirect(press:Press){
@@ -207,6 +210,7 @@ export class Session {
     else if(stray && last?.revision===this.c.revision && this.sprint?.phase!=='result')this.c.takeBack(last.state)
     this.written[side]=undefined
     this.message=''
+    if(this.skin==='hero'&&!dial.sure)this.onHero('open',side)
     this.dial[side]={...dial,options:this.options(side),sure:true,revision:this.c.revision}
     this.dirty()
   }
@@ -223,7 +227,7 @@ export class Session {
     if(slot!==dial.slot){
       dial.slot=slot
       // Both ways start from the lowest note.
-      this.onSignal('turn',side==='left'&&slot>=marks.length?slot-marks.length+1:slot+1)
+      this.onSignal('turn',side==='left'&&slot>=marks.length?slot-marks.length+1:slot+1,side)
       this.dirty()
     }
     return true
@@ -232,6 +236,7 @@ export class Session {
   letGo(side:Side,slot:number){
     const dial=this.dial[side], value=dial?.options[slot]
     delete this.dial[side]
+    if(this.skin==='hero'&&dial?.sure&&value===undefined)this.onHero('reverse',side)
     this.ended[side]=value??''
     this.dirty()
     if(this.check){if(dial)this.check.choose(side,slot);return}
@@ -258,6 +263,7 @@ export class Session {
   /** The pinch was not meant, or the hand was lost. Nothing is entered. */
   release(side:Side){
     if(!this.dial[side])return
+    if(this.skin==='hero'&&this.dial[side]?.sure)this.onHero('reverse',side)
     delete this.dial[side]
     this.ended[side]=''
     this.dirty()

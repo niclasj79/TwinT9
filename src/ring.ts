@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { marks, sides } from './composer.ts'
+import { marks, sides, SPELL } from './composer.ts'
 import type { Side } from './composer.ts'
 import { OUT, START, STEP } from './dial.ts'
 import { drawIcon, paper, typeface } from './hud.ts'
-import { canvasMap, clamp, lamp } from './light.ts'
+import { canvasMap, clamp, lamp, slice } from './light.ts'
 import type { Light } from './light.ts'
 import type { Look, RingPart } from './look.ts'
 import type { Placement } from './rig.ts'
@@ -39,7 +39,7 @@ export class Fan {
     const {g,side,ink:look}=this, key=[options.join(' '),slot,way,spelling].join('|')
     if(key===this.key)return false
     this.key=key;this.chips=[]
-    const color=colors[side], right=(side==='left'?1:-1)*way, words=side==='right'
+    const color=look.seal?'#ffe89a':colors[side], right=(side==='left'?1:-1)*way, words=side==='right'
     const text=(label:string,x:number,y:number,size:number,ink:string,max=200,align:CanvasTextAlign='center')=>{
       g.font='720 '+size+'px '+typeface;g.fillStyle=ink;g.textAlign=align;g.textBaseline='middle';g.fillText(label,x,y,max)
     }
@@ -54,12 +54,19 @@ export class Fan {
       const x=(words?right:out?-1:1)*Math.sin(a)*CHIPS, y=-Math.cos(a)*CHIPS
       g.save();g.fillStyle=on?color:look.chip;g.strokeStyle=on?look.bright:look.line;g.lineWidth=on?1.2:.7
       if(on&&look.halo){g.shadowColor=look.halo;g.shadowBlur=26}
+      if(look.seal&&!words){
+        g.save();g.translate(x,y);g.rotate(a);g.strokeStyle=on?'#fff5b4':'#ff922d'
+        g.lineWidth=on?.8:.45
+        const d=(on?10:8.4)-(out?.8:0)
+        g.strokeRect(-d,-d,2*d,2*d);g.rotate(Math.PI/4);g.strokeRect(-d,-d,2*d,2*d)
+        g.restore()
+      }
       g.beginPath()
       if(words){
         g.font='720 12px '+typeface
         const w=Math.min(54,g.measureText(label).width+11), from=right>0?x-9:x+9-w
-        this.chips.push({x:from,y:y-9.5,w,h:19});g.roundRect(from,y-9.5,w,19,8);g.fill();g.stroke();g.restore()
-        text(label,from+w/2,y+.7,12,on?'#07172c':paper,w-6)
+        this.chips.push({x:from,y:y-9.5,w,h:19});g.roundRect(from,y-9.5,w,19,look.seal?3:8);g.fill();g.stroke();g.restore()
+        text(label,from+w/2,y+.7,on&&look.seal?13.5:12,on?'#07172c':paper,w-6)
       }else{
         this.chips.push({x:x-9,y:y-9,w:18,h:18});g.arc(x,y,(on?11.5:10)-(out?1:0),0,2*Math.PI);g.fill();g.stroke();g.restore()
         const size=on?20:17
@@ -103,6 +110,15 @@ class Ring {
     const sheet=canvasMap(this.fan.canvas)
     this.lights={veil:add(map('veil'),162,7,true),glow:add(map('glow'),230,7),band:add(map('band'),176,8),star:add(map('star'),140,8),heart:add(map('heart'),90,8),
       beam:add(map('beam'),176,9),fan:add(sheet,1,10,true),cuff:add(map('band'),176,7),cuff2:add(map('band'),176,7),spark:add(map('glow'),60,11)}
+    if(look.shards){
+      // Narrow strips cut fill cost and let each line write itself around the hand.
+      const strip=(light:Light,inner:number,size:number)=>{
+        light.geometry.dispose()
+        light.geometry=slice(inner,size/2,Math.PI/2,Math.PI*2,size,size,size/2,72)
+      }
+      strip(this.lights.band,64,176);strip(this.lights.star,41,140);strip(this.lights.heart,25,90)
+      strip(this.lights.cuff,64,176);strip(this.lights.cuff2,64,176)
+    }
     const fan=this.lights.fan
     fan.geometry.dispose();fan.geometry=new T.PlaneGeometry(FW/1000,FH/1000)
     this.echoes=ECHOES.map(()=>add(map('echo'),176,8))
@@ -152,13 +168,27 @@ class Ring {
     for(const light of [lights.band,lights.star,lights.heart,lights.cuff,lights.cuff2])light.material.color.lerpColors(tints[0],tints[1],magic)
     for(const light of [lights.glow,lights.spark,lights.beam,...this.echoes])light.material.color.copy(tints[1])
     const rim=size*this.look.reach
-    this.place(lights.veil,at,rim,0,-14,on*.8)
+    // Clear labels before the returning keys occupy their space.
+    const labels=this.look.shards?clamp(1-this.shut*4.5):1
+    if(this.look.shards){
+      const trace=(l:Light,delay:number)=>l.geometry.setDrawRange(0,6*Math.ceil(72*clamp((this.open-delay)/(.96-delay))*(1-gone)))
+      trace(lights.heart,.14);trace(lights.star,.38);trace(lights.band,.54)
+      if(this.chosen){
+        lights.band.material.color.lerpColors(tints[1],honey,gone)
+        lights.star.material.color.copy(tints[1])
+        lights.heart.material.color.copy(honey)
+      }
+      lights.star.material.color.lerp(honey,magic*.37)
+      lights.heart.material.color.lerp(honey,magic*.68)
+      if(dial?.slot!==undefined&&dial.options[dial.slot]===SPELL)lights.heart.material.color.copy(jade)
+    }
+    this.place(lights.veil,at,rim,0,-14,on*.8*labels)
     this.place(lights.glow,at,rim,0,-12,on*(this.chosen?shine.burst:shine.glow))
     this.place(lights.band,at,rim,a+sense*this.spin*.4,-9,on*shine.band,sway)
     this.place(lights.star,at,rim,-a*.8-sense*this.spin,-2,on*shine.star,-sway)
     this.place(lights.heart,at,rim,a*1.6+sense*this.spin*1.5,5,on*shine.heart,sway*.5)
     this.place(lights.beam,at,rim,a,8,on*shine.beam*(dial?.options.length||this.chosen?1:.15))
-    this.place(lights.fan,at,size,0,12,dial?.sure?Math.min(1,on*1.15):on*(dial?0:.9))
+    this.place(lights.fan,at,size,0,12,labels*(dial?.sure?Math.min(1,on*1.15):on*(dial?0:.9)))
     this.echoes.forEach((light,i)=>{
       const before=this.trail[i]
       this.trail[i]+=(this.angle-before)*(1-Math.exp(-dt/ECHOES[i]))
@@ -175,6 +205,7 @@ class Ring {
     this.place(lights.spark,{...at,at:centreOf.copy(at.at).lerp(card,gone)},scale*(1-.5*gone),0,20,this.chosen?shine.spark*(1-gone*.6):0)
   }
 }
+const honey=new T.Color('#ffda71'), jade=new T.Color('#43ffac')
 const matrix=new T.Matrix4(), roll=new T.Quaternion(), euler=new T.Euler()
 const back=new T.Vector3(), side=new T.Vector3(), over=new T.Vector3(), centreOf=new T.Vector3()
 

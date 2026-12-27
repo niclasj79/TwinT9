@@ -24,6 +24,18 @@ export const parts=(look:Look)=>({...look.wheel(),
   icons:{check:iconPicture('check'),space:iconPicture('space',0,-1.6),spell:iconPicture('spell',0,0,23),del:iconPicture('del',-.8,0)}})
 const scatter=(i:number,k:number)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)}
 
+// Raise the enamel face and roll its metal edges away from the viewer.
+function armor(degrees:number){
+  const plate=new T.RingGeometry(.030,.060,20,6,degrees*radians-.76,1.52)
+  const p=plate.attributes.position
+  for(let i=0;i<p.count;i++){
+    const edge=Math.min(i%21,20-i%21)
+    p.setZ(i,[0,.004,.005,.005,.005,.004,0][Math.floor(i/21)]-.002*Math.max(0,2-edge))
+  }
+  cut(plate,W,TOP+LOW,TOP)
+  return plate
+}
+
 export class Wheel {
   group=new T.Group()
   /** 0 is a complete wheel and 1 is none, with the ring in its place. */
@@ -69,7 +81,7 @@ export class Wheel {
     const sheet=canvasMap(this.canvas), whole=2*Math.PI, up=Math.PI/2
     const add=(light:Light)=>{this.group.add(light);return light}
     this.plates=plan.map(([button,degrees])=>{
-      const glass=add(lamp(sheet,slice(30,60,degrees*radians-.76,1.52,W,TOP+LOW,TOP),6,true))
+      const glass=add(lamp(sheet,look.shards?armor(degrees):slice(30,60,degrees*radians-.76,1.52,W,TOP+LOW,TOP),6,true))
       const hot=add(lamp(null,slice(32.5,57,degrees*radians-.63,1.26,1),7));hot.material.color.set(colors[side])
       return {button,degrees,glass,hot,kick:0}
     })
@@ -90,7 +102,8 @@ export class Wheel {
       const chip=new T.BufferGeometry()
       chip.setAttribute('position',new T.Float32BufferAttribute([0,.0042,0,-.0026,-.002,0,.0034,-.0028,0],3))
       this.shards=new T.InstancedMesh(chip,new T.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,side:T.DoubleSide,blending:T.AdditiveBlending}),SHARDS)
-      this.shards.renderOrder=9;this.shards.frustumCulled=false;this.shards.visible=false
+      for(const p of this.plates)p.hot.material.forceSinglePass=true
+      this.shards.material.forceSinglePass=true;this.shards.renderOrder=7.4;this.shards.frustumCulled=false;this.shards.visible=false
       this.group.add(this.shards)
     }
     scene.add(this.group);this.group.visible=false
@@ -169,6 +182,14 @@ export class Wheel {
       const x=Math.cos(a)*r, y=Math.sin(a)*r, seen=lit*(1-u*u*u)*this.wanted*(.4+.6*written), heat=opening?motion.flash*2.3*Math.sin(Math.PI*u):0
       this.set(p.glass,seen,turn,size,x,y,motion.lift*d+.004*p.kick)
       this.set(p.hot,seen*Math.min(1,p.kick*.85+this.lock*motion.flash+heat),turn,size,x,y,motion.lift*d+.0045*p.kick)
+      if(this.shards){
+        // Hinge about the tangent, then fold the face edge-on into the vortex.
+        const tilt=1.42*ease(u), z=motion.lift*d-.004*p.kick
+        p.glass.rotation.set(Math.sin(a)*tilt,-Math.cos(a)*tilt,turn*radians,'ZXY')
+        p.hot.rotation.copy(p.glass.rotation)
+        p.glass.position.z=z;p.hot.position.z=z+.0055
+        p.hot.material.color.lerpColors(this.look.shards![0],this.look.shards![1],ease(u))
+      }
     })
     const inside=lit*(1-clamp(m*1.7))
     this.set(this.solid.core,inside,0,1+.1*this.tap,0,0,.002)
@@ -183,6 +204,12 @@ export class Wheel {
     this.set(lamps.dim,here*shine.dim,sense*m*70*spin,1+.7*m*spin)
     this.set(lamps.coil,Math.min(1,here*(breath+.6*this.tap+.5*this.lock)),sense*m*70*spin,1+.7*m*spin+.07*this.tap,0,0,.003)
     this.set(lamps.turbine,here*shine.turbine,-this.clock*22-sense*m*160,1+.9*m)
+    if(this.shards){
+      lamps.turbine.position.z=.006+.009*this.loose
+      lamps.turbine.rotation.z+=sense*(this.clock*1.25+this.loose*2+m*4)
+      this.solid.core.position.z+=.006*this.loose
+      lamps.coil.material.opacity=Math.min(1,lamps.coil.material.opacity+.35*this.loose)
+    }
     this.set(lamps.sweep,here*shine.sweep,sense*(this.clock*9+m*120),1+.24*m,0,0,-.004)
     // The rail grows to the size of the ring's band and takes its color on the way.
     this.set(lamps.rail,shine.rail&&lit*Math.min(1,shine.rail+.5*this.lock)*(1-m*m),-sense*m*45,1+.2*m,0,0,-.007)
@@ -213,9 +240,9 @@ export class Wheel {
     for(let i=0;i<SHARDS;i++){
       const t=clamp(m*1.3-scatter(i,1)*.3), e=ease(t), hop=Math.sin(Math.PI*t)
       const start=plan[i%4][1]+(scatter(i,2)-.5)*70, end=i/SHARDS*360+sense*150
-      const a=(start+(end-start)*e)*radians, r=(34+scatter(i,3)*22)*(1-e)+74*e+14*hop
-      dot.position.set(Math.cos(a)*r/1000,Math.sin(a)*r/1000,.026*hop)
-      dot.rotation.set(t*5*scatter(i,4),t*4,a+t*7);dot.scale.setScalar(hop*(.7+scatter(i,5)))
+      const a=(start+(end-start+360*sense)*e)*radians, r=(34+scatter(i,3)*22)*(1-e)+74*e+14*hop
+      dot.position.set(Math.cos(a)*r/1000,Math.sin(a)*r/1000,(.018+.028*scatter(i,6))*hop)
+      dot.rotation.set(t*5*scatter(i,4),t*4,a+t*7);dot.scale.set(hop*.84,hop*(1+scatter(i,5)*2),hop)
       dot.updateMatrix();shards.setMatrixAt(i,dot.matrix)
       shards.setColorAt(i,tint.lerpColors(from,to,e))
     }

@@ -49,7 +49,8 @@ Rest your hands and curl your fingers until the line around the middle of each c
 - Open a palm outward and a panel appears about 1.1 m ahead, with digits, symbols and settings. It goes away when the hand closes.
 - The middle of each circle shows what a tap does now: ✓ accepts the word, ␣ adds a space, ⌫ deletes.
 - The line around the middle is a full circle while swipes count. After a pinch it closes when the hand is ready again.
-- The look is calm by default. There is an easter egg: select the star, or write *superhero*.
+- Calm is the default. Select the star, write *superhero*, or [open Superhero mode](https://niclasj79.github.io/TwinT9/?hero). The link leaves the saved preference alone. Select the star again to switch back.
+- In Superhero mode, hold a pinch to unfold the ring on that hand. Turn to highlight a choice, then release to cast it into the text. Return to the gap before releasing to cancel. To try both rings, swipe a word, choose a candidate on the right, then choose punctuation on the left and release the left hand first. The last reactor segment lights when swipes are ready again.
 - A pinch turns the circle into a ring. It starts on nothing. The first option comes after 12° of turn. Each further one comes after 10°, or 7° for the seven symbols. Letting go enters what the text shows.
 - Swipes and taps that the headset reports by accident around a pinch are [kept out of the text](docs/webxr.md#keep-the-pinch-and-the-thumb-apart).
 - Choices follow real word frequency. Common first names are included, and **Spell…** adds any other word.
@@ -90,6 +91,8 @@ To tune thresholds on real hands, open **Practice and tests**, choose **Record a
 ## Verification
 
 Verify panel presentation on physical Quest hardware before drawing conclusions about headset use. Hand meshes load only after the first full stereo frame.
+
+With Playwright available and `CHROMIUM_PATH` set, `npm run test:hero` checks the preview and renders the keyboard in WebGL through assembly, a single pinch, a two-handed cast and a return to Calm. Set `HERO_SHOTS` to an existing directory to save frames. The draw counts cover the keyboard in isolation. Check sustained frame timing on Quest with both hands visible and both rings turning.
 
 Run `npm test` and `npm run build -- --base=/next/`. Optional production GPU-path simulation: provide Playwright and a Chromium binary, then run `CHROMIUM_PATH=/path/to/chromium node tests/browser-startup.mjs`. `npm run test:check` and `npm run test:speed` run the guided tests with simulated hands.
 

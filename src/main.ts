@@ -1,3 +1,4 @@
+import { heroSound } from './hero-audio.ts'
 import { Sprint } from './sprint.ts'
 import './style.css'
 import { Page } from './page.ts'
@@ -24,7 +25,7 @@ const layout=params.has('panel')?'panel':'hands'
 state.layout=layout
 const keep=(key:string,value:string)=>{try{localStorage.setItem(key,value)}catch{/* Storage is full or blocked. */}}
 const kept=(key:string)=>{try{return localStorage.getItem(key)}catch{return null}}
-if(kept('twint9-skin-v1')==='hero')state.skin='hero'
+if(params.has('hero')||kept('twint9-skin-v1')==='hero')state.skin='hero'
 state.onSkin=skin=>{keep('twint9-skin-v1',skin);showSkin()}
 // Words the wearer spelled. They stay in this browser.
 try{const own=JSON.parse(kept('twint9-words-v1')??'[]');if(Array.isArray(own))state.c.own=own.filter(w=>typeof w==='string')}catch{/* Start empty. */}
@@ -119,9 +120,13 @@ function armSound(){
     if(audio.state==='suspended')void audio.resume().catch(()=>{})
   }catch{audio=undefined}
 }
-state.onSignal=(event:Signal,at=0)=>{
+state.onHero=(event,side)=>{
+  if(state.sound&&audio&&audio.state!=='closed')heroSound(audio,event,side)
+}
+state.onSignal=(event:Signal,at=0,side)=>{
   if(!state.sound || !audio || audio.state!=='running')return
   const ctx=audio
+  if(state.skin==='hero')return heroSound(ctx,event,side,at)
   // Turning climbs a scale, one note per option. The lowest note is "nothing".
   const turning=event==='turn', scale=[330,494,587,740,880,988,1175,1480]
   const tones=event==='finish'?[550,660,825]:[turning?scale[Math.min(at,scale.length-1)]:event==='key'?510:event==='erase'?245:690]
@@ -164,8 +169,15 @@ function refresh(){
   const value=state.c.display
   if(output.textContent!==value)output.textContent=value
 }
+let lastPreview=0
 function screenLoop(){
-  if(!state.xr){state.tick(performance.now());refresh()}
+  if(!state.xr){
+    const now=performance.now()
+    state.tick(now)
+    if(state.skin==='hero'&&current===state.changes&&now-lastPreview>=32&&!document.hidden&&!native&&!state.drill?.done){
+      lastPreview=now;hud.draw()
+    }else refresh()
+  }
   requestAnimationFrame(screenLoop)
 }
 const resize=()=>{
@@ -214,7 +226,7 @@ function showSkin(){
   button.setAttribute('aria-pressed',String(hero))
   button.title=hero?'Superhero mode is on. It is more fun in VR.':'What does this do?'
 }
-el('skin').onclick=()=>{state.setSkin(state.skin==='hero'?'calm':'hero');state.onSignal('click')}
+el('skin').onclick=()=>{armSound();state.setSkin(state.skin==='hero'?'calm':'hero');state.onSignal('click')}
 showSkin()
 function showWords(){
   const {own}=state.c
