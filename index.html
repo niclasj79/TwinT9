@@ -8,8 +8,8 @@
   <title>TwinT9 · Hand-tracked typing</title>
   <link rel="icon" type="image/svg+xml" href="/TwinT9/mark.svg">
   <link rel="preload" href="/TwinT9/lake.webp" as="image">
-  <script type="module" crossorigin src="/TwinT9/assets/index-BhxUmn9r.js"></script>
-  <link rel="stylesheet" crossorigin href="/TwinT9/assets/index-DbEYTVdj.css">
+  <script type="module" crossorigin src="/TwinT9/assets/index-ByLUElo5.js"></script>
+  <link rel="stylesheet" crossorigin href="/TwinT9/assets/index-CJby6Ay9.css">
 </head>
 <body>
   <header>
@@ -45,6 +45,24 @@
       <output id="text" class="sr" aria-live="polite"></output>
     </div>
     <p id="results" class="note" hidden></p>
+    <!-- Online demo -->
+    <section id="demo" aria-label="Superhero mode" hidden>
+      <button id="watch" aria-haspopup="dialog" aria-controls="movie">
+        <span class="still"><img src="/TwinT9/superhero.webp" alt="" width="96" height="54"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></span>
+        <span>Watch demo<small>20 seconds</small></span>
+      </button>
+      <a class="try-mode" href="?hero">Try Superhero mode</a>
+    </section>
+    <dialog id="movie" aria-labelledby="movie-title">
+      <form method="dialog"><button class="dismiss" aria-label="Close demo">×</button></form>
+      <h2 id="movie-title">Superhero mode</h2>
+      <video controls playsinline preload="none" width="1920" height="1080" aria-label="TwinT9 Superhero mode demo" aria-describedby="movie-description" data-src="/TwinT9/superhero.mp4"></video>
+      <div class="movie-footer">
+        <p id="movie-description">Simulated Quest hands type “We win!” with thumb swipes, a tap and a two-handed cast.</p>
+        <a class="try-mode" href="?hero">Try Superhero mode</a>
+      </div>
+    </dialog>
+    <!-- End online demo -->
   </main>
   <dialog id="guide" aria-labelledby="guideTitle">
     <form method="dialog"><button class="dismiss" aria-label="Close guide">×</button></form>
