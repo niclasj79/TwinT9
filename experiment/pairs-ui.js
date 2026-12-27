@@ -15,13 +15,14 @@ import {sentenceView} from './sentence-ui.js'
  function mode(active){
    sentences=active
    $('pairs').classList.toggle('sentences',active)
-   for(const id of ['sentenceSetup','sentenceHelp','sentenceLimits','liveSentenceHelp','copyAB'])visible(id,active)
+   for(const id of ['questAB','sentenceSetup','sentenceHelp','sentenceLimits','liveSentenceHelp','copyAB'])visible(id,active)
    for(const id of ['wordSetup','wordHelp','wordLimits','liveWordHelp','rankMatch'])visible(id,!active)
    $('sentenceMode').setAttribute('aria-pressed',String(active))
    $('wordMode').setAttribute('aria-pressed',String(!active))
    $('sideA').value=active?'Original':'Bridge'
    $('sideB').value=active?'Bridge':'OrbitPlus'
    $('pairCount').value=active?'4':'8'
+   say('readyAB',active?'Start desktop trial':'Prepare warm-up')
    say('beginAB',active?'Reveal sentence':'Reveal word')
    say('pairWarn','')
    useCustom()
@@ -34,13 +35,17 @@ import {sentenceView} from './sentence-ui.js'
  $('customAB').oninput=useCustom
  on('sentenceMode',()=>mode(true))
  on('wordMode',()=>mode(false))
+ $('copyLang').value=language
  mode(location.hash==='#sentences'||PARAMS.get('trial')==='sentences')
  let tasks=[],models={},rows=[],a,b,lang,run=null,config={},redoes=0
  const current=()=>tasks[rows.length]
- function setup(){
+ function setup(xr=false){
    if(!$('listSeed').reportValidity())return
    a=$('sideA').value;b=$('sideB').value;lang=$('copyLang').value
    if(a===b){say('pairWarn','Choose different layouts for A and B.');return}
+   if(xr && (!sentences||![a,b].includes('Original')||![a,b].includes('Bridge'))){
+     say('pairWarn','Choose Original and Bridge for the Quest trial.');return
+   }
    say('pairWarn','')
    const tables={DATA,ORDER,WIDE,ADAPTED}
    models={[a]:model(a,lang,tables),[b]:model(b,lang,tables)}
@@ -55,8 +60,62 @@ import {sentenceView} from './sentence-ui.js'
      config.pairs=tasks.length/2-1
    }else tasks=blocks(models[a],models[b],lang,config.first==='B',config.pairs,config.list,config.sameRank)
    rows=[];redoes=0
+   if(xr){
+     config.version='webxr-sentences-1'
+     launchXR()
+     return
+   }
    show(false,true,false);$('steps').max=tasks.length;nextWord()
  }
+ async function launchXR(){
+   const resume=rows.length>0
+   function warn(message){
+     say(resume?'xrNotice':'pairWarn',message)
+   }
+   if(!window.isSecureContext||!navigator.xr){
+     warn('Open the public Lab in Quest Browser over HTTPS with hand tracking enabled. Desktop trials still work here.')
+     return
+   }
+   const button=$(resume?'resumeAB':'enterAB')
+   $('readyAB').disabled=button.disabled=true
+   warn('Allow VR and hand tracking in Quest Browser.')
+   let session,ended=false
+   const restore=()=>{
+     if(ended)return
+     ended=true
+     $('readyAB').disabled=button.disabled=false
+     if(rows.length===tasks.length){finish();return}
+     if(rows.length){
+       show(false,false,false)
+       visible('xrPaused',true)
+       say('xrNotice',rows.length+' of '+tasks.length+' attempts saved in this tab. Resume to restart the unfinished sentence.')
+     }else{
+       show(true,false,false)
+       say('pairWarn','VR ended before the first warm-up was complete. You can try again.')
+     }
+   }
+   const problem=message=>say(rows.length?'xrNotice':'pairWarn',message)
+   try{
+     session=await TwinEngine.requestHandsSession(navigator.xr)
+     show(false,false,false)
+     visible('xrPaused',true)
+     say('xrNotice','Follow the prompts in your headset.')
+     $('resumeAB').disabled=$('endXR').disabled=true
+     const state=TwinEngine.createTrial({tasks,models,lang,rows,interrupted:()=>redoes++})
+     await TwinEngine.beginXR(session,state,()=>{
+       $('resumeAB').disabled=$('endXR').disabled=false
+       restore()
+     },problem)
+   }catch(error){
+     if(session)await session.end().catch(()=>{})
+     $('resumeAB').disabled=$('endXR').disabled=false
+     restore()
+     problem('Could not start VR. Open in Quest Browser, enable hand tracking and allow headset access. '+error.message)
+   }
+ }
+ on('enterAB',()=>setup(true))
+ on('resumeAB',launchXR)
+ on('endXR',finish)
  function nextWord(info=''){
    run=null
    if(!current())return finish()
@@ -163,11 +222,12 @@ import {sentenceView} from './sentence-ui.js'
    for(const row of arr){const tr=document.createElement('tr');for(const v of row){const cell=document.createElement('td');cell.textContent=v;tr.append(cell)}$(id).append(tr)}
  }
  function finish(){
+   visible('xrPaused',false)
    run=null
    if(!rows.length){show(true,false,false);return}
    show(false,false,true)
    const {pairs,per,delta,second,diffs,firstA,firstB}=summary(rows,a,b)
-   say('measuredAB',pairs+' complete '+(pairs===1?'pair':'pairs')+' · '+lang.toUpperCase())
+   say('measuredAB',pairs+' complete '+(pairs===1?'pair':'pairs')+' · '+lang.toUpperCase()+(config.version==='webxr-sentences-1'?' · Quest hands':''))
    say('statsAB',!pairs?'Finish both attempts of a pair to compare.':(delta===0?'The paired median difference was zero.':(delta>0?a:b)+' took '+Math.abs(delta)+' ms less per '+(sentences?'sentence':'word')+' by paired median.')+' Second attempt minus first, across layouts, '+(second>0?'+':'')+second+' ms.')
    say('unitAB',sentences?'Sentence':'Word')
    say('rankAB',sentences?'Spelled':'Rank')
@@ -241,11 +301,11 @@ import {sentenceView} from './sentence-ui.js'
      return [lang,config.list,config.first,config.sameRank,...fields.map(f=>row[f])].map(v=>typeof v==='string'&&v.includes(',')?'"'+v+'"':v).join(',')
    }
    const data=json?JSON.stringify({config,interrupted:redoes,rows,results:summary(rows,a,b)},null,2):['language,list,first,same_rank,'+fields.join(','),...rows.map(csvRow)].join('\r\n')
-   const el=document.createElement('a');el.download='TwinT9-'+lang+'-'+a+'-'+b+'-'+(sentences?'sentences-':'')+(config.list??'custom')+(json?'.json':'.csv')
+   const el=document.createElement('a');el.download='TwinT9-'+lang+'-'+a+'-'+b+'-'+(config.version==='webxr-sentences-1'?'vr-':'')+(sentences?'sentences-':'')+(config.list??'custom')+(json?'.json':'.csv')
    el.href=URL.createObjectURL(new Blob([data],{type:json?'application/json':'text/csv'}))
    el.click();setTimeout(()=>URL.revokeObjectURL(el.href),5000)
  }
- on('readyAB',setup);on('beginAB',begin);on('undoAB',()=>key(sentences?'undo':11,'screen'));on('stopPair',finish)
+ on('readyAB',()=>setup());on('beginAB',begin);on('undoAB',()=>key(sentences?'undo':11,'screen'));on('stopPair',finish)
  on('csvAB',()=>download(false));on('jsonAB',()=>download(true))
  on('resetAB',()=>{tasks=[];rows=[];models={};show(true,false,false);$('leadAB').value=config.first==='A'?'B':'A';$('sideA').focus()})
  for(const selector of ['en','sv'])$(selector).addEventListener('click',()=>{if(!$('setPair').hidden)$('copyLang').value=selector})

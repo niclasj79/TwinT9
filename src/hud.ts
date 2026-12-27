@@ -255,11 +255,17 @@ export class Hud {
       if(a==='unsupported'||b==='unsupported') return 'Quest hand buttons unavailable. Check the browser and hand tracking.'
       if(a==='lost'&&b==='lost')return 'Raise both hands into view. Put the controllers down.'
     }
+    if(s.drill?.hint)return s.drill.hint
     if(s.sprint?.phase==='countdown')return 'Get ready…  '+s.sprint.count
     if(s.drill && s.sprint?.phase==='ready')return 'Curl your fingers on both hands. It starts by itself.'
     if(s.drill && s.sprint?.phase==='result')return s.drill.left.length>1?'Well done. The next sentence comes by itself.':'Well done. That was the last one.'
     if(s.c.undo?.revision===s.c.revision)return 'Right tap reopens the last word.'
     return s.xr?'Curl your fingers to type. Open a palm outward to point.':'Click a letter group, or use W A S D and the arrow keys.'
+  }
+  // Keep the active line in view for longer custom Lab prompts.
+  protected promptStart(lines:{to:number}[],progress:number,rows:number){
+    const active=lines.findIndex(line=>line.to>progress)
+    return Math.max(0,Math.min(lines.length-rows,(active<0?lines.length:active)-1))
   }
   /** Practice prompt, directly above the text it asks for. */
   private prompt(){
@@ -269,7 +275,7 @@ export class Hud {
     const clock=p.phase==='countdown'?String(p.count):p.phase==='ready'?'':p.time
     if(drill){
       this.txt(drill.label+(done?'  ·  '+p.wpm.toFixed(0)+' words per minute':''),64,40,25,done?mint:soft,650,650,'left')
-      if(!done)this.pill('drill:skip','Skip sentence',756,16,184,48)
+      if(!done)this.pill('drill:skip',drill.skipLabel??'Skip sentence',756,16,184,48)
     }else this.txt(p.label+(clock?'  ·  '+clock:'')+(done?'  ·  '+p.wpm.toFixed(1)+' wpm'+(p.record?'  ·  Best':''):''),64,40,25,done?mint:soft,650,running?700:480,'left')
     if(drill){/* The drill moves on by itself. */}
     else if(running)this.pill('sprint:stop','Stop',820,16,120,48,false,'Stop this run')
@@ -283,7 +289,9 @@ export class Hud {
     }
     g.font='600 30px '+typeface
     const progress=running||done?p.progress(this.s.c):0
-    this.wrap(text,870).forEach(({from,to},i)=>{
+    const lines=this.wrap(text,870)
+    const start=this.promptStart(lines,progress,3)
+    lines.slice(start,start+3).forEach(({from,to},i)=>{
       const y=92+i*37, line=text.slice(from,to)
       this.txt(line,64,y,30,paper,600,890,'left')
       if(progress>from)this.txt(text.slice(from,Math.min(to,progress)),64,y,30,mint,600,890,'left')

@@ -3,6 +3,8 @@ https://niclasj79.github.io/TwinT9/lab/
 
 SVENSKA
 
+Quest med handspårning: öppna https://niclasj79.github.io/TwinT9/lab/?trial=sentences&lang=sv och välj Enter VR. Behåll Original och Bridge. Vila med lätt böjda fingrar under nedräkningen. Nyp med höger hand, vrid till Spell och släpp för att bokstavera ett okänt namn. Vänster hand väljer skiljetecken.
+
 Välj A/B trial, Full sentences och Svenska. Original och Bridge får samma meningar i växlande ordning. Välj Spell med Enter när ordet saknas, välj varje bokstav med siffrorna och bekräfta med mellanslag. Skriv skiljetecken när de visas. Övningen räknas inte. Du kan ange egna meningar, en per rad. Använd påhittade namn. Exporterna innehåller texten.
 
 Öppna Thumb flight för att öva på skärmen. Välj SV, tangentbord och bana. Växla Vägledning och välj Öva på missarna efter en bana. Det här är övning, inte ett mätresultat från Quest.
@@ -13,6 +15,8 @@ Välj A/B trial, Full sentences och Svenska. Original och Bridge får samma meni
 4. Research öppnar rapporten på engelska. Den kan skrivas ut.
 
 ENGLISH
+
+For Quest Browser, open https://niclasj79.github.io/TwinT9/lab/?trial=sentences with hand tracking, choose Original and Bridge and select Enter VR. Curl your fingers to start. Follow the prompts on both keyboards. See experiment/README.md for gestures, retries and results.
 
 Choose A/B trial, then Full sentences for Original against Bridge. Use Spell (Enter), the numbered letters and Space for words outside the three predictions. Include punctuation. See experiment/README.md for scoring, custom prompts and exports.
 

@@ -14,7 +14,9 @@ See [how the design got here](docs/design-progression.md), from the first panel 
 
 [Open the Lab](https://niclasj79.github.io/TwinT9/lab/) or [start Original versus Bridge](https://niclasj79.github.io/TwinT9/lab/?trial=sentences). No sign-in is required. Try all seven English and Swedish variants, learn the groups in Thumb Flight, compare matched words or full sentences, replay a gesture log and read the research. Select **Download offline Lab** for a standalone copy.
 
-The desktop trials keep your data in the browser. Downloads can contain prompt text or gestures. Keep real session exports out of Git. See the [Lab guide](experiment/README.md) for scoring, source files, build instructions and data licenses.
+On Quest, open the [English](https://niclasj79.github.io/TwinT9/lab/?trial=sentences) or [Swedish](https://niclasj79.github.io/TwinT9/lab/?trial=sentences&lang=sv) full-sentence trial with hand tracking enabled. Keep Original and Bridge selected and choose **Enter VR**. Both keyboards run in the same immersive session. The separate Quest system keyboard comparison is under **Practice and tests**.
+
+The trials keep your data in the browser. Downloads can contain prompt text or gestures. Keep real session exports out of Git. See the [Lab guide](experiment/README.md) for scoring, source files, build instructions and data licenses.
 
 | Gesture | Left hand | Right hand |
 | --- | --- | --- |

@@ -2,7 +2,7 @@ const $=s=>document.getElementById(s),names=Object.keys(DATA.schemes)
 const p=(a,b)=> (100*a/(b||1)).toFixed(2)+'%',tick=()=>performance.now()
 if(location.protocol==='file:')$('offline').hidden=true
 else $('keyboardHome').href='../'
-let language='en',variant='OrbitPlus',mode='external',playing=false
+let language=LANG,variant='OrbitPlus',mode='external',playing=false
 const captions={Original:'Standard pinch-cycle. The book and forum word lists set the order.',Motion:'Only the swipe assignments change. This keeps the original prediction collisions.',Frequency:'The same groups and vocabulary. The order follows wordfreq.',Orbit:'Groups optimized for both languages, with new rankings and the original vocabulary.',OrbitRank:'The Orbit letter groups with the original ranking. Isolates layout effects.',Bridge:'Larger vocabulary. Familiar groups. Try this first if you already know the keyboard.',OrbitPlus:'Larger vocabulary and new groups. Best first-choice recall on both test sets. The learning cost is unknown.'}
 for(const a of names)$('choice').add(new Option(a,a))
 const group=()=>DATA.schemes[variant].map(g=>(language==='en'?g.replace(/[åäö]/g,''):g).toUpperCase())

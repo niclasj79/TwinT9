@@ -334,6 +334,7 @@ export async function beginXR(session:XRSession,s:Session,onEnd:()=>void,onFailu
   }
   // A pinch with the palm toward the face opens the headset menu, which blurs the session.
   function visibility(){
+    if(session.visibilityState!=='visible')s.drill?.interrupt?.()
     if(session.visibilityState==='visible-blurred')s.check?.menu()
     suspend()
   }

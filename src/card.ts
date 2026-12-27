@@ -28,10 +28,12 @@ export class Card extends Hud {
     if(p){
       const drill=s.drill, running=p.phase==='running'||p.phase==='countdown', done=p.phase==='result'
       g.font='600 23px '+typeface
-      const lines=this.wrap(p.target,CW-36), high=44+lines.length*31, y=top-looks[s.skin].margin/UNIT-10-high
+      const all=this.wrap(p.target,CW-36), progress=running||done?p.progress(s.c):0
+      const start=this.promptStart(all,progress,4)
+      const lines=all.slice(start,start+4), high=44+lines.length*31, y=top-looks[s.skin].margin/UNIT-10-high
       looks[s.skin].frame(g,y,high)
       this.txt((drill?.label??p.label)+(done?'  ·  '+p.wpm.toFixed(0)+' words per minute':''),18,y+21,17.5,done?colors.left:soft,640,CW-36,'left')
-      const progress=running||done?p.progress(s.c):0, first=y+52
+      const first=y+52
       g.font='600 23px '+typeface
       lines.forEach(({from,to},i)=>{
         this.txt(p.target.slice(from,to),18,first+i*31,23,paper,600,CW-20,'left')
@@ -81,6 +83,7 @@ export class Card extends Hud {
     if(sides.every(h=>s.mode[h]==='lost'))return say('I can’t see your hands. Raise them a little.',amber)
     const {picker}=c
     if(picker)return say('Swipe to letter '+(c.spellIndex+1)+' of '+c.tokens.length+' with your '+picker.side+' hand.',colors[picker.side])
+    if(s.drill?.hint && !s.dial.right?.sure)return say(s.drill.hint)
     if(!c.tokens.length)return say(this.hint())
     const ink=s.dial.right?.sure?colors.right:colors.left, {matches}=c, on=this.current(), more=c.spellIndex!==-1
     // The same order as on the ring. Spell comes last.

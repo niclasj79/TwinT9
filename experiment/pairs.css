@@ -1,3 +1,7 @@
+#questAB{margin:18px 0;padding:16px 0;border-block:1px solid #78eed640}
+#questAB p{margin:10px 0 0}
+#questAB strong{color:#8df5e0;font-size:1rem}
+#enterAB,#resumeAB{min-height:48px;padding-inline:24px}
 #pairs [hidden]{display:none!important}
 #pairs h1{font-size:clamp(28px,4vw,51px)}
 #pairs h2{margin-block:12px}

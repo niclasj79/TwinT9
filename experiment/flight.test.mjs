@@ -11,6 +11,8 @@ test('standalone page includes current trainer and no host navigation',()=>{
   assert.ok(page.includes(shell), 'Rebuild with npm run build:lab')
   assert.ok(page.includes(read('flight.css')))
   assert.ok(page.includes('desktop-sentences-1'))
+  assert.ok(page.includes('webxr-sentences-1'))
+  assert.ok(page.includes('id="enterAB"'))
   assert.ok(page.includes('download="TwinT9-Lab.html"'))
   assert.ok(!/PRIVATE LAB|%BASE_URL%|chatgpt\.site\/verk/i.test(page))
   assert.match(page,/data-tab="flight"/)

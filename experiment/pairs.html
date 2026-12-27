@@ -1,5 +1,5 @@
 <section id="pairs" hidden>
-<div class="kicker">Hands-on test &nbsp; / &nbsp; Desktop</div>
+<div class="kicker">Hands-on test &nbsp; / &nbsp; TwinT9 Lab</div>
 <div id="setPair">
 <h1>Compare two keyboards</h1>
 <div class="row" role="group" aria-label="Trial type">
@@ -22,10 +22,21 @@
 <select id="pairCount" aria-label="Pairs"><option value="4">4 pairs</option><option selected value="8">8 pairs</option><option value="12">12 pairs</option></select>
 <select id="leadAB" aria-label="First layout"><option value="A">A first</option><option value="B">B first</option></select>
 <select id="rankMatch" aria-label="Prediction rank filter"><option value="all">Any top-three rank</option><option value="same">Match prediction rank</option></select><label>List <input type="number" id="listSeed" required min="0" max="99999" value="42"></label></div>
-<p id="sentenceHelp" class="caption" hidden>Use A W D S and the arrow keys or tap the groups. Pick a prediction with 1–3 or Space for the first. If the word is missing, choose Spell (Enter), then pick each letter by number and press Space. Enter punctuation when prompted. Spaces, case and apostrophes are automatic.</p>
+<div id="questAB" hidden>
+<div class="row"><button id="enterAB" class="primary">Enter VR</button><strong>Quest · Hand tracking</strong></div>
+<p id="questHelp">Select Original and Bridge. Put the controllers down and curl both hands to start. Each keyboard gets a warm-up. The timer starts when the sentence appears.</p>
+<details><summary>How to type in VR</summary>
+<p>Swipe one group per letter. Tap the left index finger to accept or the right to undo. Pinch and hold on the right, turn to another word or Spell, then release. For spelling, pick each letter on the highlighted wheel and accept. Pinch and turn inward on the left for punctuation.</p>
+<p>Open a palm outward and point to retry a sentence or exit. Re-enter VR from this tab to resume. After the last attempt, results open automatically.</p>
+</details></div>
+<p id="sentenceHelp" class="caption" hidden><strong>Desktop</strong> · Use A W D S and the arrow keys or tap the groups. Pick a prediction with 1–3 or Space for the first. If the word is missing, choose Spell (Enter), then pick each letter by number and press Space. Enter punctuation when prompted. Spaces, case and apostrophes are automatic.</p>
 <p id="wordHelp" class="caption">Read each word, then enter one letter group per character with A W D S and the four arrow keys. Confirm the right prediction with 1, 2 or 3. Space picks the first. Backspace undoes one group. Choose Match prediction rank to keep the winning slot identical on both layouts.</p>
 <div class="row"><button id="readyAB" class="primary">Prepare warm-up</button><span id="pairWarn" role="alert"></span></div>
 </div></div>
+<div id="xrPaused" class="card" hidden>
+<h2>Quest sentence trial</h2><p id="xrNotice" role="status"></p>
+<div class="row"><button class="primary" id="resumeAB">Resume in VR</button><button id="endXR">End session</button></div>
+</div>
 <div id="liveAB" hidden>
 <div class="row top"><strong id="pairTitle"></strong><button id="stopPair">End session</button></div>
 <progress id="steps"></progress>
@@ -54,6 +65,6 @@
 <div id="diffAB"></div><p id="adviceAB"></p><div class="row"><button id="drillAB" hidden>Practise missed groups</button><span id="practiceAB"></span></div>
 <details><summary>Each attempt</summary><div class="matrix"><table><thead><tr><th>Pair</th><th id="unitAB">Word</th><th>Layout</th><th>ms</th><th id="rankAB">Rank</th><th>Undo</th><th>Wrong picks</th><th>Input</th></tr></thead><tbody id="eachAB"></tbody></table></div></details>
 </div></div>
-<p id="sentenceLimits" class="caption" hidden>Desktop copy time runs from reveal to the final entry, including spelling and corrections. WPM uses five characters per word. Only completed pairs count. Every prompt is kept regardless of prediction rank. Learned words are off. These prompts deliberately stress vocabulary and cannot measure Quest tracking or typical spelling rates. Results stay in this tab until you download them.</p>
+<p id="sentenceLimits" class="caption" hidden>Copy time runs from reveal to the final entry, including spelling and corrections. WPM uses five characters per word. Only completed pairs count. Every prompt is kept regardless of prediction rank. Learned words are off. These prompts deliberately stress vocabulary. Compare results within one input method. VR timing includes hand movements and corrections. Results stay in this tab until you download them.</p>
 <p id="wordLimits" class="caption">This measures desktop copy time from prompt reveal through correct selection. WPM uses five characters per word. Only prompts in both top-three lists are eligible. Timing excludes warm-ups and incomplete pairs. Hand counts are group assignments. Prediction rank, familiarity and repeated exposure can influence the difference. These trials cannot estimate wrist tracking or headset comfort. Nothing is uploaded or saved automatically.</p>
 </section>

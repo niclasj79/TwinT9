@@ -26,8 +26,15 @@ export class Session {
   sprint?:Sprint
   /** The guided gesture check. In VR it takes the place of the keyboard until it ends. */
   check?:Check
-  /** One half of the guided speed test. It picks and starts the sentences. */
-  drill?:Drill
+  /** A guided speed test or a paired Lab trial controls the prompt and timing. */
+  drill?:Pick<Drill,'done'|'label'|'total'|'system'|'tick'|'skip'> & {
+    readonly left:readonly unknown[]
+    readonly started?:boolean
+    readonly hint?:string
+    readonly skipLabel?:string
+    start?:()=>void
+    interrupt?:()=>void
+  }
   onCheck:(result:CheckResult)=>void=()=>{}
   nativeStart?:()=>boolean
   nativeStop?:()=>void

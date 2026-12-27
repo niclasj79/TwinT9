@@ -324,7 +324,7 @@ entry.onclick=async()=>{
   if(state.xr)return
   armSound()
   if(native && typing){
-    if(state.sprint!.phase==='ready' && state.nativeStart!())state.drill!.start()
+    if(state.sprint!.phase==='ready' && state.nativeStart!())state.drill!.start?.()
     return
   }
   if(typing)startDrill()
