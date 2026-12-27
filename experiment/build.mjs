@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process'
 const read=s=>fs.readFileSync(s,'utf8').replaceAll('\r\n','\n'),uri=(f,m)=>'data:'+m+';base64,'+fs.readFileSync(f).toString('base64')
 const font=uri('node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2','font/woff2'),logo=uri('public/mark.svg','image/svg+xml'),lake=uri('public/lake.webp','image/webp')
 let html=read('index.html').replace(/<link rel="preload".*\n/,'').replace(/<script type="module".*<\/script>/,'')
+ .replace(/ *<!-- Online demo -->[\s\S]*?<!-- End online demo -->\n/,'')
  .replace(/ *<a class="lab" .*?<\/a>\n/,'')
  .replace('href="%BASE_URL%lab/"','data-lab href="?"')
  .replace('href="%BASE_URL%lab/?','data-lab href="?')

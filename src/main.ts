@@ -110,6 +110,35 @@ showResults()
 const hud=new Page(el<HTMLCanvasElement>('hud'),state)
 const targets=el('targets'), surface=el('surface'), entry=el<HTMLButtonElement>('enter')
 surface.hidden=headsetOnly&&!trial
+// Only the regular online keyboard offers the movie. Keep the offline lab self-contained.
+const movie=document.querySelector<HTMLDialogElement>('#movie')
+if(movie&&!headsetOnly&&!guided&&!native&&!state.practice&&!trial){
+  el('demo').hidden=false
+  const video=movie.querySelector('video')!
+  el('watch').onclick=()=>{
+    movie.showModal()
+    if(!video.src)video.src=video.dataset.src!
+    // Some browsers require a second gesture on the native controls.
+    void video.play().catch(()=>{})
+  }
+  movie.onclose=()=>video.pause()
+  for(const link of document.querySelectorAll<HTMLAnchorElement>('.try-mode')){
+    link.onclick=e=>{
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return
+      e.preventDefault()
+      movie.close()
+      // Try the same link in place so the current draft survives.
+      if(state.skin==='hero')state.setSkin('calm')
+      else{
+        armSound()
+        history.replaceState(null,'',link.href)
+        state.skin='hero';state.onHero('suit');showSkin();state.dirty()
+      }
+      refresh()
+      surface.scrollIntoView({block:'nearest'})
+    }
+  }
+}
 const guide=el<HTMLDialogElement>('guide'), issue=el<HTMLDialogElement>('issue'), more=el<HTMLDialogElement>('more'), log=el<HTMLDialogElement>('log')
 let current=-1, shownTargets='', audio:AudioContext|undefined
 
@@ -171,7 +200,7 @@ function refresh(){
 }
 let lastPreview=0
 function screenLoop(){
-  if(!state.xr){
+  if(!state.xr&&!movie?.open){
     const now=performance.now()
     state.tick(now)
     if(state.skin==='hero'&&current===state.changes&&now-lastPreview>=32&&!document.hidden&&!native&&!state.drill?.done){
@@ -223,6 +252,16 @@ el('help').onclick=()=>guide.showModal()
 el('menu').onclick=()=>more.showModal()
 function showSkin(){
   const hero=state.skin==='hero', button=el('skin')
+  if(movie){
+    for(const link of document.querySelectorAll<HTMLAnchorElement>('.try-mode')){
+      link.textContent=hero?'Use Calm mode':'Try Superhero mode'
+      link.href=hero?'./':'?hero'
+    }
+    if(!hero&&new URLSearchParams(location.search).has('hero')){
+      const url=new URL(location.href);url.searchParams.delete('hero')
+      history.replaceState(null,'',url)
+    }
+  }
   button.setAttribute('aria-pressed',String(hero))
   button.title=hero?'Superhero mode is on. It is more fun in VR.':'What does this do?'
 }
